@@ -114,8 +114,6 @@
             padding:9px 28px; font-size:13px }
   .pages { display:flex; align-items:center; justify-content:center; gap:12px; margin:14px 0 4px; font-size:13px }
   .pages .b { height:32px; padding:0 12px }
-  #kho-out select { height:32px; font-size:13px }
-  #kho-out h3:first-child { margin-top:4px }
   #status { margin-left:10px; font-size:13px; color:var(--ok) }
 
   .split { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:18px; align-items:start }
@@ -124,6 +122,14 @@
   .ct-h .c { display:block; margin-top:2px } .ct-h input { display:block; width:90px; margin-top:4px }
   tr.pick { cursor:pointer } tr.pick.on td { background:var(--acc-soft) } tr.pick.on td:first-child { box-shadow:inset 3px 0 var(--gold) }
   @media(max-width:1100px){ .split { grid-template-columns:1fr } .ct { position:static } }
+  .seg { display:inline-flex; background:var(--slate-bg); border-radius:9px; padding:3px }
+  .seg button { border:0; background:none; font:inherit; font-weight:600; color:var(--mut); padding:7px 16px;
+                border-radius:7px; cursor:pointer }
+  .seg button.on { background:#fff; color:var(--acc); box-shadow:0 1px 3px rgba(0,0,0,.1) }
+  #pk-xuat.on { color:var(--bad) }
+  details.card > summary { cursor:pointer; font-weight:700; font-size:15px; list-style:none }
+  details.card > summary::before { content:"▸ "; color:var(--mut) } details[open].card > summary::before { content:"▾ " }
+  #doc-out tr { cursor:pointer }
   /* bảng chế */
   .pair { display:grid; grid-template-columns:1fr auto 1fr; gap:14px; align-items:stretch; margin-bottom:16px }
   .side { border:1px solid; border-radius:10px; padding:14px 16px; display:grid;
@@ -219,44 +225,38 @@
 
 
 <section id="s-kho" class="on">
-  <div class="tiles" id="kho-tiles"></div>
-  <div class="grid2">
   <div class="card">
-    <h2>Nhập kho</h2>
+    <div class="row" style="gap:18px;margin-bottom:16px"><h2 style="margin:0">Tạo phiếu</h2>
+      <div class="seg"><button id="pk-nhap" class="on" onclick="pkLoai('nhap')">↓ Nhập kho</button><button id="pk-xuat" onclick="pkLoai('xuat')">↑ Xuất kho</button></div></div>
     <div class="form">
-      <label class="full">Vật tư / thành phẩm<select id="nh-item"></select></label>
-      <label>Số lượng<input id="nh-sl" type="number" value="1" min="0.0001" step="any"></label>
-      <label>Bên giao<input id="nh-ben" placeholder="nhà cung cấp…" maxlength="200"></label>
-      <label>Ghi chú<input id="nh-note" placeholder="hoá đơn…" maxlength="500"></label>
-      <button class="b" onclick="nhap()">Nhập kho</button>
+      <label class="w2">Hàng<select id="pk-item"></select></label>
+      <label>Số lượng<input id="pk-sl" type="number" value="1" min="0.0001" step="any"></label>
+      <label><span id="pk-ben-l">Bên giao</span><input id="pk-ben" maxlength="200"></label>
+      <label>Ghi chú<input id="pk-note" maxlength="500"></label>
+      <button class="b" id="pk-btn" onclick="ghiPhieu()">Ghi phiếu nhập</button>
     </div>
-    <div id="nh-out"></div>
+    <div id="pk-out"></div>
   </div>
+
   <div class="card">
-    <h2>Xuất kho</h2>
-    <div class="form">
-      <label class="full">Thành phẩm / vật tư<select id="xk-item"></select></label>
-      <label>Số bộ<input id="xk-sl" type="number" value="1" min="0.0001" step="any"></label>
-      <label>Bên nhận<input id="xk-ben" placeholder="khách hàng…" maxlength="200"></label>
-      <label>Đơn hàng<input id="xk-don" maxlength="100"></label>
-      <label class="w2">Ghi chú<input id="xk-note" maxlength="500"></label>
-      <button class="b" onclick="xuat()">Xuất kho</button>
+    <div class="card-h"><h2>Tồn kho</h2><a class="b g" href="/bao-cao/excel">⬇ Excel</a></div>
+    <div class="row">
+      <input type="search" id="tk-q" placeholder="Tìm mã hoặc tên…" aria-label="Tìm" oninput="tkDraw(0)" style="flex:1;max-width:360px">
+      <select id="tk-loai" aria-label="Loại" onchange="tkDraw(0)">
+        <option value="">Tất cả</option><option value="ma">Thành phẩm</option><option value="vattu">Nguyên liệu</option></select>
     </div>
-    <p class="note" style="margin:10px 0 0">Đủ thành phẩm thì trừ thành phẩm; không đủ thì trừ vật tư theo định mức.</p>
-    <div id="xk-out"></div>
+    <div class="split"><div><div id="tk-table"></div><div id="tk-pages"></div></div>
+      <div class="ct"><div id="ma-ct"></div></div></div>
   </div>
-  </div>
-  <div class="card">
-    <div class="card-h"><h2>Xuất theo tháng</h2>
-      <select id="xt-thang" aria-label="Tháng" onchange="xtDraw()"></select></div>
-    <div id="xt-out"></div>
-  </div>
-  <div class="card"><div class="card-h"><h2>Tồn kho</h2>
-    <a class="b g" href="/bao-cao/excel">⬇ Excel báo cáo</a></div>
-    <div id="kho-out"></div></div>
-  <div class="card">
-    <h2>Thêm vật tư / mã mới</h2>
-    <div class="form">
+
+  <div class="card"><h2>Phiếu gần đây</h2><div id="doc-out"></div><div id="doc-ct"></div></div>
+
+  <details class="card"><summary>Xuất theo tháng</summary>
+    <div class="row" style="margin-top:14px"><select id="xt-thang" aria-label="Tháng" onchange="xtDraw()"></select></div>
+    <div id="xt-out"></div></details>
+
+  <details class="card"><summary>Thêm mã mới</summary>
+    <div class="form" style="margin-top:14px">
       <label>Mã<input id="it-code" placeholder="VT009"></label>
       <label class="w2">Tên<input id="it-name" placeholder="Tên vật tư"></label>
       <label>ĐVT<input id="it-uom" value="cái"></label>
@@ -265,10 +265,7 @@
         <option value="custom">Thành phẩm chế theo yêu cầu</option></select></label>
       <button class="b" onclick="itAdd()">Thêm</button>
     </div>
-    <div id="it-msg"></div>
-  </div>
-  <div class="card"><h2>Lịch sử phiếu</h2><div id="doc-out"></div><div id="doc-ct"></div></div>
-
+    <div id="it-msg"></div></details>
 </section>
 
 <section id="s-dm">
@@ -412,8 +409,7 @@ function setOpts(sel, list) {
 async function load() {
   ITEMS = await api('/items');
   setOpts($('#dm-ma'), ITEMS.filter(i => i.kind === 'ma'));
-  setOpts($('#nh-item'), ITEMS);
-  setOpts($('#xk-item'), [...ITEMS.filter(i => i.kind === 'ma'), ...ITEMS.filter(i => i.kind !== 'ma')]);
+  setOpts($('#pk-item'), [...ITEMS.filter(i => i.kind === 'ma'), ...ITEMS.filter(i => i.kind !== 'ma')]);
   setOpts($('#dm-child'), ITEMS);
   const products = ITEMS.filter(i => i.co_bom);
   for (const sel of document.querySelectorAll('#tong-rows select')) setOpts(sel, products);
@@ -532,80 +528,59 @@ async function tong() {
 }
 
 
-async function khoLoad() {
-  const all = ITEMS = await api('/items');  // lấy mới, không dựa vào thứ tự gọi load()
-  const vt = all.filter(i => i.kind === 'vattu'), ma = all.filter(i => i.kind === 'ma');
-  const het = vt.filter(r => r.ton <= 0).length;
-  const sophieu = (await api('/phieu')).length;
-  $('#kho-tiles').innerHTML = [
-    ['', vt.length, 'Kho nguyên liệu'],
-    ['g', ma.length, 'Kho thành phẩm'],
-    [het ? 'd' : 'g', het, 'Vật tư đã hết hàng'],
-    ['', sophieu, 'Phiếu trong sổ kho'],
-  ].map(([k, n, t]) => `<div class="tile ${k}"><b>${num(n)}</b><span>${t}</span></div>`).join('');
-  $('#kho-out').innerHTML = `<h3>Kho thành phẩm</h3>
-    <select id="product-filter" aria-label="Lọc loại thành phẩm">
-      <option value="">Tất cả thành phẩm</option><option value="ready">Thành phẩm bán nguyên trạng</option>
-        <option value="custom">Thành phẩm chế theo yêu cầu</option>
-      <option value="pending">Chưa phân loại</option></select>
-    <div class="split"><div><div id="ma-table"></div><div id="ma-pages"></div></div>
-      <div class="ct"><div id="ma-ct"></div></div></div>
-    <h3>Kho nguyên liệu</h3><div id="vt-table"></div><div id="vt-pages"></div>`;
-  const filter = $('#product-filter');
-  filter.value = productFilter;
-  filter.onchange = () => {
-    productFilter = filter.value;
-    draw('ma',0);
-  };
-  function draw(key, page) {
-    const products = key === 'ma';
-    const matches = products ? ma.filter(i => !productFilter || (i.category || 'pending') === productFilter) : vt;
-    const group = paginate(matches,page,$('#'+key+'-pages'),n=>draw(key,n));
-    const target = $('#'+key+'-table');
-    target.innerHTML = !group.length ? '<p>Chưa có mã trong nhóm này.</p>' :
-      `<table><thead><tr><th>Mã</th><th>Tên</th><th>ĐVT</th><th class="n">Tồn</th>
-      <th>${products?'Loại thành phẩm':''}</th></tr></thead><tbody>` +
-      group.map((r,n) => `<tr ${products ? `data-code="${esc(r.code)}" class="pick${r.code === maChon ? ' on' : ''}"` : ''}><td class="c">${esc(r.code)}</td><td>${esc(r.name)}</td>
-        <td>${esc(r.uom)}</td><td class="n">${num(r.ton)}</td>
-        <td>${products ? `<select data-index="${n}" aria-label="Loại ${esc(r.code)}">
-          <option disabled value="">Chưa phân loại</option><option value="ready">Thành phẩm bán nguyên trạng</option>
-        <option value="custom">Thành phẩm chế theo yêu cầu</option></select>` :
-          r.ton <= 0 ? '<span class="pill e">hết hàng</span>' : ''}</td></tr>`).join('') + '</tbody></table>';
-    if (products) {
-      target.onclick = e => {
-        const tr = e.target.closest('tr[data-code]');
-        if (tr && !e.target.closest('select')) maCt(tr.dataset.code);
-      };
-      if (!group.some(r => r.code === maChon)) maChon = group[0]?.code || '';
-      maCt(maChon);
-    }
-    for (const sel of target.querySelectorAll('select')) {
-      const item = group[sel.dataset.index];
-      sel.value = item.category || '';
-      sel.onchange = async () => {
-        sel.disabled = true;
-        const category = sel.value;
-        try {
-          await api('/items/category',{method:'PUT',body:JSON.stringify({code:item.code,category})});
-          item.category = category;
-          draw(key,page);
-        } catch(e) {
-          sel.value = item.category || '';
-          alert('Không lưu được loại thành phẩm.');
-        } finally { sel.disabled = false; }
-      };
-    }
-  }
-  draw('ma',0);
-  draw('vt',0);
+// ---------- kho: tồn kho + tạo phiếu
+async function khoLoad() { ITEMS = await api('/items'); tkDraw(); }
+let tkPage = 0, maChon = '', ctReq = 0;
+function tkDraw(page) {
+  if (page !== undefined) tkPage = page;
+  const q = $('#tk-q').value.trim().toLowerCase(), loai = $('#tk-loai').value;
+  const rows = ITEMS.filter(i => (!loai || i.kind === loai) &&
+      (i.code.toLowerCase().includes(q) || i.name.toLowerCase().includes(q)))
+    .sort((a, b) => (a.kind === 'ma' ? 0 : 1) - (b.kind === 'ma' ? 0 : 1));
+  const group = paginate(rows, tkPage, $('#tk-pages'), n => tkDraw(n));
+  const t = $('#tk-table');
+  t.innerHTML = !group.length ? '<p class="mut">Không tìm thấy mã.</p>' :
+    `<table><thead><tr><th>Mã</th><th>Tên</th><th>ĐVT</th><th class="n">Tồn</th></tr></thead><tbody>` +
+    group.map(r => `<tr ${r.kind === 'ma' ? `data-code="${esc(r.code)}" class="pick"` : ''}>
+      <td class="c">${esc(r.code)}</td><td>${esc(r.name)}</td><td class="mut">${esc(r.uom)}</td>
+      <td class="n">${r.kind === 'vattu' && r.ton <= 0 ? '<span class="pill e">hết</span> ' : ''}<b>${num(r.ton)}</b></td></tr>`).join('') +
+    '</tbody></table>';
+  t.onclick = e => { const tr = e.target.closest('tr[data-code]'); if (tr) maCt(tr.dataset.code); };
+  if (!ITEMS.some(i => i.code === maChon && i.kind === 'ma')) maChon = group.find(i => i.kind === 'ma')?.code || '';
+  maCt(maChon);
 }
-let productFilter = '', maChon = '', ctReq = 0;
+let pkKieu = 'nhap';
+function pkLoai(k) {
+  pkKieu = k;
+  $('#pk-nhap').classList.toggle('on', k === 'nhap'); $('#pk-xuat').classList.toggle('on', k === 'xuat');
+  $('#pk-ben-l').textContent = k === 'nhap' ? 'Bên giao' : 'Bên nhận';
+  $('#pk-btn').textContent = k === 'nhap' ? 'Ghi phiếu nhập' : 'Ghi phiếu xuất';
+  $('#pk-btn').classList.toggle('r', k === 'xuat');
+  $('#pk-out').innerHTML = '';
+}
+async function ghiPhieu() {
+  const item = $('#pk-item').value, sl = +$('#pk-sl').value;
+  const ben = $('#pk-ben').value || null, note = $('#pk-note').value || null;
+  const truoc = ITEMS.find(i => i.code === item)?.ton ?? 0;
+  try {
+    const d = pkKieu === 'nhap'
+      ? await api('/nhap', {method: 'POST', body: JSON.stringify({item, sl, ben, note})})
+      : await api('/xuat', {method: 'POST', body: JSON.stringify({ma: item, sl, ben, note})});
+    await khoLoad();
+    const sau = ITEMS.find(i => i.code === item)?.ton ?? 0;
+    const theoDM = pkKieu === 'xuat' && !(d.da_tru.length === 1 && d.da_tru[0].code === item);
+    $('#pk-out').innerHTML = `<div class="msg k">Đã ghi phiếu ${pkKieu === 'nhap' ? 'nhập' : 'xuất'} #${d.doc_id}. ` +
+      (theoDM ? `Đã trừ ${d.da_tru.length} vật tư theo định mức.` : `Tồn <b>${esc(item)}</b>: ${num(truoc)} → <b>${num(sau)}</b>`) + '</div>';
+    $('#pk-sl').value = 1; $('#pk-note').value = '';
+    docLoad(); xtLoad(); load();
+  } catch (e) { $('#pk-out').innerHTML = errHtml(e); }
+}
 // bấm vào một thành phẩm -> hiện linh kiện của nó
 async function maCt(code, sl) {
   maChon = code;
-  document.querySelectorAll('#ma-table tr[data-code]').forEach(tr => tr.classList.toggle('on', tr.dataset.code === code));
+  document.querySelectorAll('#tk-table tr[data-code]').forEach(tr => tr.classList.toggle('on', tr.dataset.code === code));
   const out = $('#ma-ct'), id = ++ctReq, item = ITEMS.find(i => i.code === code);
-  if (!item) { out.innerHTML = '<p class="mut">Chọn một thành phẩm để xem linh kiện.</p>'; return; }
+  if (!item) { out.innerHTML = '<p class="mut">Bấm vào một thành phẩm để xem linh kiện.</p>'; return; }
   sl = sl ?? (+$('#ct-sl')?.value || 1);
   const head = `<div class="ct-h"><div><b>${esc(item.name)}</b><span class="c">${esc(item.code)}</span></div>
     <label>Số bộ<input id="ct-sl" type="number" value="${sl}" min="0.0001" step="any"></label></div>`;
@@ -620,24 +595,6 @@ async function maCt(code, sl) {
     bindSl();
   } catch (e) { if (id === ctReq) out.innerHTML = head + errHtml(e); }
   function bindSl() { const i = $('#ct-sl'); i.oninput = () => +i.value > 0 && maCt(code, +i.value); }
-}
-async function nhap() {
-  try {
-    const d = await api('/nhap', {method: 'POST', body: JSON.stringify(
-      {item: $('#nh-item').value, sl: +$('#nh-sl').value, ben: $('#nh-ben').value || null,
-       note: $('#nh-note').value || null})});
-    $('#nh-out').innerHTML = `<div class="msg k">Đã nhập — phiếu #${d.doc_id}</div>`;
-    khoLoad(); docLoad(); load();
-  } catch (e) { $('#nh-out').innerHTML = errHtml(e); }
-}
-async function xuat() {
-  try {
-    const d = await api('/xuat', {method: 'POST', body: JSON.stringify({ma: $('#xk-item').value,
-      sl: +$('#xk-sl').value, ben: $('#xk-ben').value || null,
-      don_hang: $('#xk-don').value || null, note: $('#xk-note').value || null})});
-    $('#xk-out').innerHTML = `<div class="msg k">Đã xuất — phiếu #${d.doc_id}</div>`;
-    khoLoad(); docLoad(); xtLoad(); load();
-  } catch (e) { $('#xk-out').innerHTML = errHtml(e); }
 }
 let XT = [];
 async function xtLoad() {
@@ -666,21 +623,16 @@ const MAU_PHIEU = {'Chế mã': 'b', 'Xuất kho': 'b', 'Chế đổi': 'w', 'Th
                    'Kiểm kê': 'v', 'Nạp Excel': 't', 'Hoàn phiếu': ''};
 
 async function docLoad() {
-  const ds = await api('/phieu');
-
-
-  $('#doc-out').innerHTML = `<table><thead><tr><th>#</th><th>Thời gian</th><th>Loại</th><th>Mã</th>
-    <th class="n">SL</th><th>Bên</th><th>Đơn hàng</th><th>Người</th>
-    <th class="n">Dòng</th><th>Ghi chú</th><th></th></tr></thead><tbody>` +
-    ds.map(d => `<tr><td class="c">${d.id}</td><td class="mut gio">${gio(d.ts)}</td>
+  const ds = await api('/phieu?limit=15');
+  $('#doc-out').innerHTML = !ds.length ? '<p class="mut">Chưa có phiếu.</p>' :
+    `<table><thead><tr><th>#</th><th>Thời gian</th><th>Loại</th><th>Mã</th><th class="n">SL</th>
+    <th>Bên</th><th>Ghi chú</th><th></th></tr></thead><tbody>` +
+    ds.map(d => `<tr onclick="docCt(${d.id})"><td class="c">${d.id}</td><td class="mut gio">${gio(d.ts)}</td>
       <td><span class="pill ${MAU_PHIEU[d.nhan] ?? ''}">${esc(d.nhan || d.type)}</span></td>
       <td class="c">${esc(d.item || '')}</td><td class="n">${d.qty != null ? num(d.qty) : ''}</td>
-      <td>${esc(d.khach || '')}</td><td class="c">${esc(d.don_hang || '')}</td>
-      <td class="mut">${esc(d.nguoi || '')}</td>
-      <td class="n"><button class="x" style="color:var(--acc)" onclick="docCt(${d.id})">${d.so_dong}</button></td>
-      <td class="mut">${esc(d.note || '')}</td>
-      <td>${d.huy_boi ? `<span class="pill">đã hoàn #${d.huy_boi}</span>`
-          : d.type === 'huy' ? '' : `<button class="x" onclick="docHuy(${d.id})">Hoàn</button>`}</td></tr>`).join('') +
+      <td>${esc(d.khach || '')}</td><td class="mut">${esc(d.note || '')}</td>
+      <td>${d.huy_boi ? `<span class="pill">đã hoàn</span>` : d.type === 'huy' ? ''
+          : `<button class="x" onclick="event.stopPropagation();docHuy(${d.id})">Hoàn</button>`}</td></tr>`).join('') +
     '</tbody></table>';
 }
 async function docCt(id) {
