@@ -1,0 +1,244 @@
+"""Xuất file Excel định mức và đọc file kho điền về.
+
+File có 2 sheet:
+  VatTu   : Mã | Tên | ĐVT | Tồn kho
+  DinhMuc : Mã | Tên mã | Thành phần | Tên thành phần | Định mức
+
+Cột "Mã" ở sheet DinhMuc để trống thì hiểu là lặp lại mã của dòng trên —
+đúng cách kho đang gõ trong file Excel gốc.
+
+File xuất ra CHÍNH LÀ file mẫu: kho sửa trên dữ liệu thật rồi nạp lại,
+không phải gõ lại từ đầu.
+"""
+import io
+
+from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Alignment, Font
+from openpyxl.utils import get_column_letter
+
+COT_VT = ["Mã", "Tên", "ĐVT", "Tồn kho"]
+COT_DM = ["Mã", "Tên mã", "Thành phần", "Tên thành phần", "Định mức"]
+RONG_VT = [14, 34, 10, 12]
+RONG_DM = [14, 34, 16, 34, 12]
+
+
+def _sheet(ws, cols, widths):
+    ws.append(cols)
+    for c in ws[1]:
+        c.font = Font(bold=True)
+        c.alignment = Alignment(vertical="center")
+    for i, w in enumerate(widths, 1):
+        ws.column_dimensions[get_column_letter(i)].width = w
+    ws.freeze_panes = "A2"
+
+
+def build(c) -> bytes:
+    """Xuất toàn bộ danh mục + định mức hiện có ra xlsx."""
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "VatTu"
+    _sheet(ws, COT_VT, RONG_VT)
+    for r in c.execute("""SELECT i.code, i.name, i.uom, COALESCE(t.ton,0) ton
+                            FROM items i LEFT JOIN ton t ON t.item=i.code
+                           WHERE i.kind='vattu' ORDER BY i.code"""):
+        ws.append([r["code"], r["name"], r["uom"], r["ton"]])
+
+    ws = wb.create_sheet("DinhMuc")
+    _sheet(ws, COT_DM, RONG_DM)
+    truoc = None
+    for r in c.execute("""SELECT b.parent, p.name pname, b.child, ch.name cname, b.qty
+                            FROM bom b JOIN items p  ON p.code=b.parent
+                                       JOIN items ch ON ch.code=b.child
+                           ORDER BY b.parent, b.child"""):
+        dau = r["parent"] != truoc
+        truoc = r["parent"]
+        ws.append([r["parent"] if dau else None, r["pname"] if dau else None,
+                   r["child"], r["cname"], r["qty"]])
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def _txt(v):
+    return str(v).strip() if v is not None and str(v).strip() != "" else None
+
+
+def parse(data: bytes):
+    """Đọc file -> (vat_tu, dinh_muc, loi). Gom HẾT lỗi rồi trả một lần."""
+    loi, vat_tu, dinh_muc = [], [], []
+    try:
+        wb = load_workbook(io.BytesIO(data), data_only=True)
+    except Exception as e:
+        return [], [], [f"Không đọc được file Excel: {e}"]
+
+    if "DinhMuc" not in wb.sheetnames:
+        loi.append("Thiếu sheet 'DinhMuc'")
+
+    if "VatTu" in wb.sheetnames:
+        ws = wb["VatTu"]
+        for n, row in enumerate(ws.iter_rows(min_row=2, values_only=True), 2):
+            row = list(row) + [None] * 4
+            code = _txt(row[0])
+            if not code:
+                continue
+            ton = row[3]
+            if ton is not None and str(ton).strip() != "":
+                try:
+                    ton = float(str(ton).replace(",", "."))
+                except ValueError:
+                    loi.append(f"VatTu dòng {n}: tồn kho '{row[3]}' không phải số")
+                    continue
+            else:
+                ton = None
+            vat_tu.append({"dong": n, "code": code, "name": _txt(row[1]) or code,
+                           "uom": _txt(row[2]) or "cái", "ton": ton})
+
+    if "DinhMuc" in wb.sheetnames:
+        ws = wb["DinhMuc"]
+        cha = None
+        seen = set()
+        for n, row in enumerate(ws.iter_rows(min_row=2, values_only=True), 2):
+            row = list(row) + [None] * 5
+            if not any(_txt(x) for x in row[:5]):
+                continue
+            if _txt(row[0]):
+                cha = _txt(row[0])
+            if not cha:
+                loi.append(f"DinhMuc dòng {n}: chưa có mã cha ở cột 'Mã'")
+                continue
+            child = _txt(row[2])
+            if not child:
+                loi.append(f"DinhMuc dòng {n}: thiếu cột 'Thành phần'")
+                continue
+            if child == cha:
+                loi.append(f"DinhMuc dòng {n}: '{cha}' không thể chứa chính nó")
+                continue
+            if (cha, child) in seen:
+                loi.append(f"DinhMuc dòng {n}: '{cha}' + '{child}' bị khai hai lần")
+                continue
+            seen.add((cha, child))
+            try:
+                qty = float(str(row[4]).replace(",", "."))
+            except (TypeError, ValueError):
+                loi.append(f"DinhMuc dòng {n}: định mức '{row[4]}' không phải số")
+                continue
+            if qty <= 0:
+                loi.append(f"DinhMuc dòng {n}: định mức phải lớn hơn 0")
+                continue
+            dinh_muc.append({"dong": n, "parent": cha, "pname": _txt(row[1]),
+                             "child": child, "cname": _txt(row[3]), "qty": qty})
+
+    return vat_tu, dinh_muc, loi
+
+
+# ----------------------------------------------------------------- kiểm kê
+
+COT_KK = ["Mã", "Tên", "ĐVT", "Tồn sổ", "Đếm thực tế"]
+RONG_KK = [14, 34, 10, 12, 14]
+
+
+def build_kiem_ke(c) -> bytes:
+    """Phiếu kiểm kê trắng: in ra, đi đếm, điền cột cuối rồi nạp lại."""
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "KiemKe"
+    _sheet(ws, COT_KK, RONG_KK)
+    for r in c.execute("""SELECT i.code, i.name, i.uom, COALESCE(t.ton,0) ton
+                            FROM items i LEFT JOIN ton t ON t.item=i.code
+                           WHERE i.kind='vattu' ORDER BY i.code"""):
+        ws.append([r["code"], r["name"], r["uom"], r["ton"], None])
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def parse_kiem_ke(data: bytes):
+    """Chỉ lấy dòng có điền 'Đếm thực tế'. Bỏ trống = không đếm = giữ nguyên tồn."""
+    try:
+        wb = load_workbook(io.BytesIO(data), data_only=True)
+    except Exception as e:
+        return [], [f"Không đọc được file Excel: {e}"]
+    if "KiemKe" not in wb.sheetnames:
+        return [], ["Thiếu sheet 'KiemKe'"]
+    dem, loi, seen = [], [], set()
+    for n, row in enumerate(wb["KiemKe"].iter_rows(min_row=2, values_only=True), 2):
+        row = list(row) + [None] * 5
+        code = _txt(row[0])
+        if not code or _txt(row[4]) is None:
+            continue
+        if code in seen:
+            loi.append(f"KiemKe dòng {n}: '{code}' bị đếm hai lần")
+            continue
+        seen.add(code)
+        try:
+            sl = float(str(row[4]).replace(",", "."))
+        except ValueError:
+            loi.append(f"KiemKe dòng {n}: số đếm '{row[4]}' không phải số")
+            continue
+        if sl < 0:
+            loi.append(f"KiemKe dòng {n}: số đếm không thể âm")
+            continue
+        dem.append({"dong": n, "code": code, "dem": sl})
+    if not dem and not loi:
+        loi.append("Chưa điền cột 'Đếm thực tế' ở dòng nào")
+    return dem, loi
+
+
+# -------------------------------------------------------- báo cáo / mua hàng
+
+def bao_cao(c) -> bytes:
+    """Tồn kho + toàn bộ lịch sử phiếu, để lưu hoặc gửi kế toán."""
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "TonKho"
+    _sheet(ws, ["Mã", "Tên", "ĐVT", "Tồn", "Kho", "Loại thành phẩm"], [18, 34, 10, 12, 22, 36])
+    for r in c.execute("""SELECT i.*, COALESCE(t.ton,0) ton
+                            FROM items i LEFT JOIN ton t ON t.item=i.code
+                           ORDER BY i.kind, i.code"""):
+        ws.append([r["code"], r["name"], r["uom"], r["ton"],
+                   "Thành phẩm" if r["kind"] == "ma" else "Nguyên liệu",
+                   {"ready": "Thành phẩm bán nguyên trạng", "custom": "Thành phẩm chế theo yêu cầu"}.get(r["category"])])
+
+    ws = wb.create_sheet("LichSuPhieu")
+    _sheet(ws, ["Phiếu", "Thời gian", "Loại", "Mã", "Số lượng", "Khách hàng",
+                "Đơn hàng", "Người", "Ghi chú", "Đã hoàn bởi"],
+           [9, 20, 14, 18, 11, 28, 16, 12, 30, 13])
+    for r in c.execute("SELECT * FROM docs ORDER BY id"):
+        ws.append([r["id"], r["ts"], r["nhan"] or r["type"], r["item"], r["qty"],
+                   r["khach"], r["don_hang"], r["nguoi"], r["note"], r["huy_boi"]])
+
+    ws = wb.create_sheet("ChiTietPhieu")
+    _sheet(ws, ["Phiếu", "Thời gian", "Vật tư", "Tên", "ĐVT", "Phát sinh"],
+           [9, 20, 14, 34, 10, 12])
+    for r in c.execute("""SELECT m.doc_id, d.ts, m.item, i.name, i.uom, m.qty
+                            FROM moves m JOIN docs d ON d.id=m.doc_id
+                                         JOIN items i ON i.code=m.item
+                           ORDER BY m.doc_id, m.item"""):
+        ws.append(list(r))
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def mua_hang(ke_hoach, vat_tu) -> bytes:
+    """Đề nghị mua: phần tồn kho không gánh nổi kế hoạch."""
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "DeNghiMua"
+    _sheet(ws, ["Mã", "Tên vật tư", "ĐVT", "Cần dùng", "Tồn kho", "Cần mua"],
+           [14, 34, 10, 12, 12, 12])
+    for v in vat_tu:
+        thieu = v["can_dung"] - v["ton"]
+        if thieu > 0:
+            ws.append([v["code"], v["name"], v["uom"], v["can_dung"], v["ton"], round(thieu, 6)])
+
+    ws = wb.create_sheet("KeHoach")
+    _sheet(ws, ["Mã cần chế", "Số lượng"], [16, 12])
+    for k in ke_hoach:
+        ws.append([k["ma"], k["sl"]])
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()

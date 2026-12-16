@@ -1,0 +1,7 @@
+.vercel
+__pycache__/
+*.db
+*.db-*
+.venv/
+.env*
+.claude/settings.local.json

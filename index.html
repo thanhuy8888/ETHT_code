@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kho ETHT — Tổng hợp tồn kho</title>
+<style>
+  :root {
+    --navy:#074632; --navy2:#126348; --acc:#08714f; --acc-soft:#def4e9;
+    --ink:#16202e; --mut:#64748b; --line:#e2e7ef; --bg:#eff5f1; --card:#fff;
+    --ok:#0f7b4f; --ok-bg:#e7f7ef; --bad:#c0362c; --bad-bg:#fdeceb;
+    --warn:#b45309; --warn-bg:#fdf3e3; --teal:#0d7490; --teal-bg:#e2f4f9;
+    --violet:#6d33c7; --violet-bg:#f1eaff; --slate:#56657c; --slate-bg:#eef1f6;
+  }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:15px/1.55 -apple-system,"Segoe UI",system-ui,sans-serif }
+
+  header { background:linear-gradient(100deg,var(--navy),var(--navy2));
+           color:#fff; padding:15px 26px; display:flex; align-items:center; gap:14px }
+  header .mark { width:30px; height:30px; border-radius:8px; background:rgba(255,255,255,.16);
+                 display:grid; place-items:center; font-size:16px }
+  header h1 { font-size:17px; margin:0; letter-spacing:.2px }
+  header span { color:#b9c9ec; font-size:13px }
+
+  nav { background:var(--card); border-bottom:1px solid var(--line); padding:9px 26px;
+        display:flex; gap:5px; overflow:auto }
+  nav button { border:0; background:none; padding:8px 15px; font:inherit; color:var(--mut);
+               cursor:pointer; border-radius:7px; white-space:nowrap }
+  nav button:hover { background:var(--slate-bg); color:var(--ink) }
+  nav button.on { background:var(--acc); color:#fff; font-weight:600 }
+
+  main { padding:24px 26px 60px; max-width:1180px }
+  section { display:none } section.on { display:block }
+
+  .card { background:var(--card); border:1px solid var(--line); border-radius:11px;
+          padding:19px; margin-bottom:17px; box-shadow:0 1px 2px rgba(18,39,92,.05);
+          overflow-x:auto }
+  .card h2 { font-size:12px; margin:0 0 15px; text-transform:uppercase; letter-spacing:.07em;
+             color:var(--navy); font-weight:700 }
+  h3 { font-size:13px; margin:20px 0 9px; color:var(--mut); font-weight:600 }
+
+  .tiles { display:flex; gap:13px; flex-wrap:wrap; margin-bottom:17px }
+  .tile { flex:1 1 150px; background:var(--card); border:1px solid var(--line);
+          border-left:4px solid var(--acc); border-radius:10px; padding:13px 15px }
+  .tile b { display:block; font-size:25px; line-height:1.25; font-variant-numeric:tabular-nums }
+  .tile span { font-size:12px; color:var(--mut) }
+  .tile.w { border-left-color:var(--warn) } .tile.w b { color:var(--warn) }
+  .tile.d { border-left-color:var(--bad) }  .tile.d b { color:var(--bad) }
+  .tile.g { border-left-color:var(--ok) }
+
+  .row { display:flex; gap:11px; flex-wrap:wrap; align-items:flex-end; margin-bottom:12px }
+  label { display:block; font-size:12px; color:var(--mut); margin-bottom:4px; font-weight:500 }
+  select,input { font:inherit; padding:7px 10px; border:1px solid #cfd7e3; border-radius:7px;
+                 background:#fff; min-width:90px; color:var(--ink) }
+  select { min-width:250px }
+  select:focus,input:focus { outline:2px solid var(--acc-soft); border-color:var(--acc) }
+
+  button.b, a.b { font:inherit; padding:8px 16px; border:1px solid var(--acc); background:var(--acc);
+                  color:#fff; border-radius:7px; cursor:pointer; text-decoration:none; display:inline-block }
+  button.b:hover, a.b:hover { filter:brightness(1.08) }
+  .b.g { border-color:#cfd7e3; background:#fff; color:var(--ink) }
+  .b.g:hover { background:var(--slate-bg); filter:none }
+  .b.r { border-color:var(--bad); background:var(--bad) }
+  .b:disabled { opacity:.4; cursor:default; filter:none }
+  button.x { border:0; background:none; color:var(--bad); cursor:pointer; font:inherit; padding:2px 6px }
+  button.x:hover { text-decoration:underline }
+
+  table { width:100%; border-collapse:collapse; font-size:14px }
+  th { text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.05em;
+       color:var(--mut); background:var(--slate-bg); padding:7px 9px; font-weight:700;
+       border-bottom:1px solid var(--line) }
+  th:first-child { border-radius:6px 0 0 0 } th:last-child { border-radius:0 6px 0 0 }
+  td { padding:7px 9px; border-bottom:1px solid #f1f4f8 }
+  tbody tr:nth-child(even) { background:#fbfcfe }
+  tbody tr:hover { background:var(--acc-soft) }
+  tbody tr:last-child td { border-bottom:0 }
+  .n { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap }
+  th, td.c, td.gio { white-space:nowrap }
+  .c { font-family:ui-monospace,Consolas,monospace; font-size:12.5px; color:var(--navy) }
+  tr.bad td, tr.bad:nth-child(even) { background:var(--bad-bg) }
+  tr.bad:hover td { background:#fbdedb }
+  .up { color:var(--ok); font-weight:600 } .dn { color:var(--bad); font-weight:600 }
+
+  .pill { font-size:11px; padding:2px 8px; border-radius:99px; font-weight:600;
+          background:var(--slate-bg); color:var(--slate); white-space:nowrap }
+  .pill.b { background:var(--acc-soft); color:var(--acc) }
+  .pill.t { background:var(--teal-bg); color:var(--teal) }
+  .pill.v { background:var(--violet-bg); color:var(--violet) }
+  .pill.o { background:var(--ok-bg); color:var(--ok) }
+  .pill.w { background:var(--warn-bg); color:var(--warn) }
+  .pill.e { background:var(--bad-bg); color:var(--bad) }
+
+  .msg { padding:11px 13px; border-radius:8px; margin-bottom:12px; font-size:14px;
+         border:1px solid transparent }
+  .msg.e { background:var(--bad-bg); color:var(--bad); border-color:#f6ccc8 }
+  .msg.k { background:var(--ok-bg); color:var(--ok); border-color:#b6e8ce }
+  .mut { color:var(--mut) } .hide { display:none }
+  .note { font-size:13px; color:var(--mut); margin:-6px 0 14px }
+  .banner { background:var(--warn-bg); color:var(--warn); border-bottom:1px solid #f0dcb8;
+            padding:9px 26px; font-size:13px }
+  main {margin:auto; max-width:1440px}
+  header h1 {color:#ffda88} header span {color:white}
+  header {border-bottom:3px solid #ca9e45}
+  .split {display:grid;grid-template-columns:42% minmax(0,1fr);gap:16px;align-items:start}
+  .split .card {min-width:0}
+  #list {max-height:55vh;overflow:auto}
+  #list button {text-align:left;color:var(--navy);font:inherit;background:none;border:none;cursor:pointer}
+  #list tr[data-id] {cursor:pointer}
+  #list tr.active {background:var(--acc-soft);box-shadow:inset 3px 0 #bc902e}
+  #search,textarea {width:100%;margin-bottom:12px}
+  textarea {font:inherit;padding:10px;border:1px solid var(--line);border-radius:7px}
+  @media(max-width:900px){.split{display:block}main{padding:12px}#list{max-height:30vh}}
+  .pages {display:flex;align-items:center;justify-content:center;gap:12px;margin:12px 0; font-size:13px}
+  .pages button:disabled {opacity:.4;cursor:default}
+  #list {max-height:none}
+  #kho-out select {font-size:13px;min-width:0}
+  #kho-out h3 {color:var(--navy);font-size:16px}
+</style>
+</head>
+<body>
+<header>
+  <div class="mark">⚡</div>
+  <h1>Kho ETHT</h1>
+  <span>Quản lý nguyên liệu và thành phẩm</span>
+</header>
+<div id="bang-demo" class="hide"></div>
+<nav id="nav"></nav>
+<main>
+
+<section id="s-tong" class="on">
+  <div class="split">
+    <div class="card">
+      <h2>Tổng hợp tồn kho</h2>
+      <input type="search" id="search" placeholder="Tìm theo mã hoặc tên…" aria-label="Tìm theo mã hoặc tên" oninput="filterItems()">
+      <div class="row"><select id="branch" aria-label="Kho" onchange="filterItems()">
+        <option value="">Cả hai kho</option><option value="ma">Kho thành phẩm</option><option value="ready">Thành phẩm bán nguyên trạng</option>
+        <option value="custom">Thành phẩm chế theo yêu cầu</option>
+        <option value="vattu">Kho nguyên liệu</option></select><span id="count" class="mut"></span></div>
+      <div id="list"></div><div id="list-pages"></div>
+    </div>
+    <div class="card">
+      <h2>Danh sách đóng gói</h2>
+      <div id="selected"></div>
+      <div class="row"><label>Số lượng cần dùng
+        <input id="tra-sl" type="number" value="1" min="0.0001" step="any" style="width:110px" oninput="tra()"></label></div>
+      <div id="tra-out" aria-live="polite"></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Vật tư mua ngoài theo đơn hàng</h2>
+    <p class="note">Ghi riêng tên, số lượng và đơn vị. Các dòng này không làm thay đổi tồn kho hoặc danh sách tiêu chuẩn.</p>
+    <div class="row"><input id="order" maxlength="100" placeholder="Số đơn hàng" aria-label="Số đơn hàng">
+      <button class="b g" onclick="orderNote(false)">Mở đơn</button></div>
+    <textarea id="extra" rows="3" maxlength="4000" placeholder="Ví dụ: Đầu cốt — 20 cái" disabled></textarea>
+    <button class="b" id="save" disabled onclick="orderNote(true)">Lưu ghi chú</button>
+    <span id="status" role="status"></span>
+  </div>
+  <div class="card">
+    <h2>Tổng hợp vật tư nhiều mã</h2>
+    <table><thead><tr><th>Mã</th><th style="width:120px">Số lượng</th><th style="width:40px"></th></tr></thead>
+      <tbody id="tong-rows"></tbody></table>
+    <div class="row" style="margin-top:12px">
+      <button class="b g" onclick="tongAdd()">+ Thêm mã</button>
+      <button class="b" onclick="tong()">Tổng hợp</button>
+      <button class="b g" onclick="muaHang()">Xuất Excel đề nghị mua</button>
+    </div>
+    <div id="tong-out"></div>
+  </div>
+</section>
+
+
+
+<section id="s-kho">
+  <div class="tiles" id="kho-tiles"></div>
+  <div class="card">
+    <h2>Nhập kho</h2>
+    <div class="row">
+      <div><label>Vật tư / thành phẩm</label><select id="nh-item"></select></div>
+      <div><label>Số lượng</label><input id="nh-sl" type="number" value="1" min="0.0001" step="any" style="width:100px"></div>
+      <div><label>Ghi chú</label><input id="nh-note" placeholder="hoá đơn…" style="width:180px"></div>
+      <button class="b" onclick="nhap()">Nhập</button>
+    </div>
+    <div id="nh-out"></div>
+  </div>
+  <div class="card"><h2>Tồn kho</h2>
+    <p style="margin-top:-6px"><a class="b g" href="/bao-cao/excel" style="text-decoration:none">
+      Xuất Excel báo cáo (tồn kho + lịch sử phiếu)</a></p>
+    <div id="kho-out"></div></div>
+  <div class="card">
+    <h2>Thêm vật tư / mã mới</h2>
+    <div class="row">
+      <div><label>Mã</label><input id="it-code" placeholder="VT009" style="width:110px"></div>
+      <div><label>Tên</label><input id="it-name" placeholder="Tên vật tư" style="width:230px"></div>
+      <div><label>ĐVT</label><input id="it-uom" value="cái" style="width:80px"></div>
+      <div><label>Loại</label><select id="it-kind" style="min-width:150px">
+        <option value="vattu">Vật tư</option><option value="ready">Thành phẩm bán nguyên trạng</option>
+        <option value="custom">Thành phẩm chế theo yêu cầu</option></select></div>
+      <button class="b" onclick="itAdd()">Thêm</button>
+    </div>
+    <div id="it-msg"></div>
+  </div>
+  <div class="card"><h2>Lịch sử phiếu</h2><div id="doc-out"></div><div id="doc-ct"></div></div>
+
+</section>
+
+<section id="s-dm">
+  <div class="card">
+    <h2>Định mức của mã</h2>
+    <div class="row">
+      <div><label>Mã</label><select id="dm-ma" onchange="dmLoad()"></select></div>
+    </div>
+    <div id="dm-out"></div>
+    <h3>Thêm dòng định mức</h3>
+    <div class="row">
+      <div><label>Thành phần (vật tư hoặc mã khác)</label><select id="dm-child"></select></div>
+      <div><label>Định mức</label><input id="dm-qty" type="number" value="1" min="0.0001" step="any" style="width:100px"></div>
+      <button class="b" onclick="dmAdd()">Thêm</button>
+    </div>
+    <div id="dm-msg"></div>
+  </div>
+
+</section>
+
+<section id="s-kk">
+  <div class="card">
+    <h2>Kiểm kê kho</h2>
+    <p class="note">
+      Tải phiếu kiểm kê, đi đếm, điền cột <b>Đếm thực tế</b> rồi nạp lại.
+      Tồn sẽ được đưa về đúng số đếm bằng một phiếu điều chỉnh — sổ cũ giữ nguyên.</p>
+    <div class="row">
+      <a class="b" href="/kiem-ke/excel" style="text-decoration:none">1. Tải phiếu kiểm kê</a>
+      <input id="kk-file" type="file" accept=".xlsx" style="padding:6px">
+      <div><label>Người kiểm</label><input id="kk-nguoi" placeholder="tên" style="width:130px"></div>
+      <button class="b g" onclick="kkNap(false)">2. Kiểm tra</button>
+    </div>
+    <p class="note" style="margin:8px 0 0">
+      Dòng nào bỏ trống cột <i>Đếm thực tế</i> thì coi như chưa đếm — tồn giữ nguyên.</p>
+    <div id="kk-out"></div>
+  </div>
+</section>
+
+<section id="s-xl">
+  <div class="card">
+    <h2>Nạp định mức hàng loạt từ Excel</h2>
+    <p class="note">
+      Tải file về, kho điền số lượng định mức và tồn kho vào, rồi nạp lại.
+      File tải về đã có sẵn dữ liệu hiện tại — sửa trên đó, không phải gõ lại từ đầu.</p>
+    <div class="row">
+      <a class="b" href="/excel" style="text-decoration:none">1. Tải file Excel</a>
+      <input id="xl-file" type="file" accept=".xlsx" style="padding:6px">
+      <button class="b g" onclick="xlNap(false)">2. Kiểm tra</button>
+    </div>
+    <p class="note" style="margin:8px 0 0">
+      Sheet <b>DinhMuc</b>: cột <i>Mã</i> để trống = lặp lại mã dòng trên.
+      Mã nào có trong file thì định mức của mã đó bị <b>thay nguyên cụm</b> —
+      dòng nào xoá khỏi file là xoá khỏi định mức.
+      Sheet <b>VatTu</b>: cột <i>Tồn kho</i> điền số sẽ chỉnh tồn về đúng số đó
+      (ghi 1 phiếu điều chỉnh); để trống thì giữ nguyên tồn.</p>
+    <div id="xl-out"></div>
+  </div>
+</section>
+
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num = n => (Math.round(n * 1e6) / 1e6).toLocaleString('vi-VN');
+const gio = s => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(2, 4)} ${s.slice(11, 16)}` : '';
+
+async function api(path, opt) {
+  const r = await fetch(path, opt && {headers: {'Content-Type': 'application/json'}, ...opt});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw d.detail ?? d;
+  return d;
+}
+const errHtml = e => {
+  if (typeof e === 'string') return `<div class="msg e">${esc(e)}</div>`;
+  if (e && e.thieu) return `<div class="msg e"><b>${esc(e.loi)}</b></div>` + tblVT(e.thieu);
+  return `<div class="msg e">${esc(JSON.stringify(e))}</div>`;
+};
+
+async function taiFile(url, body, ten) {
+  const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'},
+                              body: JSON.stringify(body)});
+  if (!r.ok) throw (await r.json().catch(() => ({}))).detail ?? 'Không tải được file';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(await r.blob()); a.download = ten; a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// tầng của một mã, suy từ định mức chứ không từ cách đặt tên mã
+function tang(co_bom, duoc_dung) {
+  if (!co_bom) return ['Vật tư', ''];
+  return duoc_dung ? ['Bán thành phẩm', 't'] : ['Thành phẩm', 'v'];
+}
+const chip = (co_bom, duoc_dung) => {
+  const [t, k] = tang(co_bom, duoc_dung);
+  return `<span class="pill ${k}">${t}</span>`;
+};
+
+// bảng vật tư cần dùng / tồn / thiếu
+function tblVT(rows, showTon = true) {
+  if (!rows.length) return '<p class="mut">Không có dòng nào.</p>';
+  return `<table><thead><tr><th>Mã</th><th>Tên vật tư</th><th>ĐVT</th><th class="n">Cần dùng</th>
+    ${showTon ? '<th class="n">Tồn kho</th><th class="n">Thiếu</th>' : ''}</tr></thead><tbody>` +
+    rows.map(r => {
+      const thieu = (r.ton ?? 0) - r.can_dung;
+      return `<tr class="${showTon && thieu < -1e-9 ? 'bad' : ''}">
+        <td class="c">${esc(r.code)}</td><td>${esc(r.name)}</td><td class="mut">${esc(r.uom)}</td>
+        <td class="n">${num(r.can_dung)}</td>
+        ${showTon ? `<td class="n">${num(r.ton ?? 0)}</td>
+        <td class="n">${thieu < -1e-9 ? '<b>' + num(-thieu) + '</b>' : '—'}</td>` : ''}</tr>`;
+    }).join('') + '</tbody></table>';
+}
+
+// bản chạy trên Vercel dùng ổ đĩa tạm: nói thẳng để không ai tưởng là kho thật
+if (!['localhost', '127.0.0.1'].includes(location.hostname)) {
+  const b = $('#bang-demo');
+  b.className = 'banner';
+  b.innerHTML = '<b>Bản demo trực tuyến.</b> Dữ liệu nằm trên ổ đĩa tạm của máy chủ ' +
+    'và sẽ tự quay về dữ liệu mẫu sau một thời gian không ai dùng. Đừng nhập số liệu thật vào đây.';
+}
+
+// ---------- tabs
+const TABS = [['tong','Tổng hợp'],['kho','Kho & phiếu'],['xl','Excel']];
+$('#nav').innerHTML = TABS.map(([k,t],i) =>
+  `<button data-k="${k}" class="${i?'':'on'}" onclick="go('${k}')">${t}</button>`).join('');
+function go(k) {
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 's-' + k));
+  if (k === 'kho') { khoLoad(); docLoad(); }
+  if (k === 'tong') load();
+}
+
+// ---------- danh mục
+let ITEMS = [];
+const opts = list => list.map(i => `<option value="${esc(i.code)}">${esc(i.code)} — ${esc(i.name)}</option>`).join('');
+
+function setOpts(sel, list) {
+  const cu = sel.value;
+  sel.innerHTML = opts(list);
+  if ([...sel.options].some(o => o.value === cu)) sel.value = cu;
+}
+async function load() {
+  ITEMS = await api('/items');
+  setOpts($('#dm-ma'), ITEMS.filter(i => i.kind === 'ma'));
+  setOpts($('#nh-item'), ITEMS);
+  setOpts($('#dm-child'), ITEMS);
+  const products = ITEMS.filter(i => i.co_bom);
+  for (const sel of document.querySelectorAll('#tong-rows select')) setOpts(sel, products);
+  if (!$('#tong-rows').children.length && products.length) tongAdd();
+  filterItems(selectedCode);
+}
+
+let selectedCode = '', requestId = 0;
+const categories = {ready:'Thành phẩm bán nguyên trạng',custom:'Thành phẩm chế theo yêu cầu'};
+const pageSize = 10;
+function paginate(rows, index, target, change) {
+  const total = Math.ceil(rows.length / pageSize);
+  const page = Math.max(0,Math.min(index,total-1));
+  target.innerHTML = total > 1 ? `<div class="pages">
+    <button class="b g" ${page ? '' : 'disabled'}>‹ Trước</button>
+    <span>Trang ${page+1} / ${total}</span>
+    <button class="b g" ${page+1 < total ? '' : 'disabled'}>Sau ›</button></div>` : '';
+  if (total > 1) {
+    const [prev,next] = target.querySelectorAll('button');
+    prev.onclick = () => change(page-1);
+    next.onclick = () => change(page+1);
+  }
+  return rows.slice(page*pageSize,(page+1)*pageSize);
+}
+function filterItems(preferred, page) {
+  const q = $('#search').value.trim().toLowerCase(), branch = $('#branch').value;
+  const matches = ITEMS.filter(i => (!branch || i.kind === branch || i.category === branch) &&
+    (i.code.toLowerCase().includes(q) || i.name.toLowerCase().includes(q)));
+  const match = matches.find(i => i.code === preferred) || matches.find(i => i.code.toLowerCase() === q);
+  const rows = paginate(matches, page ?? Math.floor(matches.indexOf(match)/pageSize),
+    $('#list-pages'), n => filterItems(null,n));
+  const current = rows.includes(match) ? match : rows[0];
+  selectedCode = current?.code || '';
+  $('#count').textContent = matches.length + ' mã';
+  $('#list').innerHTML = rows.length ? '<table><thead><tr><th>Mã / Tên</th><th>Kho</th><th class="n">Tồn</th></tr></thead><tbody>' +
+    rows.map((i,n) => `<tr data-id="${n}" class="${i===current?'active':''}">
+      <td><button><b>${esc(i.code)}</b><br>${esc(i.name)}</button></td>
+      <td>${i.kind==='ma'?(categories[i.category] || 'Thành phẩm · Chưa phân loại'):'Nguyên liệu'}</td>
+      <td class="n">${num(i.ton)} ${esc(i.uom)}</td></tr>`).join('') + '</tbody></table>' : 'Không tìm thấy mã.';
+  $('#list').onclick = e => {
+    const tr = e.target.closest('tr[data-id]');
+    if (!tr) return;
+    $('#list .active')?.classList.remove('active');
+    tr.classList.add('active');
+    selectedCode = rows[tr.dataset.id].code;
+    tra();
+  };
+  tra();
+}
+async function tra() {
+  const id = ++requestId, item = ITEMS.find(i => i.code === selectedCode);
+  const out = $('#tra-out'), sl = +$('#tra-sl').value;
+  $('#selected').textContent = item ? item.code + ' — ' + item.name : '';
+  out.textContent = '';
+  if (!item) return;
+  if (!(sl > 0)) { out.textContent = 'Nhập số lượng lớn hơn 0.'; return; }
+  if (!item.co_bom) {
+    out.innerHTML = (item.kind === 'ma' ? '<p>Chưa có danh sách thành phần cho mã này.</p>' : '') +
+      tblVT([{...item, can_dung:sl}]);
+    return;
+  }
+  out.textContent = 'Đang tải…';
+  try {
+    const d = await api('/bom/' + encodeURIComponent(item.code) + '?sl=' + sl);
+    if (id !== requestId) return;
+    const direct = d.mot_cap.map(r => ({...r, can_dung:r.qty*sl, ton:ITEMS.find(i=>i.code===r.code)?.ton}));
+    out.innerHTML = '<h3>Thành phần trực tiếp</h3>' + tblVT(direct);
+  } catch(e) { if (id === requestId) out.innerHTML = errHtml(e); }
+}
+
+const order = $('#order'), extra = $('#extra'), save = $('#save');
+order.oninput = () => {
+  extra.disabled = save.disabled = true;
+  $('#status').textContent = '';
+};
+async function orderNote(write) {
+  const don = order.value.trim(), status = $('#status');
+  if (!don || order.disabled) { status.textContent = 'Nhập số đơn hàng.'; return; }
+  order.disabled = save.disabled = extra.disabled = true;
+  try {
+    if (write) await api('/mua-ngoai', {method:'PUT', body:JSON.stringify({don,ghi_chu:extra.value})});
+    else extra.value = (await api('/mua-ngoai?don='+encodeURIComponent(don))).ghi_chu;
+    status.textContent = (write ? 'Đã lưu đơn ' : 'Đang mở đơn ') + don;
+    extra.disabled = save.disabled = false;
+  } catch(e) {
+    status.innerHTML = errHtml(e);
+    if (write) extra.disabled = save.disabled = false;
+  } finally { order.disabled = false; }
+}
+
+// ---------- 2. tổng hợp
+function tongAdd() {
+  const ma = ITEMS.filter(i => i.co_bom);
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td><select>${opts(ma)}</select></td>
+    <td><input type="number" value="1" min="0.0001" step="any" style="width:100px"></td>
+    <td><button class="x" onclick="this.closest('tr').remove()">✕</button></td>`;
+  $('#tong-rows').append(tr);
+}
+const tongLines = () => [...$('#tong-rows').children].map(tr =>
+  ({ma: tr.querySelector('select').value, sl: +tr.querySelector('input').value}));
+
+async function muaHang() {
+  const lines = tongLines();
+  if (!lines.length) return;
+  try { await taiFile('/ke-hoach/excel', lines, 'de-nghi-mua.xlsx'); }
+  catch (e) { $('#tong-out').innerHTML = errHtml(e); }
+}
+
+async function tong() {
+  const lines = tongLines();
+  if (!lines.length) return;
+  try {
+    const d = await api('/explode', {method: 'POST', body: JSON.stringify(lines)});
+    $('#tong-out').innerHTML = `<h3>Tổng vật tư cần cho ${lines.length} mã</h3>` + tblVT(d.vat_tu) +
+      (d.thieu.length ? `<div class="msg e" style="margin-top:12px">Thiếu ${d.thieu.length} vật tư so với tồn kho.</div>`
+                      : `<div class="msg k" style="margin-top:12px">Kho đủ toàn bộ vật tư.</div>`);
+  } catch (e) { $('#tong-out').innerHTML = errHtml(e); }
+}
+
+
+async function khoLoad() {
+  const all = await api('/items');          // lấy mới, không dựa vào thứ tự gọi load()
+  const vt = all.filter(i => i.kind === 'vattu'), ma = all.filter(i => i.kind === 'ma');
+  const het = vt.filter(r => r.ton <= 0).length;
+  const sophieu = (await api('/phieu')).length;
+  $('#kho-tiles').innerHTML = [
+    ['', vt.length, 'Kho nguyên liệu'],
+    ['g', ma.length, 'Kho thành phẩm'],
+    [het ? 'd' : 'g', het, 'Vật tư đã hết hàng'],
+    ['', sophieu, 'Phiếu trong sổ kho'],
+  ].map(([k, n, t]) => `<div class="tile ${k}"><b>${num(n)}</b><span>${t}</span></div>`).join('');
+  $('#kho-out').innerHTML = `<h3>Kho thành phẩm</h3>
+    <select id="product-filter" aria-label="Lọc loại thành phẩm">
+      <option value="">Tất cả thành phẩm</option><option value="ready">Thành phẩm bán nguyên trạng</option>
+        <option value="custom">Thành phẩm chế theo yêu cầu</option>
+      <option value="pending">Chưa phân loại</option></select>
+    <div id="ma-table"></div><div id="ma-pages"></div>
+    <h3>Kho nguyên liệu</h3><div id="vt-table"></div><div id="vt-pages"></div>`;
+  const filter = $('#product-filter');
+  filter.value = productFilter;
+  filter.onchange = () => {
+    productFilter = filter.value;
+    draw('ma',0);
+  };
+  function draw(key, page) {
+    const products = key === 'ma';
+    const matches = products ? ma.filter(i => !productFilter || (i.category || 'pending') === productFilter) : vt;
+    const group = paginate(matches,page,$('#'+key+'-pages'),n=>draw(key,n));
+    const target = $('#'+key+'-table');
+    target.innerHTML = !group.length ? '<p>Chưa có mã trong nhóm này.</p>' :
+      `<table><thead><tr><th>Mã</th><th>Tên</th><th>ĐVT</th><th class="n">Tồn</th>
+      <th>${products?'Loại thành phẩm':''}</th></tr></thead><tbody>` +
+      group.map((r,n) => `<tr><td class="c">${esc(r.code)}</td><td>${esc(r.name)}</td>
+        <td>${esc(r.uom)}</td><td class="n">${num(r.ton)}</td>
+        <td>${products ? `<select data-index="${n}" aria-label="Loại ${esc(r.code)}">
+          <option disabled value="">Chưa phân loại</option><option value="ready">Thành phẩm bán nguyên trạng</option>
+        <option value="custom">Thành phẩm chế theo yêu cầu</option></select>` :
+          r.ton <= 0 ? '<span class="pill e">hết hàng</span>' : ''}</td></tr>`).join('') + '</tbody></table>';
+    for (const sel of target.querySelectorAll('select')) {
+      const item = group[sel.dataset.index];
+      sel.value = item.category || '';
+      sel.onchange = async () => {
+        sel.disabled = true;
+        const category = sel.value;
+        try {
+          await api('/items/category',{method:'PUT',body:JSON.stringify({code:item.code,category})});
+          item.category = category;
+          draw(key,page);
+        } catch(e) {
+          sel.value = item.category || '';
+          alert('Không lưu được loại thành phẩm.');
+        } finally { sel.disabled = false; }
+      };
+    }
+  }
+  draw('ma',0);
+  draw('vt',0);
+}
+let productFilter = '';
+async function nhap() {
+  try {
+    const d = await api('/nhap', {method: 'POST', body: JSON.stringify(
+      {item: $('#nh-item').value, sl: +$('#nh-sl').value, note: $('#nh-note').value || null})});
+    $('#nh-out').innerHTML = `<div class="msg k">Đã nhập — phiếu #${d.doc_id}</div>`;
+    khoLoad(); docLoad(); load();
+  } catch (e) { $('#nh-out').innerHTML = errHtml(e); }
+}
+const MAU_PHIEU = {'Chế mã': 'b', 'Tháo mã': 'w', 'Nhập kho': 'o',
+                   'Kiểm kê': 'v', 'Nạp Excel': 't', 'Hoàn phiếu': ''};
+
+async function docLoad() {
+  const ds = await api('/phieu');
+
+
+  $('#doc-out').innerHTML = `<table><thead><tr><th>#</th><th>Thời gian</th><th>Loại</th><th>Mã</th>
+    <th class="n">SL</th><th>Khách hàng</th><th>Đơn hàng</th><th>Người</th>
+    <th class="n">Dòng</th><th>Ghi chú</th><th></th></tr></thead><tbody>` +
+    ds.map(d => `<tr><td class="c">${d.id}</td><td class="mut gio">${gio(d.ts)}</td>
+      <td><span class="pill ${MAU_PHIEU[d.nhan] ?? ''}">${esc(d.nhan || d.type)}</span></td>
+      <td class="c">${esc(d.item || '')}</td><td class="n">${d.qty != null ? num(d.qty) : ''}</td>
+      <td>${esc(d.khach || '')}</td><td class="c">${esc(d.don_hang || '')}</td>
+      <td class="mut">${esc(d.nguoi || '')}</td>
+      <td class="n"><button class="x" style="color:var(--acc)" onclick="docCt(${d.id})">${d.so_dong}</button></td>
+      <td class="mut">${esc(d.note || '')}</td>
+      <td>${d.huy_boi ? `<span class="pill">đã hoàn #${d.huy_boi}</span>`
+          : d.type === 'huy' ? '' : `<button class="x" onclick="docHuy(${d.id})">Hoàn</button>`}</td></tr>`).join('') +
+    '</tbody></table>';
+}
+async function docCt(id) {
+  const d = await api('/phieu/' + id);
+  $('#doc-ct').innerHTML = `<h3>Chi tiết phiếu #${id}</h3>
+    <table><thead><tr><th>Vật tư</th><th>Tên</th><th>ĐVT</th><th class="n">Phát sinh</th></tr></thead><tbody>` +
+    d.dong.map(r => `<tr><td class="c">${esc(r.code)}</td><td>${esc(r.name)}</td><td class="mut">${esc(r.uom)}</td>
+      <td class="n ${r.qty < 0 ? 'dn' : 'up'}">${r.qty > 0 ? '+' : ''}${num(r.qty)}</td></tr>`).join('') +
+    '</tbody></table>';
+}
+async function docHuy(id) {
+  if (!confirm(`Hoàn phiếu #${id}? Kho sẽ được ghi dòng ngược lại.`)) return;
+  try { await api(`/phieu/${id}/huy`, {method: 'POST'}); $('#doc-ct').innerHTML = ''; khoLoad(); docLoad(); }
+  catch (e) { $('#doc-ct').innerHTML = errHtml(e); }
+}
+
+// ---------- 5. định mức
+async function dmLoad() {
+  const ma = $('#dm-ma').value; if (!ma) return;
+  try {
+    const d = await api(`/bom/${encodeURIComponent(ma)}`);
+    $('#dm-out').innerHTML = `<table><thead><tr><th>Thành phần</th><th>Tầng</th><th>Tên</th>
+      <th>ĐVT</th><th class="n">Định mức</th><th></th></tr></thead><tbody>` +
+      d.mot_cap.map(r => `<tr><td class="c">${esc(r.code)}</td><td>${chip(r.la_ma, true)}</td>
+        <td>${esc(r.name)}</td><td class="mut">${esc(r.uom)}</td><td class="n">${num(r.qty)}</td>
+        <td><button class="x" onclick="dmDel('${esc(r.code)}')">Xoá</button></td></tr>`).join('') + '</tbody></table>';
+  } catch (e) { $('#dm-out').innerHTML = errHtml(e); }
+}
+async function dmAdd() {
+  try {
+    await api('/bom', {method: 'POST', body: JSON.stringify(
+      {parent: $('#dm-ma').value, child: $('#dm-child').value, qty: +$('#dm-qty').value})});
+    $('#dm-msg').innerHTML = '<div class="msg k">Đã lưu dòng định mức.</div>'; dmLoad();
+  } catch (e) { $('#dm-msg').innerHTML = errHtml(e); }
+}
+async function dmDel(child) {
+  if (!confirm(`Xoá ${child} khỏi định mức ${$('#dm-ma').value}?`)) return;
+  await api(`/bom?parent=${encodeURIComponent($('#dm-ma').value)}&child=${encodeURIComponent(child)}`,
+            {method: 'DELETE'});
+  dmLoad();
+}
+// ---------- 6. kiểm kê
+async function kkNap(apDung) {
+  const f = $('#kk-file').files[0];
+  if (!f) { $('#kk-out').innerHTML = '<div class="msg e">Chưa chọn file.</div>'; return; }
+  $('#kk-out').innerHTML = '<p class="mut">Đang đọc file…</p>';
+  const fd = new FormData(); fd.append('file', f);
+  const q = `/kiem-ke?ap_dung=${apDung}&nguoi=${encodeURIComponent($('#kk-nguoi').value || '')}`;
+  let d;
+  try {
+    const r = await fetch(q, {method: 'POST', body: fd});
+    d = await r.json();
+    if (!r.ok) throw d.detail ?? d;
+  } catch (e) { $('#kk-out').innerHTML = errHtml(e); return; }
+
+  if (d.loi && d.loi.length) {
+    $('#kk-out').innerHTML = `<div class="msg e"><b>File có ${d.loi.length} lỗi — chưa thay đổi gì cả.</b></div>` +
+      '<ul class="mut">' + d.loi.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>';
+    return;
+  }
+  if (!d.lech.length) {
+    $('#kk-out').innerHTML = `<div class="msg k">Đã đếm ${d.da_dem} vật tư — khớp sổ hoàn toàn, không phải chỉnh gì.</div>`;
+    return;
+  }
+  $('#kk-out').innerHTML =
+    (d.da_ap_dung ? `<div class="msg k">Đã chốt kiểm kê — phiếu <b>#${d.doc_id}</b>, chỉnh ${d.lech.length} vật tư.</div>`
+     : `<div class="msg e">Đếm ${d.da_dem} vật tư, <b>${d.lech.length} vật tư lệch sổ</b> — chưa ghi gì vào kho.</div>`) +
+    `<table><thead><tr><th>Mã</th><th>Tên</th><th>ĐVT</th><th class="n">Sổ</th>
+      <th class="n">Đếm</th><th class="n">Chênh</th></tr></thead><tbody>` +
+    d.lech.map(r => `<tr class="${r.chenh < 0 ? 'bad' : ''}"><td class="c">${esc(r.code)}</td>
+      <td>${esc(r.name)}</td><td class="mut">${esc(r.uom)}</td><td class="n">${num(r.so_sach)}</td>
+      <td class="n">${num(r.dem)}</td>
+      <td class="n"><b>${r.chenh > 0 ? '+' : ''}${num(r.chenh)}</b></td></tr>`).join('') +
+    '</tbody></table>' +
+    (d.da_ap_dung ? '' : `<div class="row" style="margin-top:14px">
+       <button class="b r" onclick="kkNap(true)">3. Chốt kiểm kê</button>
+       <span class="mut">Đưa tồn về đúng số đếm, ghi 1 phiếu điều chỉnh.</span></div>`);
+  if (d.da_ap_dung) load();
+}
+
+// ---------- 7. nạp Excel
+function chg(ten, rows, cols) {
+  if (!rows.length) return '';
+  return `<h3>${ten} (${rows.length})</h3><table><thead><tr>` +
+    cols.map(c => `<th${c[2] ? ' class="n"' : ''}>${c[0]}</th>`).join('') + '</tr></thead><tbody>' +
+    rows.map(r => '<tr>' + cols.map(c =>
+      `<td${c[2] ? ' class="n"' : ''}>${esc(typeof c[1] === 'function' ? c[1](r) : r[c[1]] ?? '')}</td>`
+    ).join('') + '</tr>').join('') + '</tbody></table>';
+}
+
+async function xlNap(apDung) {
+  const f = $('#xl-file').files[0];
+  if (!f) { $('#xl-out').innerHTML = '<div class="msg e">Chưa chọn file.</div>'; return; }
+  $('#xl-out').innerHTML = '<p class="mut">Đang đọc file…</p>';
+  const fd = new FormData(); fd.append('file', f);
+  let d;
+  try {
+    const r = await fetch('/excel?ap_dung=' + (apDung ? 'true' : 'false'), {method: 'POST', body: fd});
+    d = await r.json();
+    if (!r.ok) throw d.detail ?? d;
+  } catch (e) { $('#xl-out').innerHTML = errHtml(e); return; }
+
+  if (d.loi && d.loi.length) {
+    $('#xl-out').innerHTML = `<div class="msg e"><b>File có ${d.loi.length} lỗi — chưa thay đổi gì cả.</b></div>` +
+      '<ul class="mut">' + d.loi.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>';
+    return;
+  }
+  const n = d.them_item.length + d.sua_item.length + d.bom_them.length +
+            d.bom_sua.length + d.bom_xoa.length + d.ton_sua.length;
+  const ma = r => `${r.parent} ← ${r.child}`;
+  $('#xl-out').innerHTML =
+    (d.da_ap_dung ? `<div class="msg k">Đã nạp xong — ${n} thay đổi.</div>`
+     : n ? `<div class="msg k">File hợp lệ. <b>${n} thay đổi</b> sẽ được áp dụng — chưa ghi gì vào kho.</div>`
+         : '<div class="msg k">File hợp lệ, không có gì thay đổi.</div>') +
+    chg('Thêm mới', d.them_item, [['Mã', 'code'], ['Tên', 'name'], ['Loại', r => r.kind === 'ma' ? 'mã' : 'vật tư']]) +
+    chg('Sửa danh mục', d.sua_item, [['Mã', 'code'], ['Tên cũ', r => r.tu.name], ['Tên mới', r => r.thanh.name]]) +
+    chg('Định mức thêm', d.bom_them, [['Dòng', ma], ['Định mức', 'qty', 1]]) +
+    chg('Định mức đổi số', d.bom_sua, [['Dòng', ma], ['Cũ', 'tu', 1], ['Mới', 'thanh', 1]]) +
+    chg('Định mức xoá', d.bom_xoa, [['Dòng', ma], ['Định mức cũ', 'qty', 1]]) +
+    chg('Chỉnh tồn kho', d.ton_sua, [['Vật tư', 'code'], ['Tồn cũ', 'tu', 1], ['Tồn mới', 'thanh', 1]]) +
+    (!d.da_ap_dung && n ? `<div class="row" style="margin-top:14px">
+       <button class="b r" onclick="xlNap(true)">3. Áp dụng vào kho</button>
+       <span class="mut">Ghi thật. Định mức ghi đè, tồn kho ghi phiếu điều chỉnh.</span></div>` : '');
+  if (d.da_ap_dung) load();
+}
+
+async function itAdd() {
+  try {
+    await api('/items', {method: 'POST', body: JSON.stringify(
+      {code: $('#it-code').value, name: $('#it-name').value, uom: $('#it-uom').value, kind: $('#it-kind').value === 'vattu' ? 'vattu' : 'ma',
+       category: $('#it-kind').value === 'vattu' ? null : $('#it-kind').value})});
+    $('#it-msg').innerHTML = '<div class="msg k">Đã thêm.</div>'; $('#it-code').value = $('#it-name').value = '';
+    load(); khoLoad();
+  } catch (e) { $('#it-msg').innerHTML = errHtml(e); }
+}
+
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,660 @@
+"""Quản lý vật tư / chế mã — ETHT.  Chạy: uvicorn app:app --reload"""
+import os
+import sqlite3
+from contextlib import closing
+from typing import List, Optional, Literal
+
+from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.responses import FileResponse, Response
+
+import excel_io
+from pydantic import BaseModel, Field
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+# Trên Vercel ổ đĩa chỉ đọc, chỉ /tmp ghi được — và /tmp mất khi instance bị thu hồi.
+# Vì vậy bản trên Vercel là bản DEMO, không dùng cho dữ liệu thật.
+TREN_VERCEL = bool(os.environ.get("VERCEL"))
+DB = os.environ.get("KHO_DB") or ("/tmp/kho.db" if TREN_VERCEL else os.path.join(HERE, "kho.db"))
+MAX_CAP = 10        # chặn định mức lặp vòng
+EPS = 1e-9          # ponytail: sai số float khi so tồn; đổi sang Decimal nếu cần số lẻ chính xác
+
+SCHEMA = """
+PRAGMA foreign_keys=ON;
+CREATE TABLE IF NOT EXISTS mua_ngoai (
+  don TEXT PRIMARY KEY, ghi_chu TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS items (
+  code   TEXT PRIMARY KEY,
+  name   TEXT NOT NULL,
+  uom    TEXT NOT NULL DEFAULT 'cái',
+  kind   TEXT NOT NULL CHECK(kind IN ('vattu','ma')),
+  active INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS bom (
+  parent TEXT NOT NULL REFERENCES items(code),
+  child  TEXT NOT NULL REFERENCES items(code),
+  qty    REAL NOT NULL CHECK(qty > 0),
+  PRIMARY KEY (parent, child)
+);
+CREATE TABLE IF NOT EXISTS docs (
+  id      INTEGER PRIMARY KEY,
+  ts      TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  type    TEXT NOT NULL CHECK(type IN ('che','nhap','dieuchinh','huy')),
+  item    TEXT, qty REAL,
+  nguoi   TEXT, note TEXT,
+  nhan    TEXT,
+  khach   TEXT, don_hang TEXT,
+  huy_boi INTEGER REFERENCES docs(id),
+  goc     INTEGER REFERENCES docs(id)
+);
+CREATE TABLE IF NOT EXISTS moves (
+  id     INTEGER PRIMARY KEY,
+  doc_id INTEGER NOT NULL REFERENCES docs(id),
+  item   TEXT NOT NULL REFERENCES items(code),
+  qty    REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_moves_item ON moves(item);
+CREATE VIEW IF NOT EXISTS ton AS SELECT item, SUM(qty) AS ton FROM moves GROUP BY item;
+"""
+
+
+def db(path: str = None) -> sqlite3.Connection:
+    c = sqlite3.connect(path or DB, isolation_level=None)   # tự quản lý transaction
+    c.row_factory = sqlite3.Row
+    c.execute("PRAGMA foreign_keys=ON")
+    return c
+
+
+def init(path: str = None) -> None:
+    with closing(sqlite3.connect(path or DB)) as c:
+        c.executescript(SCHEMA)
+        if "category" not in {r[1] for r in c.execute("PRAGMA table_info(items)")}:
+            c.execute("ALTER TABLE items ADD COLUMN category TEXT")
+            c.execute("UPDATE items SET category='custom' WHERE kind='ma' AND name LIKE '[Chế] %'")
+        cot = {r[1] for r in c.execute("PRAGMA table_info(docs)")}
+        if "nhan" not in cot:                       # DB cũ: thêm cột nhãn phiếu
+            c.execute("ALTER TABLE docs ADD COLUMN nhan TEXT")
+            c.execute("UPDATE docs SET nhan=CASE type WHEN 'che' THEN 'Chế mã' "
+                      "WHEN 'nhap' THEN 'Nhập kho' WHEN 'huy' THEN 'Hoàn phiếu' "
+                      "ELSE 'Điều chỉnh' END WHERE nhan IS NULL")
+        for moi in ("khach", "don_hang"):            # DB cũ: thêm khách hàng / đơn hàng
+            if moi not in cot:
+                c.execute(f"ALTER TABLE docs ADD COLUMN {moi} TEXT")
+        c.commit()
+
+
+# ---------------------------------------------------------------- động cơ BOM
+
+def explode(c, lines):
+    """Nổ định mức nhiều cấp. lines=[(ma, sl)] -> [{code,name,uom,can_dung,ton}]."""
+    if not lines:
+        return []
+    seed = " UNION ALL ".join(["SELECT ? AS code, ? AS qty"] * len(lines))
+    params = [v for ma, sl in lines for v in (ma, sl)]
+    rows = c.execute(f"""
+        WITH RECURSIVE seed(code, qty) AS ({seed}),
+        ex(code, qty, cap) AS (
+          SELECT code, qty, 0 FROM seed
+          UNION ALL
+          SELECT b.child, e.qty * b.qty, e.cap + 1
+            FROM ex e JOIN bom b ON b.parent = e.code
+           WHERE e.cap < {MAX_CAP}
+        )
+        SELECT e.code, i.name, i.uom,
+               ROUND(SUM(e.qty), 6) AS can_dung,
+               COALESCE(t.ton, 0)   AS ton
+          FROM ex e JOIN items i ON i.code = e.code
+          LEFT JOIN ton t ON t.item = e.code
+         WHERE e.code NOT IN (SELECT parent FROM bom)
+         GROUP BY e.code ORDER BY e.code
+    """, params).fetchall()
+    return [dict(r) for r in rows]
+
+
+def check_ma(c, ma):
+    """Mã phải tồn tại và phải có định mức, nếu không 'nổ' nó sẽ ra chính nó."""
+    if not c.execute("SELECT 1 FROM items WHERE code=?", (ma,)).fetchone():
+        raise HTTPException(404, f"Không có mã '{ma}'")
+    if not c.execute("SELECT 1 FROM bom WHERE parent=?", (ma,)).fetchone():
+        raise HTTPException(400, f"Mã '{ma}' chưa có định mức vật tư")
+
+
+def thieu_hang(need):
+    return [x for x in need if x["ton"] + EPS < x["can_dung"]]
+
+
+# ---------------------------------------------------------------- API
+
+app = FastAPI(title="Kho ETHT")
+
+
+class Line(BaseModel):
+    ma: str
+    sl: float = Field(gt=0)
+
+
+class Che(BaseModel):
+    ma: str
+    sl: float = Field(gt=0)
+    khach: Optional[str] = None
+    don_hang: Optional[str] = None
+    nguoi: Optional[str] = None
+    note: Optional[str] = None
+
+
+class Nhap(BaseModel):
+    item: str
+    sl: float = Field(gt=0)
+    nguoi: Optional[str] = None
+    note: Optional[str] = None
+
+
+class BomLine(BaseModel):
+    parent: str
+    child: str
+    qty: float = Field(gt=0)
+
+
+class Item(BaseModel):
+    code: str
+    name: str
+    uom: str = "cái"
+    kind: str = "vattu"
+    category: Optional[Literal["ready", "custom"]] = None
+
+
+class ProductCategory(BaseModel):
+    code: str
+    category: Literal["ready", "custom"]
+
+
+@app.put("/items/category")
+def set_category(r: ProductCategory):
+    with closing(db()) as c:
+        if not c.execute("UPDATE items SET category=? WHERE code=? AND kind='ma'",
+                         (r.category, r.code)).rowcount:
+            raise HTTPException(404, "Không tìm thấy thành phẩm")
+    return {"ok": True}
+
+
+@app.get("/")
+def home():
+    return FileResponse(os.path.join(HERE, "index.html"))
+
+
+@app.get("/items")
+def items(kind: Optional[str] = None):
+    c = db()
+    try:
+        q = ("SELECT i.*, COALESCE(t.ton,0) AS ton, "
+             "EXISTS(SELECT 1 FROM bom WHERE parent=i.code) AS co_bom, "
+             "EXISTS(SELECT 1 FROM bom WHERE child=i.code)  AS duoc_dung "
+             "FROM items i LEFT JOIN ton t ON t.item=i.code")
+        p = ()
+        if kind:
+            q += " WHERE i.kind=?"
+            p = (kind,)
+        return [dict(r) for r in c.execute(q + " ORDER BY i.code", p)]
+    finally:
+        c.close()
+
+
+class MuaNgoai(BaseModel):
+    don: str = Field(min_length=1, max_length=100)
+    ghi_chu: str = Field(max_length=4000)
+
+
+@app.get("/mua-ngoai")
+def mua_ngoai(don: str):
+    with closing(db()) as c:
+        row = c.execute("SELECT ghi_chu FROM mua_ngoai WHERE don=?", (don.strip(),)).fetchone()
+        return {"ghi_chu": row[0] if row else ""}
+
+
+@app.put("/mua-ngoai")
+def luu_mua_ngoai(r: MuaNgoai):
+    if not r.don.strip():
+        raise HTTPException(400, "Thiếu số đơn hàng")
+    with closing(db()) as c:
+        c.execute("INSERT OR REPLACE INTO mua_ngoai VALUES (?,?)",
+                  (r.don.strip(), r.ghi_chu.strip()))
+    return {"ok": True}
+
+
+
+@app.get("/bom/{ma}")
+def bom(ma: str, sl: float = 1):
+    """Cấu tạo 1 mã: 1 cấp + bóc phẳng ra vật tư."""
+    c = db()
+    try:
+        check_ma(c, ma)
+        mot_cap = [dict(r) for r in c.execute("""
+            SELECT b.child AS code, i.name, i.uom, b.qty, i.kind,
+                   EXISTS(SELECT 1 FROM bom WHERE parent=b.child) AS la_ma
+              FROM bom b JOIN items i ON i.code=b.child
+             WHERE b.parent=? ORDER BY b.child""", (ma,))]
+        return {"ma": ma, "sl": sl, "mot_cap": mot_cap, "vat_tu": explode(c, [(ma, sl)])}
+    finally:
+        c.close()
+
+
+@app.post("/explode")
+def explode_many(lines: List[Line]):
+    """Cột 'Tổng' của Excel: bóc nhiều mã, cộng dồn vật tư trùng nhau."""
+    c = db()
+    try:
+        for l in lines:
+            check_ma(c, l.ma)
+        need = explode(c, [(l.ma, l.sl) for l in lines])
+        return {"vat_tu": need, "thieu": thieu_hang(need)}
+    finally:
+        c.close()
+
+
+def che(r: Che):
+    """Chế 1 mã: nổ định mức -> kiểm tra đủ -> ghi phiếu + trừ tồn, trong 1 transaction."""
+    c = db()
+    try:
+        check_ma(c, r.ma)
+        c.execute("BEGIN IMMEDIATE")
+        try:
+            need = explode(c, [(r.ma, r.sl)])
+            thieu = thieu_hang(need)
+            if thieu:
+                c.execute("ROLLBACK")
+                raise HTTPException(409, {"loi": "Không đủ vật tư trong kho", "thieu": thieu})
+            did = c.execute(
+                "INSERT INTO docs(type,item,qty,khach,don_hang,nguoi,note,nhan) "
+                "VALUES('che',?,?,?,?,?,?,'Chế mã')",
+                (r.ma, r.sl, r.khach, r.don_hang, r.nguoi, r.note)).lastrowid
+            c.executemany("INSERT INTO moves(doc_id,item,qty) VALUES(?,?,?)",
+                          [(did, x["code"], -x["can_dung"]) for x in need])
+            c.execute("COMMIT")
+        except HTTPException:
+            raise
+        except Exception:
+            c.execute("ROLLBACK")
+            raise
+        return {"doc_id": did, "ma": r.ma, "sl": r.sl, "da_tru": need}
+    finally:
+        c.close()
+
+
+def thao(r: Che):
+    """Tháo một mã đã lắp ra, trả vật tư về kho. Ngược chiều với /che."""
+    c = db()
+    try:
+        check_ma(c, r.ma)
+        c.execute("BEGIN IMMEDIATE")
+        try:
+            tra = explode(c, [(r.ma, r.sl)])
+            did = c.execute("INSERT INTO docs(type,item,qty,khach,don_hang,nguoi,note,nhan) "
+                            "VALUES('dieuchinh',?,?,?,?,?,?,'Tháo mã')",
+                            (r.ma, r.sl, r.khach, r.don_hang, r.nguoi, r.note)).lastrowid
+            c.executemany("INSERT INTO moves(doc_id,item,qty) VALUES(?,?,?)",
+                          [(did, x["code"], x["can_dung"]) for x in tra])
+            c.execute("COMMIT")
+        except Exception:
+            c.execute("ROLLBACK")
+            raise
+        return {"doc_id": did, "ma": r.ma, "sl": r.sl, "da_tra": tra}
+    finally:
+        c.close()
+
+
+@app.post("/nhap")
+def nhap(r: Nhap):
+    c = db()
+    try:
+        if not c.execute("SELECT 1 FROM items WHERE code=?", (r.item,)).fetchone():
+            raise HTTPException(404, f"Không có vật tư '{r.item}'")
+        c.execute("BEGIN IMMEDIATE")
+        did = c.execute("INSERT INTO docs(type,item,qty,nguoi,note,nhan) "
+                        "VALUES('nhap',?,?,?,?,'Nhập kho')",
+                        (r.item, r.sl, r.nguoi, r.note)).lastrowid
+        c.execute("INSERT INTO moves(doc_id,item,qty) VALUES(?,?,?)", (did, r.item, r.sl))
+        c.execute("COMMIT")
+        return {"doc_id": did}
+    finally:
+        c.close()
+
+
+@app.post("/phieu/{doc_id}/huy")
+def huy(doc_id: int, nguoi: Optional[str] = None):
+    """Hoàn phiếu: ghi dòng kho ngược dấu. Không sửa, không xoá dòng cũ."""
+    c = db()
+    try:
+        c.execute("BEGIN IMMEDIATE")
+        try:
+            d = c.execute("SELECT * FROM docs WHERE id=?", (doc_id,)).fetchone()
+            if not d:
+                raise HTTPException(404, f"Không có phiếu #{doc_id}")
+            if d["huy_boi"]:
+                raise HTTPException(409, f"Phiếu #{doc_id} đã hoàn bằng phiếu #{d['huy_boi']}")
+            if d["type"] == "huy":
+                raise HTTPException(409, "Không hoàn phiếu hoàn")
+            mv = c.execute("SELECT item, qty FROM moves WHERE doc_id=?", (doc_id,)).fetchall()
+            # hoàn phiếu nhập = rút hàng ra, phải kiểm tra không âm tồn
+            am = []
+            for m in mv:
+                if m["qty"] > 0:
+                    t = c.execute("SELECT COALESCE(ton,0) t FROM ton WHERE item=?", (m["item"],)).fetchone()
+                    if (t["t"] if t else 0) + EPS < m["qty"]:
+                        am.append({"code": m["item"], "can_dung": m["qty"], "ton": t["t"] if t else 0})
+            if am:
+                raise HTTPException(409, {"loi": "Hoàn phiếu sẽ làm tồn âm", "thieu": am})
+            nid = c.execute("INSERT INTO docs(type,item,qty,khach,don_hang,nguoi,note,goc,nhan) "
+                            "VALUES('huy',?,?,?,?,?,?,?,'Hoàn phiếu')",
+                            (d["item"], d["qty"], d["khach"], d["don_hang"], nguoi,
+                             f"Hoàn phiếu #{doc_id}", doc_id)).lastrowid
+            c.executemany("INSERT INTO moves(doc_id,item,qty) VALUES(?,?,?)",
+                          [(nid, m["item"], -m["qty"]) for m in mv])
+            c.execute("UPDATE docs SET huy_boi=? WHERE id=?", (nid, doc_id))
+            c.execute("COMMIT")
+        except HTTPException:
+            c.execute("ROLLBACK")
+            raise
+        except Exception:
+            c.execute("ROLLBACK")
+            raise
+        return {"doc_id": nid, "hoan_cho": doc_id}
+    finally:
+        c.close()
+
+
+@app.get("/phieu")
+def docs(limit: int = 100):
+    c = db()
+    try:
+        return [dict(r) for r in c.execute("""
+            SELECT d.*, i.name AS item_name,
+                   (SELECT COUNT(*) FROM moves WHERE doc_id=d.id) AS so_dong
+              FROM docs d LEFT JOIN items i ON i.code=d.item
+             ORDER BY d.id DESC LIMIT ?""", (limit,))]
+    finally:
+        c.close()
+
+
+@app.get("/phieu/{doc_id}")
+def doc(doc_id: int):
+    c = db()
+    try:
+        d = c.execute("SELECT * FROM docs WHERE id=?", (doc_id,)).fetchone()
+        if not d:
+            raise HTTPException(404, f"Không có phiếu #{doc_id}")
+        mv = [dict(r) for r in c.execute(
+            "SELECT m.item AS code, i.name, i.uom, m.qty FROM moves m "
+            "JOIN items i ON i.code=m.item WHERE m.doc_id=? ORDER BY m.item", (doc_id,))]
+        return {**dict(d), "dong": mv}
+    finally:
+        c.close()
+
+
+# ------------------------------------------------- sửa danh mục / định mức
+
+def tu_chua(c, ma):
+    """ma có nằm trong hậu duệ của chính nó không (qua >= 1 cấp)? -> định mức lặp vòng."""
+    return c.execute(f"""
+        WITH RECURSIVE d(code, cap) AS (
+          SELECT child, 1 FROM bom WHERE parent = ?
+          UNION ALL
+          SELECT b.child, d.cap + 1 FROM d JOIN bom b ON b.parent = d.code WHERE d.cap < {MAX_CAP}
+        ) SELECT 1 FROM d WHERE code = ? LIMIT 1""", (ma, ma)).fetchone() is not None
+
+
+@app.post("/items")
+def add_item(r: Item):
+    if r.kind not in ("vattu", "ma"):
+        raise HTTPException(400, "kind phải là 'vattu' hoặc 'ma'")
+    c = db()
+    try:
+        c.execute("""INSERT INTO items(code,name,uom,kind,category) VALUES(?,?,?,?,?)
+                     ON CONFLICT(code) DO UPDATE SET name=excluded.name, uom=excluded.uom,
+                     kind=excluded.kind, category=CASE WHEN excluded.kind='ma'
+                     THEN COALESCE(excluded.category,items.category) END""",
+                  (r.code.strip(), r.name.strip(), r.uom.strip(), r.kind,
+                   r.category if r.kind == "ma" else None))
+        return {"ok": True}
+    finally:
+        c.close()
+
+
+@app.post("/bom")
+def add_bom(r: BomLine):
+    c = db()
+    try:
+        for x in (r.parent, r.child):
+            if not c.execute("SELECT 1 FROM items WHERE code=?", (x,)).fetchone():
+                raise HTTPException(404, f"Không có mã '{x}'")
+        c.execute("BEGIN IMMEDIATE")
+        try:
+            c.execute("INSERT OR REPLACE INTO bom(parent,child,qty) VALUES(?,?,?)",
+                      (r.parent, r.child, r.qty))
+            if tu_chua(c, r.parent):
+                raise HTTPException(400, f"Định mức lặp vòng: '{r.child}' đã chứa '{r.parent}'")
+            c.execute("COMMIT")
+        except Exception:
+            c.execute("ROLLBACK")
+            raise
+        return {"ok": True}
+    finally:
+        c.close()
+
+
+@app.delete("/bom")
+def del_bom(parent: str, child: str):
+    c = db()
+    try:
+        c.execute("DELETE FROM bom WHERE parent=? AND child=?", (parent, child))
+        return {"ok": True}
+    finally:
+        c.close()
+
+
+# --------------------------------------------------- nạp định mức hàng loạt
+
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+@app.get("/excel")
+def excel_tai():
+    """Xuất danh mục + định mức hiện có. File này cũng chính là file mẫu để điền."""
+    c = db()
+    try:
+        return Response(excel_io.build(c), media_type=XLSX, headers={
+            "Content-Disposition": 'attachment; filename="dinh-muc-kho.xlsx"'})
+    finally:
+        c.close()
+
+
+def nap(c, vat_tu, dinh_muc):
+    """Áp dụng nội dung file vào DB. Gọi trong transaction; trả bảng thay đổi."""
+    cu = {r["code"]: dict(r) for r in c.execute("SELECT code,name,uom,kind FROM items")}
+    ma_set = {d["parent"] for d in dinh_muc}
+    them_item, sua_item, loi = [], [], []
+
+    def upsert(code, name, uom, kind):
+        o = cu.get(code)
+        if o is None:
+            c.execute("INSERT INTO items(code,name,uom,kind) VALUES(?,?,?,?)",
+                      (code, name or code, uom or "cái", kind))
+            cu[code] = {"code": code, "name": name or code, "uom": uom or "cái", "kind": kind}
+            them_item.append({"code": code, "name": name or code, "kind": kind})
+            return
+        moi = {"name": name or o["name"], "uom": uom or o["uom"],
+               "kind": "ma" if "ma" in (kind, o["kind"]) else o["kind"]}
+        if moi != {k: o[k] for k in moi}:
+            c.execute("UPDATE items SET name=?,uom=?,kind=? WHERE code=?",
+                      (moi["name"], moi["uom"], moi["kind"], code))
+            sua_item.append({"code": code, "tu": o, "thanh": moi})
+            cu[code] = {"code": code, **moi}
+
+    for v in vat_tu:
+        upsert(v["code"], v["name"], v["uom"], "ma" if v["code"] in ma_set else "vattu")
+    for d in dinh_muc:
+        upsert(d["parent"], d["pname"], None, "ma")
+    for d in dinh_muc:
+        upsert(d["child"], d["cname"], None, "ma" if d["child"] in ma_set else "vattu")
+
+    # định mức: thay nguyên cụm của từng mã có trong file, không trộn lẫn
+    ph = ",".join("?" * len(ma_set))
+    truoc = {(r["parent"], r["child"]): r["qty"] for r in
+             c.execute(f"SELECT parent,child,qty FROM bom WHERE parent IN ({ph})", list(ma_set))}
+    c.execute(f"DELETE FROM bom WHERE parent IN ({ph})", list(ma_set))
+    c.executemany("INSERT INTO bom(parent,child,qty) VALUES(?,?,?)",
+                  [(d["parent"], d["child"], d["qty"]) for d in dinh_muc])
+
+    sau = {(d["parent"], d["child"]): d["qty"] for d in dinh_muc}
+    bom_them = [{"parent": p, "child": ch, "qty": q} for (p, ch), q in sau.items() if (p, ch) not in truoc]
+    bom_sua = [{"parent": p, "child": ch, "tu": truoc[(p, ch)], "thanh": q}
+               for (p, ch), q in sau.items() if (p, ch) in truoc and abs(truoc[(p, ch)] - q) > EPS]
+    bom_xoa = [{"parent": p, "child": ch, "qty": q} for (p, ch), q in truoc.items() if (p, ch) not in sau]
+
+    for ma in sorted(ma_set):
+        if tu_chua(c, ma):
+            loi.append(f"Định mức lặp vòng ở mã '{ma}'")
+
+    # tồn kho: chỉnh về đúng số trong file, ghi 1 phiếu điều chỉnh
+    ton_sua = []
+    for v in vat_tu:
+        if v["ton"] is None:
+            continue
+        r = c.execute("SELECT COALESCE(ton,0) t FROM ton WHERE item=?", (v["code"],)).fetchone()
+        hien = r["t"] if r else 0
+        if abs(hien - v["ton"]) > EPS:
+            ton_sua.append({"code": v["code"], "tu": hien, "thanh": v["ton"]})
+    if ton_sua:
+        did = c.execute("INSERT INTO docs(type,note,nhan) "
+                        "VALUES('dieuchinh','Nạp từ file Excel','Nạp Excel')").lastrowid
+        c.executemany("INSERT INTO moves(doc_id,item,qty) VALUES(?,?,?)",
+                      [(did, t["code"], t["thanh"] - t["tu"]) for t in ton_sua])
+
+    return {"loi": loi, "them_item": them_item, "sua_item": sua_item,
+            "bom_them": bom_them, "bom_sua": bom_sua, "bom_xoa": bom_xoa, "ton_sua": ton_sua}
+
+
+@app.post("/excel")
+async def excel_nap(file: UploadFile = File(...), ap_dung: bool = False):
+    """ap_dung=false -> chỉ xem trước. Xem trước chạy ĐÚNG code áp dụng rồi ROLLBACK,
+    nên những gì xem được chính là những gì sẽ xảy ra."""
+    data = await file.read()
+    if len(data) > 20 * 1024 * 1024:
+        raise HTTPException(413, "File quá lớn (>20MB)")
+    vat_tu, dinh_muc, loi = excel_io.parse(data)
+    if loi:
+        return {"ok": False, "loi": loi}
+    if not dinh_muc:
+        return {"ok": False, "loi": ["File không có dòng định mức nào"]}
+    c = db()
+    try:
+        c.execute("BEGIN IMMEDIATE")
+        try:
+            kq = nap(c, vat_tu, dinh_muc)
+            if kq["loi"] or not ap_dung:
+                c.execute("ROLLBACK")
+                return {"ok": not kq["loi"], "da_ap_dung": False, **kq}
+            c.execute("COMMIT")
+            return {"ok": True, "da_ap_dung": True, **kq}
+        except Exception:
+            c.execute("ROLLBACK")
+            raise
+    finally:
+        c.close()
+
+
+def _xlsx(data: bytes, ten: str):
+    return Response(data, media_type=XLSX,
+                    headers={"Content-Disposition": f'attachment; filename="{ten}"'})
+
+
+@app.get("/bao-cao/excel")
+def bao_cao_excel():
+    c = db()
+    try:
+        return _xlsx(excel_io.bao_cao(c), "bao-cao-kho.xlsx")
+    finally:
+        c.close()
+
+
+@app.post("/ke-hoach/excel")
+def mua_hang_excel(lines: List[Line]):
+    """Đề nghị mua cho một kế hoạch chế mã: phần tồn kho không gánh nổi."""
+    c = db()
+    try:
+        for l in lines:
+            check_ma(c, l.ma)
+        need = explode(c, [(l.ma, l.sl) for l in lines])
+        return _xlsx(excel_io.mua_hang([l.model_dump() for l in lines], need),
+                     "de-nghi-mua.xlsx")
+    finally:
+        c.close()
+
+
+# ----------------------------------------------------------------- kiểm kê
+
+@app.get("/kiem-ke/excel")
+def kiem_ke_tai():
+    c = db()
+    try:
+        return _xlsx(excel_io.build_kiem_ke(c), "phieu-kiem-ke.xlsx")
+    finally:
+        c.close()
+
+
+@app.post("/kiem-ke")
+async def kiem_ke_nap(file: UploadFile = File(...), ap_dung: bool = False,
+                      nguoi: Optional[str] = None):
+    """Chốt kiểm kê: đưa tồn về đúng số đếm, ghi 1 phiếu điều chỉnh.
+    Xem trước chạy đúng code áp dụng rồi ROLLBACK."""
+    data = await file.read()
+    if len(data) > 20 * 1024 * 1024:
+        raise HTTPException(413, "File quá lớn (>20MB)")
+    dem, loi = excel_io.parse_kiem_ke(data)
+    if loi:
+        return {"ok": False, "loi": loi}
+    c = db()
+    try:
+        c.execute("BEGIN IMMEDIATE")
+        try:
+            lech = []
+            for d in dem:
+                r = c.execute("SELECT i.name, i.uom, COALESCE(t.ton,0) ton FROM items i "
+                              "LEFT JOIN ton t ON t.item=i.code WHERE i.code=?",
+                              (d["code"],)).fetchone()
+                if not r:
+                    loi.append(f"KiemKe dòng {d['dong']}: không có vật tư '{d['code']}'")
+                    continue
+                if abs(r["ton"] - d["dem"]) > EPS:
+                    lech.append({"code": d["code"], "name": r["name"], "uom": r["uom"],
+                                 "so_sach": r["ton"], "dem": d["dem"],
+                                 "chenh": round(d["dem"] - r["ton"], 6)})
+            if loi:
+                c.execute("ROLLBACK")
+                return {"ok": False, "loi": loi}
+            did = None
+            if lech:
+                did = c.execute("INSERT INTO docs(type,nguoi,note,nhan) VALUES"
+                                "('dieuchinh',?,?,'Kiểm kê')",
+                                (nguoi, f"Kiểm kê {len(lech)} vật tư lệch")).lastrowid
+                c.executemany("INSERT INTO moves(doc_id,item,qty) VALUES(?,?,?)",
+                              [(did, x["code"], x["chenh"]) for x in lech])
+            if not ap_dung:
+                c.execute("ROLLBACK")
+                return {"ok": True, "da_ap_dung": False, "loi": [], "da_dem": len(dem), "lech": lech}
+            c.execute("COMMIT")
+            return {"ok": True, "da_ap_dung": True, "loi": [], "da_dem": len(dem),
+                    "lech": lech, "doc_id": did}
+        except Exception:
+            c.execute("ROLLBACK")
+            raise
+    finally:
+        c.close()
+
+
+init()
+
+if TREN_VERCEL:                 # instance mới (/tmp trống) thì tự nạp lại dữ liệu demo
+    with closing(db()) as _c:
+        if not _c.execute("SELECT 1 FROM items LIMIT 1").fetchone():
+            import seed as _seed
+            _seed.nap_demo(_c)

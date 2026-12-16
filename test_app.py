@@ -1,0 +1,301 @@
+"""Kiểm thử bằng assert, không framework.  Chạy:  python test_app.py"""
+import asyncio
+import io
+import os
+import sys
+import tempfile
+
+sys.stdout.reconfigure(encoding="utf-8")
+os.environ["KHO_DB"] = os.path.join(tempfile.mkdtemp(), "test.db")
+
+import app as A                                 # noqa: E402  (phải set KHO_DB trước)
+import excel_io as X                            # noqa: E402
+import seed as S                                # noqa: E402
+from fastapi import HTTPException, UploadFile   # noqa: E402
+from openpyxl import Workbook, load_workbook    # noqa: E402
+
+MA_LA = "CUM-LORA-100A"         # mã chỉ gồm vật tư
+MA_SAU = "CHE-MSB-ATS-01"       # mã chế -> tủ -> cụm -> vật tư (4 cấp)
+MA_OK = "TU-DB-12"              # đủ tồn để chế
+MA_THIEU = "CHE-BOM-PCCC-01"    # thiếu biến tần, tồn = 0
+VT = "VT-DENBAO"
+
+
+def fresh():
+    A.init()
+    c = A.db()
+    c.execute("BEGIN IMMEDIATE")
+    S.seed(c)
+    c.execute("COMMIT")
+    return c
+
+
+def ton(c, item):
+    r = c.execute("SELECT COALESCE(ton,0) t FROM ton WHERE item=?", (item,)).fetchone()
+    return r["t"] if r else 0
+
+
+def dic(rows):
+    return {r["code"]: round(r["can_dung"], 6) for r in rows}
+
+
+def no_tay(ma, sl=1):
+    """Nổ định mức bằng Python thuần — bản đối chiếu độc lập với câu SQL."""
+    con = [(ch, q) for p, ch, q in S.BOM if p == ma]
+    if not con:
+        return {ma: sl}
+    out = {}
+    for child, q in con:
+        for k, v in no_tay(child, sl * q).items():
+            out[k] = round(out.get(k, 0) + v, 6)
+    return out
+
+
+def fails(fn, code=None):
+    try:
+        fn()
+    except HTTPException as e:
+        assert code is None or e.status_code == code, f"mong {code}, nhận {e.status_code}: {e.detail}"
+        return e
+    raise AssertionError("đáng ra phải lỗi mà lại chạy được")
+
+
+def up(data):
+    return UploadFile(filename="x.xlsx", file=io.BytesIO(data))
+
+
+c = fresh()
+
+# 1. bóc mã một cấp: câu SQL phải khớp bản tính tay
+assert dic(A.explode(c, [(MA_LA, 1)])) == no_tay(MA_LA), dic(A.explode(c, [(MA_LA, 1)]))
+assert dic(A.explode(c, [(MA_LA, 7)])) == no_tay(MA_LA, 7)
+
+# 2. bóc mã sâu 4 cấp, và không trả về cụm/tủ trung gian
+sau = dic(A.explode(c, [(MA_SAU, 2)]))
+assert sau == no_tay(MA_SAU, 2), sau
+assert not [k for k in sau if not k.startswith("VT-")], "còn sót cụm/tủ trong kết quả"
+# vật tư dùng ở nhiều nhánh phải được cộng dồn, không phải ghi 2 dòng
+assert sau["VT-COSSE-16"] == no_tay(MA_SAU, 2)["VT-COSSE-16"] > 0
+
+# 3. tổng hợp nhiều mã = cộng từng mã lại (đúng cột "Tổng" của file Excel đề bài)
+ds = [("TU-MSB-1000", 1), ("TU-DB-12", 2), ("TU-ATS-250", 1)]
+cong = {}
+for ma, sl in ds:
+    for k, v in no_tay(ma, sl).items():
+        cong[k] = round(cong.get(k, 0) + v, 6)
+assert dic(A.explode(c, ds)) == cong
+
+# 4. mã chưa có định mức -> chặn, không trả về chính nó
+fails(lambda: A.che(A.Che(ma=VT, sl=1)), 400)
+
+# 5. chế mã trừ tồn đúng định mức đã nổ, phiếu giữ khách hàng / đơn hàng
+can = no_tay(MA_OK, 2)
+t0 = {k: ton(c, k) for k in can}
+r = A.che(A.Che(ma=MA_OK, sl=2, khach="CT Xây lắp ABC", don_hang="ĐH-2412-99", nguoi="test"))
+assert {k: ton(c, k) for k in can} == {k: t0[k] - v for k, v in can.items()}
+doc_che = r["doc_id"]
+p = c.execute("SELECT khach, don_hang FROM docs WHERE id=?", (doc_che,)).fetchone()
+assert (p["khach"], p["don_hang"]) == ("CT Xây lắp ABC", "ĐH-2412-99")
+
+# 6. thiếu vật tư -> chặn, KHÔNG ghi dòng kho nào
+n_moves = c.execute("SELECT COUNT(*) n FROM moves").fetchone()["n"]
+t1 = {k: ton(c, k) for k in no_tay(MA_THIEU)}
+e = fails(lambda: A.che(A.Che(ma=MA_THIEU, sl=1)), 409)
+assert [x["code"] for x in e.detail["thieu"]] == ["VT-BIENTAN-7R5"], e.detail
+assert c.execute("SELECT COUNT(*) n FROM moves").fetchone()["n"] == n_moves, "đã ghi kho dù bị chặn"
+assert {k: ton(c, k) for k in t1} == t1, "tồn bị đổi dù bị chặn"
+
+# 7. hoàn phiếu -> tồn về đúng như trước khi chế, và mang theo khách hàng của phiếu gốc
+hoan = A.huy(doc_che, nguoi="test")
+assert {k: ton(c, k) for k in t0} == t0
+assert c.execute("SELECT khach FROM docs WHERE id=?",
+                 (hoan["doc_id"],)).fetchone()["khach"] == "CT Xây lắp ABC"
+fails(lambda: A.huy(doc_che), 409)                       # không hoàn hai lần
+
+# 8. nhập kho
+A.nhap(A.Nhap(item=VT, sl=25))
+assert ton(c, VT) == t0.get(VT, S.TON[VT]) + 25
+
+# 9. định mức lặp vòng -> chặn (CHE-MSB-ATS-01 đã chứa TU-MSB-1000)
+fails(lambda: A.add_bom(A.BomLine(parent="TU-MSB-1000", child=MA_SAU, qty=1)), 400)
+fails(lambda: A.add_bom(A.BomLine(parent="TU-MSB-1000", child="TU-MSB-1000", qty=1)), 400)
+A.add_bom(A.BomLine(parent=MA_LA, child="VT-OCVIT", qty=2))      # dòng hợp lệ vẫn thêm được
+assert dic(A.explode(c, [(MA_LA, 1)]))["VT-OCVIT"] == 2
+
+# 10. hoàn phiếu nhập khi hàng đã dùng hết -> chặn, không cho tồn âm
+A.add_item(A.Item(code="VT-TEST", name="Phụ kiện test", uom="cái"))
+A.add_bom(A.BomLine(parent=MA_LA, child="VT-TEST", qty=1))
+d = A.nhap(A.Nhap(item="VT-TEST", sl=1))
+A.che(A.Che(ma=MA_LA, sl=1))
+assert ton(c, "VT-TEST") == 0
+fails(lambda: A.huy(d["doc_id"]), 409)
+assert ton(c, "VT-TEST") == 0, "tồn bị đổi dù bị chặn"
+
+# ---------------------------------------------------------- nạp Excel
+
+# 11. xuất ra đọc lại được; cột Mã lặp lại thì bỏ trống đúng như kho vẫn gõ
+data = X.build(c)
+vt, dm, loi = X.parse(data)
+assert not loi, loi
+assert {d["parent"] for d in dm} == {p for p, _, _ in S.BOM} | {MA_LA}
+assert load_workbook(io.BytesIO(data))["DinhMuc"]["A3"].value is None
+
+# 12. nạp lại chính file vừa xuất -> KHÔNG có thay đổi nào
+c.execute("BEGIN IMMEDIATE")
+kq = A.nap(c, vt, dm)
+c.execute("ROLLBACK")
+assert not any(kq[k] for k in kq), kq
+
+# 13. sửa file: đổi định mức, xoá 1 dòng, thêm 1 dòng, chỉnh tồn
+dm2 = [dict(d) for d in dm if not (d["parent"] == MA_OK and d["child"] == "VT-DENBAO")]
+for d in dm2:
+    if d["parent"] == MA_OK and d["child"] == "VT-MCB-C16":
+        d["qty"] = 18
+dm2.append({"dong": 0, "parent": MA_OK, "pname": None,
+            "child": "VT-NUTNHAN", "cname": None, "qty": 4})
+vt2 = [dict(v) for v in vt]
+muc_tieu = next(v for v in vt2 if v["code"] == "VT-CAUDAU")
+muc_tieu["ton"] = 1234
+ton_cu = ton(c, "VT-CAUDAU")
+c.execute("BEGIN IMMEDIATE")
+kq = A.nap(c, vt2, dm2)
+c.execute("COMMIT")
+assert [x["child"] for x in kq["bom_xoa"]] == ["VT-DENBAO"], kq["bom_xoa"]
+assert [x["child"] for x in kq["bom_them"]] == ["VT-NUTNHAN"], kq["bom_them"]
+assert kq["bom_sua"] == [{"parent": MA_OK, "child": "VT-MCB-C16", "tu": 12, "thanh": 18}]
+assert kq["ton_sua"] == [{"code": "VT-CAUDAU", "tu": ton_cu, "thanh": 1234}]
+moi = dic(A.explode(c, [(MA_OK, 1)]))
+assert moi["VT-MCB-C16"] == 18 and moi["VT-NUTNHAN"] == 4
+assert "VT-DENBAO" not in moi, "dòng xoá khỏi file vẫn còn trong định mức"
+assert ton(c, "VT-CAUDAU") == 1234
+
+# 14. file sai -> gom hết lỗi, không nạp gì
+wb = Workbook(); wb.active.title = "VatTu"; wb.active.append(X.COT_VT)
+ws = wb.create_sheet("DinhMuc"); ws.append(X.COT_DM)
+ws.append(["MA-X", "Mã lỗi", "VT-DENBAO", None, "abc"])    # không phải số
+ws.append([None, None, "VT-KHOA", None, -1])               # <= 0
+ws.append([None, None, "VT-KHOA", None, 1])                # trùng dòng trên
+buf = io.BytesIO(); wb.save(buf)
+_, _, loi3 = X.parse(buf.getvalue())
+assert len(loi3) == 3, loi3
+assert not c.execute("SELECT 1 FROM items WHERE code='MA-X'").fetchone()
+
+# 15. định mức lặp vòng trong file -> chặn và trả nguyên trạng
+truoc = dic(A.explode(c, [("TU-MSB-1000", 1)]))
+c.execute("BEGIN IMMEDIATE")
+kq = A.nap(c, [], [{"dong": 2, "parent": "TU-MSB-1000", "pname": None,
+                    "child": MA_SAU, "cname": None, "qty": 1}])
+c.execute("ROLLBACK")
+assert kq["loi"] and "lặp vòng" in kq["loi"][0], kq["loi"]
+assert dic(A.explode(c, [("TU-MSB-1000", 1)])) == truoc, "đã sửa định mức dù bị chặn"
+
+# ------------------------------------------- tháo mã / kiểm kê / báo cáo
+
+# 16. tháo mã trả vật tư về kho; chế rồi tháo thì tồn về chỗ cũ
+can = dic(A.explode(c, [(MA_OK, 1)]))     # lấy từ DB: định mức đã bị test 13 sửa
+t0 = {k: ton(c, k) for k in can}
+d_che = A.che(A.Che(ma=MA_OK, sl=1))
+d_thao = A.thao(A.Che(ma=MA_OK, sl=1, nguoi="test"))
+assert {k: ton(c, k) for k in can} == t0, "tháo không trả đủ vật tư"
+assert c.execute("SELECT nhan FROM docs WHERE id=?", (d_thao["doc_id"],)).fetchone()["nhan"] == "Tháo mã"
+A.huy(d_thao["doc_id"])                                    # hoàn được cả phiếu tháo
+assert {k: ton(c, k) for k in can} == {k: t0[k] - v for k, v in can.items()}
+A.huy(d_che["doc_id"])
+assert {k: ton(c, k) for k in can} == t0
+
+# 17. kiểm kê: chỉ dòng có điền số mới bị đụng tới
+wb = load_workbook(io.BytesIO(X.build_kiem_ke(c)))
+ws = wb["KiemKe"]
+goc = {ws.cell(r, 1).value: ws.cell(r, 4).value for r in range(2, ws.max_row + 1)}
+for r in range(2, ws.max_row + 1):
+    m = ws.cell(r, 1).value
+    if m == "VT-DENBAO":
+        ws.cell(r, 5).value = goc[m] + 5          # thừa
+    elif m == "VT-KHOA":
+        ws.cell(r, 5).value = goc[m] - 2          # thiếu
+    elif m == "VT-QUAT":
+        ws.cell(r, 5).value = goc[m]              # khớp -> không vào danh sách lệch
+buf = io.BytesIO(); wb.save(buf); kk = buf.getvalue()
+
+xem = asyncio.run(A.kiem_ke_nap(up(kk), ap_dung=False))
+assert xem["da_dem"] == 3 and {x["code"] for x in xem["lech"]} == {"VT-DENBAO", "VT-KHOA"}, xem
+assert ton(c, "VT-DENBAO") == goc["VT-DENBAO"], "xem trước mà đã ghi kho"
+
+chot = asyncio.run(A.kiem_ke_nap(up(kk), ap_dung=True, nguoi="test"))
+assert chot["da_ap_dung"]
+assert ton(c, "VT-DENBAO") == goc["VT-DENBAO"] + 5
+assert ton(c, "VT-KHOA") == goc["VT-KHOA"] - 2
+assert ton(c, "VT-QUAT") == goc["VT-QUAT"], "vật tư không đếm mà bị đụng"
+assert c.execute("SELECT nhan FROM docs WHERE id=?", (chot["doc_id"],)).fetchone()["nhan"] == "Kiểm kê"
+assert not asyncio.run(A.kiem_ke_nap(up(kk), ap_dung=False))["lech"], "chốt xong đếm lại phải khớp"
+
+# 18. phiếu kiểm kê điền sai -> gom lỗi, không ghi gì
+wb = Workbook(); wb.active.title = "KiemKe"; wb.active.append(X.COT_KK)
+for v in (["VT-DENBAO", None, None, None, "abc"], ["VT-KHOA", None, None, None, -5],
+          ["VT-QUAT", None, None, None, 1], ["VT-QUAT", None, None, None, 2]):
+    wb.active.append(v)
+buf = io.BytesIO(); wb.save(buf)
+t1 = ton(c, "VT-QUAT")
+kq = asyncio.run(A.kiem_ke_nap(up(buf.getvalue()), ap_dung=True))
+assert kq["ok"] is False and len(kq["loi"]) == 3, kq
+assert ton(c, "VT-QUAT") == t1
+
+# 19. đếm vật tư không có trong danh mục -> chặn cả file
+wb = Workbook(); wb.active.title = "KiemKe"; wb.active.append(X.COT_KK)
+wb.active.append(["VT-KHONG-CO", None, None, None, 5])
+buf = io.BytesIO(); wb.save(buf)
+kq = asyncio.run(A.kiem_ke_nap(up(buf.getvalue()), ap_dung=True))
+assert kq["ok"] is False and "VT-KHONG-CO" in kq["loi"][0], kq
+
+# 20. đề nghị mua chỉ liệt kê phần kho không gánh nổi
+need = A.explode(c, [("TU-TUBU-100", 10)])
+mua = load_workbook(io.BytesIO(X.mua_hang([{"ma": "TU-TUBU-100", "sl": 10}], need)))["DeNghiMua"]
+dong = {r[0]: r[5] for r in mua.iter_rows(min_row=2, values_only=True)}
+assert dong, "10 tủ tụ bù mà không thiếu gì là sai"
+for v in need:
+    thieu = v["can_dung"] - v["ton"]
+    assert (dong.get(v["code"]) is not None) == (thieu > 0), v["code"]
+    if thieu > 0:
+        assert abs(dong[v["code"]] - thieu) < 1e-6
+
+# 21. báo cáo đủ 3 sheet và khớp số dòng trong DB
+wb = load_workbook(io.BytesIO(X.bao_cao(c)))
+assert wb.sheetnames == ["TonKho", "LichSuPhieu", "ChiTietPhieu"]
+assert "Khách hàng" in [x.value for x in wb["LichSuPhieu"][1]]
+assert wb["LichSuPhieu"].max_row - 1 == c.execute("SELECT COUNT(*) n FROM docs").fetchone()["n"]
+assert wb["ChiTietPhieu"].max_row - 1 == c.execute("SELECT COUNT(*) n FROM moves").fetchone()["n"]
+
+# 22. nạp Excel qua đúng endpoint: xem trước không ghi, áp dụng thì ghi
+data = X.build(c)
+assert not asyncio.run(A.excel_nap(up(data), ap_dung=False))["bom_sua"]
+wb = load_workbook(io.BytesIO(data))
+ws = wb["VatTu"]
+hang = next(r for r in range(2, ws.max_row + 1) if ws.cell(r, 1).value == "VT-SU-DO")
+ws.cell(hang, 4).value = 777
+buf = io.BytesIO(); wb.save(buf); data2 = buf.getvalue()
+t2 = ton(c, "VT-SU-DO")
+kq = asyncio.run(A.excel_nap(up(data2), ap_dung=False))
+assert kq["ton_sua"] == [{"code": "VT-SU-DO", "tu": t2, "thanh": 777}], kq["ton_sua"]
+assert ton(c, "VT-SU-DO") == t2, "xem trước mà đã ghi kho"
+asyncio.run(A.excel_nap(up(data2), ap_dung=True))
+assert ton(c, "VT-SU-DO") == 777
+
+# 23. Mua ngoài tách theo đơn, không ghi phiếu.
+before = len(A.docs())
+A.luu_mua_ngoai(A.MuaNgoai(don=" DH01 ", ghi_chu="20 đầu cốt"))
+assert A.mua_ngoai("DH01")["ghi_chu"] == "20 đầu cốt"
+assert A.mua_ngoai("DH02")["ghi_chu"] == ""
+assert len(A.docs()) == before
+assert not {"/che", "/thao"}.intersection(r.path for r in A.app.routes)
+
+# 24. Thành phẩm nhập sẵn vẫn có trong báo cáo dù chưa có cấu tạo.
+A.add_item(A.Item(code="TP-01", name="Tủ nhập", uom="cái", kind="ma"))
+A.nhap(A.Nhap(item="TP-01", sl=3))
+sheet = load_workbook(io.BytesIO(X.bao_cao(c)))["TonKho"]
+assert any(row[0] == "TP-01" and row[3:5] == (3, "Thành phẩm") for row in sheet.values)
+A.set_category(A.ProductCategory(code="TP-01", category="ready"))
+assert next(i for i in A.items() if i["code"] == "TP-01")["category"] == "ready"
+assert ton(c, "TP-01") == 3
+fails(lambda: A.set_category(A.ProductCategory(code=VT, category="custom")), 404)
+c.close()
+print("OK — 25/25 nhóm kiểm thử đạt")
