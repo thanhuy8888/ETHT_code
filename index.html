@@ -6,83 +6,96 @@
 <title>Kho ETHT</title>
 <style>
   :root {
-    --navy:#074632; --navy2:#126348; --acc:#08714f; --acc-soft:#def4e9;
-    --ink:#16202e; --mut:#64748b; --line:#e2e7ef; --bg:#eff5f1; --card:#fff;
-    --ok:#0f7b4f; --ok-bg:#e7f7ef; --bad:#c0362c; --bad-bg:#fdeceb;
-    --warn:#b45309; --warn-bg:#fdf3e3; --teal:#0d7490; --teal-bg:#e2f4f9;
-    --violet:#6d33c7; --violet-bg:#f1eaff; --slate:#56657c; --slate-bg:#eef1f6;
+    --navy:#0a5a40; --navy2:#0d7351; --acc:#0b7a55; --acc-soft:#e3f5ec; --gold:#d9a441;
+    --ink:#142028; --mut:#66757f; --line:#e4e9ec; --bg:#f3f6f4; --card:#fff;
+    --ok:#0f7b4f; --ok-bg:#e6f6ee; --bad:#c2372c; --bad-bg:#fdeeec;
+    --warn:#a85a07; --warn-bg:#fdf3e2; --teal:#0d7490; --teal-bg:#e2f4f9;
+    --violet:#6d33c7; --violet-bg:#f1eaff; --slate:#56657c; --slate-bg:#f1f4f6;
+    --goc:#fff8ea; --goc-line:#f0d9a8; --dich:#ecf8f2; --dich-line:#bfe5d2;
+    --r:12px; --shadow:0 1px 2px rgba(16,40,30,.05),0 4px 14px rgba(16,40,30,.04);
   }
   * { box-sizing:border-box }
   body { margin:0; background:var(--bg); color:var(--ink);
-         font:15px/1.55 -apple-system,"Segoe UI",system-ui,sans-serif }
+         font:14.5px/1.5 "Segoe UI",-apple-system,system-ui,Roboto,sans-serif }
 
-  header { background:linear-gradient(100deg,var(--navy),var(--navy2));
-           color:#fff; padding:15px 26px; display:flex; align-items:center; gap:14px }
-  header .mark { width:30px; height:30px; border-radius:8px; background:rgba(255,255,255,.16);
-                 display:grid; place-items:center; font-size:16px }
-  header h1 { font-size:17px; margin:0; letter-spacing:.2px }
-  header span { color:#b9c9ec; font-size:13px }
+  header { position:sticky; top:0; z-index:10; background:linear-gradient(100deg,var(--navy),var(--navy2));
+           color:#fff; display:flex; align-items:center; gap:28px; padding:0 28px; height:60px;
+           box-shadow:0 2px 10px rgba(0,0,0,.12) }
+  .brand { display:flex; align-items:center; gap:11px; white-space:nowrap }
+  .brand .mark { width:34px; height:34px; border-radius:9px; background:var(--gold); color:var(--navy);
+                 display:grid; place-items:center; font-weight:800; font-size:15px }
+  .brand h1 { font-size:17px; margin:0; line-height:1.1 }
+  .brand small { display:block; color:#cfe7dc; font-size:11.5px; font-weight:400 }
+  nav { display:flex; gap:4px; overflow:auto; height:100% }
+  nav button { border:0; background:none; padding:0 16px; font:inherit; font-weight:500; color:#cfe7dc;
+               cursor:pointer; height:100%; border-bottom:3px solid transparent; white-space:nowrap }
+  nav button:hover { color:#fff; background:rgba(255,255,255,.06) }
+  nav button.on { color:#fff; border-bottom-color:var(--gold); font-weight:600 }
 
-  nav { background:var(--card); border-bottom:1px solid var(--line); padding:9px 26px;
-        display:flex; gap:5px; overflow:auto }
-  nav button { border:0; background:none; padding:8px 15px; font:inherit; color:var(--mut);
-               cursor:pointer; border-radius:7px; white-space:nowrap }
-  nav button:hover { background:var(--slate-bg); color:var(--ink) }
-  nav button.on { background:var(--acc); color:#fff; font-weight:600 }
-
-  main { padding:24px 26px 60px; max-width:1180px }
+  main { padding:24px 28px 60px; max-width:1440px; margin:auto }
   section { display:none } section.on { display:block }
 
-  .card { background:var(--card); border:1px solid var(--line); border-radius:11px;
-          padding:19px; margin-bottom:17px; box-shadow:0 1px 2px rgba(18,39,92,.05);
-          overflow-x:auto }
-  .card h2 { font-size:12px; margin:0 0 15px; text-transform:uppercase; letter-spacing:.07em;
-             color:var(--navy); font-weight:700 }
-  h3 { font-size:13px; margin:20px 0 9px; color:var(--mut); font-weight:600 }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--r);
+          padding:20px 22px; margin-bottom:18px; box-shadow:var(--shadow); overflow-x:auto; min-width:0 }
+  .card-h { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; margin-bottom:14px }
+  .card h2 { font-size:15px; margin:0 0 14px; color:var(--ink); font-weight:700; letter-spacing:0;
+             display:flex; align-items:center; gap:9px }
+  .card h2::before { content:""; width:4px; height:16px; border-radius:2px; background:var(--acc) }
+  .card-h h2 { margin:0 }
+  h3 { font-size:13.5px; margin:22px 0 10px; color:var(--navy); font-weight:700 }
+  .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr)); gap:18px; margin-bottom:18px }
+  .grid2 > .card { margin:0 }
 
-  .tiles { display:flex; gap:13px; flex-wrap:wrap; margin-bottom:17px }
-  .tile { flex:1 1 150px; background:var(--card); border:1px solid var(--line);
-          border-left:4px solid var(--acc); border-radius:10px; padding:13px 15px }
-  .tile b { display:block; font-size:25px; line-height:1.25; font-variant-numeric:tabular-nums }
-  .tile span { font-size:12px; color:var(--mut) }
-  .tile.w { border-left-color:var(--warn) } .tile.w b { color:var(--warn) }
-  .tile.d { border-left-color:var(--bad) }  .tile.d b { color:var(--bad) }
-  .tile.g { border-left-color:var(--ok) }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; margin-bottom:18px }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:16px 18px;
+          box-shadow:var(--shadow); position:relative; overflow:hidden }
+  .tile::after { content:""; position:absolute; inset:0 auto 0 0; width:4px; background:var(--acc) }
+  .tile b { display:block; font-size:28px; line-height:1.2; font-variant-numeric:tabular-nums; font-weight:700 }
+  .tile span { font-size:12.5px; color:var(--mut) }
+  .tile.w::after { background:var(--warn) } .tile.w b { color:var(--warn) }
+  .tile.d::after { background:var(--bad) }  .tile.d b { color:var(--bad) }
+  .tile.g::after { background:var(--gold) }
 
-  .row { display:flex; gap:11px; flex-wrap:wrap; align-items:flex-end; margin-bottom:12px }
-  label { display:block; font-size:12px; color:var(--mut); margin-bottom:4px; font-weight:500 }
-  select,input { font:inherit; padding:7px 10px; border:1px solid #cfd7e3; border-radius:7px;
-                 background:#fff; min-width:90px; color:var(--ink) }
-  select { min-width:250px }
-  select:focus,input:focus { outline:2px solid var(--acc-soft); border-color:var(--acc) }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin-bottom:12px }
+  .form { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px 14px; align-items:end }
+  .form .w2 { grid-column:span 2 } .form .full { grid-column:1/-1 }
+  .form label input, .form label select { width:100%; margin-top:4px }
+  label { display:block; font-size:12.5px; color:var(--mut); font-weight:600 }
+  select,input { font:inherit; height:38px; padding:0 11px; border:1px solid #d3dbe0; border-radius:8px;
+                 background:#fff; color:var(--ink); min-width:0 }
+  input[type=file] { height:auto; padding:7px }
+  textarea { font:inherit; width:100%; padding:10px 12px; border:1px solid #d3dbe0; border-radius:8px; margin:10px 0 }
+  select:focus,input:focus,textarea:focus { outline:3px solid var(--acc-soft); border-color:var(--acc) }
+  input:disabled, textarea:disabled { background:var(--slate-bg) }
 
-  button.b, a.b { font:inherit; padding:8px 16px; border:1px solid var(--acc); background:var(--acc);
-                  color:#fff; border-radius:7px; cursor:pointer; text-decoration:none; display:inline-block }
+  button.b, a.b { font:inherit; font-weight:600; height:38px; padding:0 18px; border:1px solid var(--acc);
+                  background:var(--acc); color:#fff; border-radius:8px; cursor:pointer; text-decoration:none;
+                  display:inline-flex; align-items:center; justify-content:center; gap:6px; white-space:nowrap }
   button.b:hover, a.b:hover { filter:brightness(1.08) }
-  .b.g { border-color:#cfd7e3; background:#fff; color:var(--ink) }
+  .b.g { border-color:#d3dbe0; background:#fff; color:var(--ink) }
   .b.g:hover { background:var(--slate-bg); filter:none }
   .b.r { border-color:var(--bad); background:var(--bad) }
-  .b:disabled { opacity:.4; cursor:default; filter:none }
-  button.x { border:0; background:none; color:var(--bad); cursor:pointer; font:inherit; padding:2px 6px }
+  .b:disabled { opacity:.45; cursor:default; filter:none }
+  button.x { border:0; background:none; color:var(--bad); cursor:pointer; font:inherit; font-weight:600; padding:2px 6px }
   button.x:hover { text-decoration:underline }
 
-  table { width:100%; border-collapse:collapse; font-size:14px }
-  th { text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.05em;
-       color:var(--mut); background:var(--slate-bg); padding:7px 9px; font-weight:700;
-       border-bottom:1px solid var(--line) }
-  th:first-child { border-radius:6px 0 0 0 } th:last-child { border-radius:0 6px 0 0 }
-  td { padding:7px 9px; border-bottom:1px solid #f1f4f8 }
-  tbody tr:nth-child(even) { background:#fbfcfe }
-  tbody tr:hover { background:var(--acc-soft) }
+  table { width:100%; border-collapse:separate; border-spacing:0; font-size:13.5px }
+  th { text-align:left; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em;
+       color:var(--mut); background:var(--slate-bg); padding:9px 10px; font-weight:700;
+       border-bottom:1px solid var(--line); white-space:nowrap }
+  thead tr:first-child th:first-child { border-top-left-radius:8px }
+  thead tr:first-child th:last-child { border-top-right-radius:8px }
+  td { padding:8px 10px; border-bottom:1px solid #eef2f4; vertical-align:middle }
+  tbody tr:hover td { background:#f6fbf8 }
   tbody tr:last-child td { border-bottom:0 }
   .n { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap }
-  th, td.c, td.gio { white-space:nowrap }
-  .c { font-family:ui-monospace,Consolas,monospace; font-size:12.5px; color:var(--navy) }
-  tr.bad td, tr.bad:nth-child(even) { background:var(--bad-bg) }
-  tr.bad:hover td { background:#fbdedb }
-  .up { color:var(--ok); font-weight:600 } .dn { color:var(--bad); font-weight:600 }
+  td.c, td.gio { white-space:nowrap }
+  .c { font-family:ui-monospace,"Cascadia Mono",Consolas,monospace; font-size:12px; color:var(--navy) }
+  tr.bad td { background:var(--bad-bg) } tr.bad:hover td { background:#fbe1de }
+  tr.grp td { background:#f7faf8; font-weight:600; border-top:1px solid var(--line) }
+  .up { color:var(--ok); font-weight:700 } .dn { color:var(--bad); font-weight:700 }
 
-  .pill { font-size:11px; padding:2px 8px; border-radius:99px; font-weight:600;
+  .pill { font-size:11.5px; padding:2px 9px; border-radius:99px; font-weight:600;
           background:var(--slate-bg); color:var(--slate); white-space:nowrap }
   .pill.b { background:var(--acc-soft); color:var(--acc) }
   .pill.t { background:var(--teal-bg); color:var(--teal) }
@@ -91,68 +104,101 @@
   .pill.w { background:var(--warn-bg); color:var(--warn) }
   .pill.e { background:var(--bad-bg); color:var(--bad) }
 
-  .msg { padding:11px 13px; border-radius:8px; margin-bottom:12px; font-size:14px;
-         border:1px solid transparent }
-  .msg.e { background:var(--bad-bg); color:var(--bad); border-color:#f6ccc8 }
-  .msg.k { background:var(--ok-bg); color:var(--ok); border-color:#b6e8ce }
+  .msg { padding:11px 14px; border-radius:9px; margin:12px 0; font-size:14px; border:1px solid transparent }
+  .msg.e { background:var(--bad-bg); color:var(--bad); border-color:#f4cdc8 }
+  .msg.k { background:var(--ok-bg); color:var(--ok); border-color:#bfe6d1 }
   .mut { color:var(--mut) } .hide { display:none }
-  .note { font-size:13px; color:var(--mut); margin:-6px 0 14px }
+  .note { font-size:13px; color:var(--mut); margin:-6px 0 16px }
+  .card-h .note { margin:4px 0 0 13px }
   .banner { background:var(--warn-bg); color:var(--warn); border-bottom:1px solid #f0dcb8;
-            padding:9px 26px; font-size:13px }
-  main {margin:auto; max-width:1440px}
-  header h1 {color:#ffda88} header span {color:white}
-  header {border-bottom:3px solid #ca9e45}
-  textarea {width:100%;margin-bottom:12px}
-  textarea {font:inherit;padding:10px;border:1px solid var(--line);border-radius:7px}
-  @media(max-width:900px){main{padding:12px}}
-  .pages {display:flex;align-items:center;justify-content:center;gap:12px;margin:12px 0; font-size:13px}
-  .pages button:disabled {opacity:.4;cursor:default}
-  #kho-out select {font-size:13px;min-width:0}
-  #kho-out h3 {color:var(--navy);font-size:16px}
+            padding:9px 28px; font-size:13px }
+  .pages { display:flex; align-items:center; justify-content:center; gap:12px; margin:14px 0 4px; font-size:13px }
+  .pages .b { height:32px; padding:0 12px }
+  #kho-out select { height:32px; font-size:13px }
+  #kho-out h3:first-child { margin-top:4px }
+  #status { margin-left:10px; font-size:13px; color:var(--ok) }
+
+  /* bảng chế */
+  .pair { display:grid; grid-template-columns:1fr auto 1fr; gap:14px; align-items:stretch; margin-bottom:16px }
+  .side { border:1px solid; border-radius:10px; padding:14px 16px; display:grid;
+          grid-template-columns:1fr 110px; gap:10px; align-items:end }
+  .side.goc { background:var(--goc); border-color:var(--goc-line) }
+  .side.dich { background:var(--dich); border-color:var(--dich-line) }
+  .side .tag { grid-column:1/-1; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.05em }
+  .side.goc .tag { color:var(--warn) } .side.dich .tag { color:var(--acc) }
+  .side label select, .side label input { width:100%; margin-top:4px }
+  .pair .arrow { display:grid; place-items:center; font-size:22px; color:var(--mut) }
+  .stats { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px }
+  .stat { border:1px solid var(--line); border-radius:9px; padding:7px 13px; font-size:13px; color:var(--mut); background:#fff }
+  .stat b { font-size:16px; color:var(--ink); margin-right:4px; font-variant-numeric:tabular-nums }
+  .stat.dn b { color:var(--bad) } .stat.up b { color:var(--ok) }
+  .scroll { max-height:68vh; overflow:auto; border:1px solid var(--line); border-radius:9px }
+  .scroll thead th { position:sticky; top:0; z-index:1 }
+  .scroll thead tr:nth-child(2) th { top:35px }
+  .bc th.goc { background:#fbefd5; color:var(--warn) } .bc th.dich { background:#d9f1e5; color:var(--acc) }
+  .bc td.goc { background:var(--goc) } .bc td.dich { background:var(--dich) }
+  .bc td .c { display:block; font-size:11px; color:var(--mut) }
+  .bc td.z { color:#c3ccd2 }
+  .bc th.sep, .bc td.sep { border-left:1px solid var(--line) }
+  .actionbar { display:grid; grid-template-columns:1fr 1.4fr auto; gap:12px; align-items:end; margin-top:16px;
+               padding-top:16px; border-top:1px dashed var(--line) }
+  .actionbar label input { width:100%; margin-top:4px }
+
+  @media(max-width:900px){
+    header { height:auto; flex-wrap:wrap; padding:10px 14px 0; gap:8px }
+    nav { width:100%; height:44px } main { padding:14px }
+    .pair { grid-template-columns:1fr } .pair .arrow { transform:rotate(90deg) }
+    .actionbar { grid-template-columns:1fr } .form .w2 { grid-column:auto }
+  }
 </style>
 </head>
 <body>
 <header>
-  <div class="mark">⚡</div>
-  <h1>Kho ETHT</h1>
-  <span>Quản lý nguyên liệu và thành phẩm</span>
+  <div class="brand"><div class="mark">E</div>
+    <h1>Kho ETHT<small>Quản lý nguyên liệu và thành phẩm</small></h1></div>
+  <nav id="nav"></nav>
 </header>
 <div id="bang-demo" class="hide"></div>
-<nav id="nav"></nav>
 <main>
 
 <section id="s-che">
   <div class="card">
-    <h2>Bảng chế</h2>
-    <p class="note">Chọn hàng gốc (tháo ra) và hàng cần chế. Bảng so từng vật tư:
-      <b>Sang</b> = dùng lại từ hàng gốc, <b>Xuất kho</b> = phải lấy thêm, <b>Nhập kho</b> = thừa trả về kho.</p>
-    <div class="row">
-      <div><label>Hàng gốc</label><select id="cd-goc" onchange="cheDoi()"></select></div>
-      <div><label>Số bộ gốc</label><input id="cd-slgoc" type="number" value="1" min="0.0001" step="any" style="width:90px" oninput="cheDoi()"></div>
-      <div><label>Hàng cần chế</label><select id="cd-dich" onchange="cheDoi()"></select></div>
-      <div><label>Số bộ chế</label><input id="cd-sldich" type="number" value="1" min="0.0001" step="any" style="width:90px" oninput="cheDoi()"></div>
+    <div class="card-h"><div><h2>Bảng chế</h2>
+      <p class="note">Tháo hàng gốc để chế hàng mới. <b>Sang</b> = dùng lại từ hàng gốc ·
+        <b>Xuất kho</b> = phải lấy thêm · <b>Nhập kho</b> = thừa trả về kho.</p></div></div>
+    <div class="pair">
+      <div class="side goc"><span class="tag">Hàng gốc · tháo ra</span>
+        <label>Mã<select id="cd-goc" onchange="cheDoi()"></select></label>
+        <label>Số bộ<input id="cd-slgoc" type="number" value="1" min="0.0001" step="any" oninput="cheDoi()"></label></div>
+      <div class="arrow" aria-hidden="true">➜</div>
+      <div class="side dich"><span class="tag">Hàng cần chế</span>
+        <label>Mã<select id="cd-dich" onchange="cheDoi()"></select></label>
+        <label>Số bộ<input id="cd-sldich" type="number" value="1" min="0.0001" step="any" oninput="cheDoi()"></label></div>
     </div>
     <div id="cd-out" aria-live="polite"></div>
-    <div class="row" style="margin-top:12px">
-      <div><label>Bên (khách / đơn vị)</label><input id="cd-ben" maxlength="200" style="width:200px"></div>
-      <div><label>Ghi chú</label><input id="cd-note" maxlength="500" style="width:240px"></div>
+    <div class="actionbar">
+      <label>Bên (khách / đơn vị)<input id="cd-ben" maxlength="200"></label>
+      <label>Ghi chú<input id="cd-note" maxlength="500"></label>
       <button class="b r" onclick="cheDoi(true)">Ghi phiếu chế</button>
     </div>
     <div id="cd-msg"></div>
   </div>
+  <div class="grid2">
   <div class="card">
     <h2>Vật tư mua ngoài theo đơn hàng</h2>
-    <p class="note">Ghi riêng tên, số lượng và đơn vị. Các dòng này không làm thay đổi tồn kho hoặc danh sách tiêu chuẩn.</p>
-    <div class="row"><input id="order" maxlength="100" placeholder="Số đơn hàng" aria-label="Số đơn hàng">
-      <input id="order-ben" maxlength="200" placeholder="Bên (khách / nhà cung cấp)" aria-label="Bên" style="width:240px" disabled>
-      <button class="b g" onclick="orderNote(false)">Mở đơn</button></div>
-    <textarea id="extra" rows="3" maxlength="4000" placeholder="Ví dụ: Đầu cốt — 20 cái" disabled></textarea>
+    <p class="note">Ghi riêng tên, số lượng, đơn vị. Không làm thay đổi tồn kho.</p>
+    <div class="form">
+      <label>Số đơn hàng<input id="order" maxlength="100" placeholder="ĐH-…"></label>
+      <label class="w2">Bên<input id="order-ben" maxlength="200" placeholder="khách / nhà cung cấp" disabled></label>
+      <button class="b g" onclick="orderNote(false)">Mở đơn</button>
+    </div>
+    <textarea id="extra" rows="4" maxlength="4000" placeholder="Ví dụ: Đầu cốt — 20 cái" disabled></textarea>
     <button class="b" id="save" disabled onclick="orderNote(true)">Lưu ghi chú</button>
     <span id="status" role="status"></span>
   </div>
   <div class="card">
     <h2>Tổng hợp vật tư nhiều mã</h2>
-    <table><thead><tr><th>Mã</th><th style="width:120px">Số lượng</th><th style="width:40px"></th></tr></thead>
+    <table><thead><tr><th>Mã</th><th style="width:110px">Số lượng</th><th style="width:40px"></th></tr></thead>
       <tbody id="tong-rows"></tbody></table>
     <div class="row" style="margin-top:12px">
       <button class="b g" onclick="tongAdd()">+ Thêm mã</button>
@@ -161,54 +207,56 @@
     </div>
     <div id="tong-out"></div>
   </div>
+  </div>
 </section>
 
 
 
 <section id="s-kho" class="on">
   <div class="tiles" id="kho-tiles"></div>
+  <div class="grid2">
   <div class="card">
     <h2>Nhập kho</h2>
-    <div class="row">
-      <div><label>Vật tư / thành phẩm</label><select id="nh-item"></select></div>
-      <div><label>Số lượng</label><input id="nh-sl" type="number" value="1" min="0.0001" step="any" style="width:100px"></div>
-      <div><label>Bên giao</label><input id="nh-ben" placeholder="nhà cung cấp…" maxlength="200" style="width:180px"></div>
-      <div><label>Ghi chú</label><input id="nh-note" placeholder="hoá đơn…" maxlength="500" style="width:180px"></div>
-      <button class="b" onclick="nhap()">Nhập</button>
+    <div class="form">
+      <label class="full">Vật tư / thành phẩm<select id="nh-item"></select></label>
+      <label>Số lượng<input id="nh-sl" type="number" value="1" min="0.0001" step="any"></label>
+      <label>Bên giao<input id="nh-ben" placeholder="nhà cung cấp…" maxlength="200"></label>
+      <label>Ghi chú<input id="nh-note" placeholder="hoá đơn…" maxlength="500"></label>
+      <button class="b" onclick="nhap()">Nhập kho</button>
     </div>
     <div id="nh-out"></div>
   </div>
   <div class="card">
     <h2>Xuất kho</h2>
-    <p class="note">Còn đủ thành phẩm trong kho thì trừ thành phẩm; không đủ thì trừ vật tư theo định mức.</p>
-    <div class="row">
-      <div><label>Thành phẩm / vật tư</label><select id="xk-item"></select></div>
-      <div><label>Số bộ</label><input id="xk-sl" type="number" value="1" min="0.0001" step="any" style="width:90px"></div>
-      <div><label>Bên nhận</label><input id="xk-ben" placeholder="khách hàng…" maxlength="200" style="width:180px"></div>
-      <div><label>Đơn hàng</label><input id="xk-don" maxlength="100" style="width:120px"></div>
-      <div><label>Ghi chú</label><input id="xk-note" maxlength="500" style="width:180px"></div>
-      <button class="b" onclick="xuat()">Xuất</button>
+    <div class="form">
+      <label class="full">Thành phẩm / vật tư<select id="xk-item"></select></label>
+      <label>Số bộ<input id="xk-sl" type="number" value="1" min="0.0001" step="any"></label>
+      <label>Bên nhận<input id="xk-ben" placeholder="khách hàng…" maxlength="200"></label>
+      <label>Đơn hàng<input id="xk-don" maxlength="100"></label>
+      <label class="w2">Ghi chú<input id="xk-note" maxlength="500"></label>
+      <button class="b" onclick="xuat()">Xuất kho</button>
     </div>
+    <p class="note" style="margin:10px 0 0">Đủ thành phẩm thì trừ thành phẩm; không đủ thì trừ vật tư theo định mức.</p>
     <div id="xk-out"></div>
   </div>
+  </div>
   <div class="card">
-    <h2>Xuất theo tháng</h2>
-    <div class="row"><select id="xt-thang" aria-label="Tháng" onchange="xtDraw()"></select></div>
+    <div class="card-h"><h2>Xuất theo tháng</h2>
+      <select id="xt-thang" aria-label="Tháng" onchange="xtDraw()"></select></div>
     <div id="xt-out"></div>
   </div>
-  <div class="card"><h2>Tồn kho</h2>
-    <p style="margin-top:-6px"><a class="b g" href="/bao-cao/excel" style="text-decoration:none">
-      Xuất Excel báo cáo (tồn kho + lịch sử phiếu)</a></p>
+  <div class="card"><div class="card-h"><h2>Tồn kho</h2>
+    <a class="b g" href="/bao-cao/excel">⬇ Excel báo cáo</a></div>
     <div id="kho-out"></div></div>
   <div class="card">
     <h2>Thêm vật tư / mã mới</h2>
-    <div class="row">
-      <div><label>Mã</label><input id="it-code" placeholder="VT009" style="width:110px"></div>
-      <div><label>Tên</label><input id="it-name" placeholder="Tên vật tư" style="width:230px"></div>
-      <div><label>ĐVT</label><input id="it-uom" value="cái" style="width:80px"></div>
-      <div><label>Loại</label><select id="it-kind" style="min-width:150px">
+    <div class="form">
+      <label>Mã<input id="it-code" placeholder="VT009"></label>
+      <label class="w2">Tên<input id="it-name" placeholder="Tên vật tư"></label>
+      <label>ĐVT<input id="it-uom" value="cái"></label>
+      <label class="w2">Loại<select id="it-kind">
         <option value="vattu">Vật tư</option><option value="ready">Thành phẩm bán nguyên trạng</option>
-        <option value="custom">Thành phẩm chế theo yêu cầu</option></select></div>
+        <option value="custom">Thành phẩm chế theo yêu cầu</option></select></label>
       <button class="b" onclick="itAdd()">Thêm</button>
     </div>
     <div id="it-msg"></div>
@@ -260,8 +308,8 @@
       Tải file về, kho điền số lượng định mức và tồn kho vào, rồi nạp lại.
       File tải về đã có sẵn dữ liệu hiện tại — sửa trên đó, không phải gõ lại từ đầu.</p>
     <div class="row">
-      <a class="b" href="/excel" style="text-decoration:none">1. Tải file Excel</a>
-      <input id="xl-file" type="file" accept=".xlsx" style="padding:6px">
+      <a class="b" href="/excel">⬇ 1. Tải file Excel</a>
+      <input id="xl-file" type="file" accept=".xlsx">
       <button class="b g" onclick="xlNap(false)">2. Kiểm tra</button>
     </div>
     <p class="note" style="margin:8px 0 0">
@@ -399,22 +447,30 @@ async function cheDoi(ghi) {
     const d = await api('/che-doi?ap_dung=' + !!ghi, {method: 'POST', body: JSON.stringify(body)});
     if (ghi) { out.innerHTML = `<div class="msg k">Đã ghi phiếu chế #${d.doc_id}.</div>`; await load(); return cheDoi(); }
     if (id !== cdReq) return;
-    const c = (v, k) => v ? `<td class="n ${k||''}">${num(v)}</td>` : '<td class="n mut">—</td>';
-    out.innerHTML = `<table><thead>
-      <tr><th rowspan="2">STT</th><th rowspan="2">Mô tả</th><th rowspan="2">ĐVT</th>
-        <th colspan="3" style="text-align:center">Hàng gốc · ${esc(body.goc)}</th><th rowspan="2" class="n">Sang</th>
-        <th colspan="3" style="text-align:center">Hàng cần chế · ${esc(body.dich)}</th>
-        <th rowspan="2" class="n">Xuất kho</th><th rowspan="2" class="n">Nhập kho</th><th rowspan="2" class="n">Tồn kho</th></tr>
-      <tr><th class="n">Định mức</th><th class="n">Số bộ</th><th class="n">Tổng</th>
-        <th class="n">Định mức</th><th class="n">Số bộ</th><th class="n">Tổng</th></tr></thead><tbody>` +
+    const c = (v, k) => v ? `<td class="n ${k}">${num(v)}</td>` : `<td class="n z ${k}">—</td>`;
+    const nx = d.rows.filter(r => r.xuat).length, nn = d.rows.filter(r => r.nhap).length;
+    out.innerHTML = `<div class="stats">
+        <div class="stat"><b>${d.rows.length}</b>vật tư</div>
+        <div class="stat dn"><b>${nx}</b>dòng xuất kho</div>
+        <div class="stat up"><b>${nn}</b>dòng nhập kho</div>
+        <div class="stat ${d.thieu.length ? 'dn' : 'up'}"><b>${d.thieu.length}</b>thiếu hàng</div></div>
+      <div class="scroll"><table class="bc"><thead>
+      <tr><th rowspan="2" class="n">STT</th><th rowspan="2">Mô tả</th><th rowspan="2">ĐVT</th>
+        <th colspan="3" class="goc sep" style="text-align:center">Hàng gốc · ${esc(body.goc)}</th>
+        <th rowspan="2" class="n sep">Sang</th>
+        <th colspan="3" class="dich sep" style="text-align:center">Hàng cần chế · ${esc(body.dich)}</th>
+        <th rowspan="2" class="n sep">Xuất kho</th><th rowspan="2" class="n">Nhập kho</th><th rowspan="2" class="n">Tồn kho</th></tr>
+      <tr><th class="n goc sep">Định mức</th><th class="n goc">Số bộ</th><th class="n goc">Tổng</th>
+        <th class="n dich sep">Định mức</th><th class="n dich">Số bộ</th><th class="n dich">Tổng</th></tr></thead><tbody>` +
       d.rows.map((r, n) => `<tr class="${r.ton + 1e-9 < r.xuat ? 'bad' : ''}">
-        <td class="n">${n + 1}</td><td>${esc(r.name)}<br><span class="c">${esc(r.code)}</span></td><td class="mut">${esc(r.uom)}</td>
-        ${c(r.goc / body.sl_goc)}<td class="n mut">${num(body.sl_goc)}</td>${c(r.goc, 'dn')}${c(r.sang)}
-        ${c(r.dich / body.sl_dich)}<td class="n mut">${num(body.sl_dich)}</td>${c(r.dich, 'dn')}
-        ${c(r.xuat, 'dn')}${c(r.nhap, 'up')}<td class="n">${num(r.ton)}</td></tr>`).join('') + '</tbody></table>' +
-      (d.thieu.length ? `<div class="msg e" style="margin-top:12px">Chưa ghi được: thiếu ${d.thieu.map(t =>
-          `${esc(t.code)} (cần ${num(t.can_dung)}, tồn ${num(t.ton)})`).join(', ')}.</div>`
-        : '<div class="msg k" style="margin-top:12px">Kho đủ hàng để chế.</div>');
+        <td class="n mut">${n + 1}</td><td>${esc(r.name)}<span class="c">${esc(r.code)}</span></td><td class="mut">${esc(r.uom)}</td>
+        ${c(r.goc / body.sl_goc, 'goc sep')}<td class="n goc mut">${num(body.sl_goc)}</td>${c(r.goc, 'goc dn')}
+        ${c(r.sang, 'sep')}
+        ${c(r.dich / body.sl_dich, 'dich sep')}<td class="n dich mut">${num(body.sl_dich)}</td>${c(r.dich, 'dich dn')}
+        ${c(r.xuat, 'dn sep')}${c(r.nhap, 'up')}<td class="n">${num(r.ton)}</td></tr>`).join('') + '</tbody></table></div>' +
+      (d.thieu.length ? `<div class="msg e">Chưa ghi được: thiếu ${d.thieu.map(t =>
+          `<b>${esc(t.code)}</b> (cần ${num(t.can_dung)}, tồn ${num(t.ton)})`).join(', ')}.</div>`
+        : '<div class="msg k">Kho đủ hàng để chế.</div>');
   } catch (e) { if (ghi || id === cdReq) out.innerHTML = errHtml(e); }
 }
 
@@ -443,8 +499,8 @@ async function orderNote(write) {
 function tongAdd() {
   const ma = ITEMS.filter(i => i.co_bom);
   const tr = document.createElement('tr');
-  tr.innerHTML = `<td><select>${opts(ma)}</select></td>
-    <td><input type="number" value="1" min="0.0001" step="any" style="width:100px"></td>
+  tr.innerHTML = `<td><select style="width:100%">${opts(ma)}</select></td>
+    <td><input type="number" value="1" min="0.0001" step="any" style="width:90px"></td>
     <td><button class="x" onclick="this.closest('tr').remove()">✕</button></td>`;
   $('#tong-rows').append(tr);
 }
@@ -564,8 +620,8 @@ function xtDraw() {
   $('#xt-out').innerHTML = `<table><thead><tr><th>Tháng</th><th>Mã</th><th>Tên</th>
     <th class="n">Số bộ</th><th class="n">Số phiếu</th></tr></thead><tbody>` +
     rows.map((r, n) => (n && rows[n - 1].thang === r.thang ? '' :
-      `<tr><td colspan="3"><b>Tháng ${r.thang.slice(5)}/${r.thang.slice(0, 4)}</b></td>
-        <td class="n"><b>${num(tong[r.thang])}</b></td><td></td></tr>`) +
+      `<tr class="grp"><td colspan="3">Tháng ${r.thang.slice(5)}/${r.thang.slice(0, 4)}</td>
+        <td class="n">${num(tong[r.thang])} bộ</td><td></td></tr>`) +
       `<tr><td></td><td class="c">${esc(r.code)}</td><td>${esc(r.name)}</td>
         <td class="n">${num(r.so_bo)} ${esc(r.uom)}</td><td class="n">${r.so_phieu}</td></tr>`).join('') +
     '</tbody></table>';
