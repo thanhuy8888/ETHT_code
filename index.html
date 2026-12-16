@@ -110,8 +110,6 @@
   .mut { color:var(--mut) } .hide { display:none }
   .note { font-size:13px; color:var(--mut); margin:-6px 0 16px }
   .card-h .note { margin:4px 0 0 13px }
-  .banner { background:var(--warn-bg); color:var(--warn); border-bottom:1px solid #f0dcb8;
-            padding:9px 28px; font-size:13px }
   .pages { display:flex; align-items:center; justify-content:center; gap:12px; margin:14px 0 4px; font-size:13px }
   .pages .b { height:32px; padding:0 12px }
   #status { margin-left:10px; font-size:13px; color:var(--ok) }
@@ -170,7 +168,6 @@
     <h1>Kho ETHT<small>Quản lý nguyên liệu và thành phẩm</small></h1></div>
   <nav id="nav"></nav>
 </header>
-<div id="bang-demo" class="hide"></div>
 <main>
 
 <section id="s-che">
@@ -378,13 +375,6 @@ function tblVT(rows, showTon = true) {
     }).join('') + '</tbody></table>';
 }
 
-// bản chạy trên Vercel dùng ổ đĩa tạm: nói thẳng để không ai tưởng là kho thật
-if (!['localhost', '127.0.0.1'].includes(location.hostname)) {
-  const b = $('#bang-demo');
-  b.className = 'banner';
-  b.innerHTML = '<b>Bản demo trực tuyến.</b> Dữ liệu nằm trên ổ đĩa tạm của máy chủ ' +
-    'và sẽ tự quay về dữ liệu mẫu sau một thời gian không ai dùng. Đừng nhập số liệu thật vào đây.';
-}
 
 // ---------- tabs
 const TABS = [['kho','Kho & phiếu'],['che','Bảng chế'],['xl','Excel']];
