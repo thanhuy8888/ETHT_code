@@ -145,6 +145,7 @@ class Che(BaseModel):
 class Nhap(BaseModel):
     item: str
     sl: float = Field(gt=0)
+    ben: Optional[str] = None       # bên giao hàng; lưu ở cột khach
     nguoi: Optional[str] = None
     note: Optional[str] = None
 
@@ -309,14 +310,126 @@ def nhap(r: Nhap):
         if not c.execute("SELECT 1 FROM items WHERE code=?", (r.item,)).fetchone():
             raise HTTPException(404, f"Không có vật tư '{r.item}'")
         c.execute("BEGIN IMMEDIATE")
-        did = c.execute("INSERT INTO docs(type,item,qty,nguoi,note,nhan) "
-                        "VALUES('nhap',?,?,?,?,'Nhập kho')",
-                        (r.item, r.sl, r.nguoi, r.note)).lastrowid
+        did = c.execute("INSERT INTO docs(type,item,qty,khach,nguoi,note,nhan) "
+                        "VALUES('nhap',?,?,?,?,?,'Nhập kho')",
+                        (r.item, r.sl, r.ben, r.nguoi, r.note)).lastrowid
         c.execute("INSERT INTO moves(doc_id,item,qty) VALUES(?,?,?)", (did, r.item, r.sl))
         c.execute("COMMIT")
         return {"doc_id": did}
     finally:
         c.close()
+
+
+class Xuat(BaseModel):
+    ma: str
+    sl: float = Field(gt=0)
+    ben: Optional[str] = None       # bên nhận hàng; lưu ở cột khach
+    don_hang: Optional[str] = None
+    nguoi: Optional[str] = None
+    note: Optional[str] = None
+
+
+@app.post("/xuat")
+def xuat(r: Xuat):
+    """Xuất bộ cho một bên. Kho còn đủ thành phẩm thì trừ thành phẩm;
+    không đủ thì lắp từ vật tư theo định mức (như chế mã)."""
+    # ponytail: không trộn nửa thành phẩm nửa vật tư; cần thì tách 2 phiếu
+    with closing(db()) as c:
+        tp = c.execute("SELECT i.code, i.name, i.uom, COALESCE(t.ton,0) ton FROM items i "
+                       "LEFT JOIN ton t ON t.item=i.code WHERE i.code=?", (r.ma,)).fetchone()
+        if not tp:
+            raise HTTPException(404, f"Không có mã '{r.ma}'")
+        c.execute("BEGIN IMMEDIATE")
+        try:
+            tru = [{**dict(tp), "can_dung": r.sl}]
+            if tp["ton"] + EPS < r.sl and c.execute("SELECT 1 FROM bom WHERE parent=?", (r.ma,)).fetchone():
+                tru = explode(c, [(r.ma, r.sl)])
+            thieu = thieu_hang(tru)
+            if thieu:
+                raise HTTPException(409, {"loi": "Không đủ hàng trong kho", "thieu": thieu})
+            did = c.execute("INSERT INTO docs(type,item,qty,khach,don_hang,nguoi,note,nhan) "
+                            "VALUES('che',?,?,?,?,?,?,'Xuất kho')",
+                            (r.ma, r.sl, r.ben, r.don_hang, r.nguoi, r.note)).lastrowid
+            c.executemany("INSERT INTO moves(doc_id,item,qty) VALUES(?,?,?)",
+                          [(did, x["code"], -x["can_dung"]) for x in tru])
+            c.execute("COMMIT")
+        except Exception:
+            c.execute("ROLLBACK")
+            raise
+        return {"doc_id": did, "da_tru": tru}
+
+
+@app.get("/xuat-thang")
+def xuat_thang():
+    """Số bộ đã xuất theo tháng, theo mã. Tính cả phiếu chế mã cũ, bỏ phiếu đã hoàn."""
+    with closing(db()) as c:
+        return [dict(r) for r in c.execute("""
+            SELECT strftime('%Y-%m', d.ts) AS thang, d.item AS code, i.name, i.uom,
+                   SUM(d.qty) AS so_bo, COUNT(*) AS so_phieu
+              FROM docs d JOIN items i ON i.code=d.item
+             WHERE d.type='che' AND d.huy_boi IS NULL
+             GROUP BY thang, d.item ORDER BY thang DESC, so_bo DESC, d.item""")]
+
+
+class CheDoi(BaseModel):
+    goc: str
+    sl_goc: float = Field(gt=0)
+    dich: str
+    sl_dich: float = Field(gt=0)
+    ben: Optional[str] = None
+    nguoi: Optional[str] = None
+    note: Optional[str] = None
+
+
+def bang_che(c, r: CheDoi):
+    """Bảng chế như file Excel: hàng gốc vs hàng cần chế, từng vật tư ->
+    sang (dùng lại), xuất kho (thiếu phải lấy thêm), nhập kho (thừa trả về)."""
+    if r.goc == r.dich:
+        raise HTTPException(400, "Hàng gốc và hàng cần chế phải khác nhau")
+    check_ma(c, r.goc)
+    check_ma(c, r.dich)
+    goc = {x["code"]: x for x in explode(c, [(r.goc, r.sl_goc)])}
+    dich = {x["code"]: x for x in explode(c, [(r.dich, r.sl_dich)])}
+    rows = []
+    for code in sorted(goc.keys() | dich.keys()):
+        x = goc.get(code) or dich[code]
+        g = goc[code]["can_dung"] if code in goc else 0
+        d = dich[code]["can_dung"] if code in dich else 0
+        rows.append({"code": code, "name": x["name"], "uom": x["uom"], "ton": x["ton"],
+                     "goc": g, "dich": d, "sang": min(g, d),
+                     "xuat": round(max(d - g, 0), 6), "nhap": round(max(g - d, 0), 6)})
+    tp = c.execute("SELECT i.code, i.name, i.uom, COALESCE(t.ton,0) ton FROM items i "
+                   "LEFT JOIN ton t ON t.item=i.code WHERE i.code=?", (r.goc,)).fetchone()
+    thieu = [{**dict(tp), "can_dung": r.sl_goc}] if tp["ton"] + EPS < r.sl_goc else []
+    thieu += [{**x, "can_dung": x["xuat"]} for x in rows if x["ton"] + EPS < x["xuat"]]
+    return rows, thieu
+
+
+@app.post("/che-doi")
+def che_doi(r: CheDoi, ap_dung: bool = False):
+    """ap_dung=false -> chỉ tính bảng. true -> ghi 1 phiếu: trừ hàng gốc,
+    cộng hàng cần chế, vật tư chênh lệch xuất/nhập kho."""
+    with closing(db()) as c:
+        c.execute("BEGIN IMMEDIATE")
+        try:
+            rows, thieu = bang_che(c, r)
+            if not ap_dung:
+                c.execute("ROLLBACK")
+                return {"rows": rows, "thieu": thieu}
+            if thieu:
+                raise HTTPException(409, {"loi": "Không đủ hàng để chế", "thieu": thieu})
+            note = f"Chế từ {r.sl_goc:g} {r.goc}" + (f" — {r.note}" if r.note else "")
+            did = c.execute("INSERT INTO docs(type,item,qty,khach,nguoi,note,nhan) "
+                            "VALUES('dieuchinh',?,?,?,?,?,'Chế đổi')",
+                            (r.dich, r.sl_dich, r.ben, r.nguoi, note)).lastrowid
+            mv = [(did, r.goc, -r.sl_goc), (did, r.dich, r.sl_dich)]
+            mv += [(did, x["code"], x["nhap"] - x["xuat"]) for x in rows if x["nhap"] or x["xuat"]]
+            c.executemany("INSERT INTO moves(doc_id,item,qty) VALUES(?,?,?)", mv)
+            c.execute("COMMIT")
+        except Exception:
+            c.execute("ROLLBACK")
+            raise
+        return {"doc_id": did, "rows": rows}
 
 
 @app.post("/phieu/{doc_id}/huy")

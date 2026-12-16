@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kho ETHT — Tổng hợp tồn kho</title>
+<title>Kho ETHT</title>
 <style>
   :root {
     --navy:#074632; --navy2:#126348; --acc:#08714f; --acc-soft:#def4e9;
@@ -102,18 +102,11 @@
   main {margin:auto; max-width:1440px}
   header h1 {color:#ffda88} header span {color:white}
   header {border-bottom:3px solid #ca9e45}
-  .split {display:grid;grid-template-columns:42% minmax(0,1fr);gap:16px;align-items:start}
-  .split .card {min-width:0}
-  #list {max-height:55vh;overflow:auto}
-  #list button {text-align:left;color:var(--navy);font:inherit;background:none;border:none;cursor:pointer}
-  #list tr[data-id] {cursor:pointer}
-  #list tr.active {background:var(--acc-soft);box-shadow:inset 3px 0 #bc902e}
-  #search,textarea {width:100%;margin-bottom:12px}
+  textarea {width:100%;margin-bottom:12px}
   textarea {font:inherit;padding:10px;border:1px solid var(--line);border-radius:7px}
-  @media(max-width:900px){.split{display:block}main{padding:12px}#list{max-height:30vh}}
+  @media(max-width:900px){main{padding:12px}}
   .pages {display:flex;align-items:center;justify-content:center;gap:12px;margin:12px 0; font-size:13px}
   .pages button:disabled {opacity:.4;cursor:default}
-  #list {max-height:none}
   #kho-out select {font-size:13px;min-width:0}
   #kho-out h3 {color:var(--navy);font-size:16px}
 </style>
@@ -128,24 +121,24 @@
 <nav id="nav"></nav>
 <main>
 
-<section id="s-tong" class="on">
-  <div class="split">
-    <div class="card">
-      <h2>Tổng hợp tồn kho</h2>
-      <input type="search" id="search" placeholder="Tìm theo mã hoặc tên…" aria-label="Tìm theo mã hoặc tên" oninput="filterItems()">
-      <div class="row"><select id="branch" aria-label="Kho" onchange="filterItems()">
-        <option value="">Cả hai kho</option><option value="ma">Kho thành phẩm</option><option value="ready">Thành phẩm bán nguyên trạng</option>
-        <option value="custom">Thành phẩm chế theo yêu cầu</option>
-        <option value="vattu">Kho nguyên liệu</option></select><span id="count" class="mut"></span></div>
-      <div id="list"></div><div id="list-pages"></div>
+<section id="s-che">
+  <div class="card">
+    <h2>Bảng chế</h2>
+    <p class="note">Chọn hàng gốc (tháo ra) và hàng cần chế. Bảng so từng vật tư:
+      <b>Sang</b> = dùng lại từ hàng gốc, <b>Xuất kho</b> = phải lấy thêm, <b>Nhập kho</b> = thừa trả về kho.</p>
+    <div class="row">
+      <div><label>Hàng gốc</label><select id="cd-goc" onchange="cheDoi()"></select></div>
+      <div><label>Số bộ gốc</label><input id="cd-slgoc" type="number" value="1" min="0.0001" step="any" style="width:90px" oninput="cheDoi()"></div>
+      <div><label>Hàng cần chế</label><select id="cd-dich" onchange="cheDoi()"></select></div>
+      <div><label>Số bộ chế</label><input id="cd-sldich" type="number" value="1" min="0.0001" step="any" style="width:90px" oninput="cheDoi()"></div>
     </div>
-    <div class="card">
-      <h2>Danh sách đóng gói</h2>
-      <div id="selected"></div>
-      <div class="row"><label>Số lượng cần dùng
-        <input id="tra-sl" type="number" value="1" min="0.0001" step="any" style="width:110px" oninput="tra()"></label></div>
-      <div id="tra-out" aria-live="polite"></div>
+    <div id="cd-out" aria-live="polite"></div>
+    <div class="row" style="margin-top:12px">
+      <div><label>Bên (khách / đơn vị)</label><input id="cd-ben" maxlength="200" style="width:200px"></div>
+      <div><label>Ghi chú</label><input id="cd-note" maxlength="500" style="width:240px"></div>
+      <button class="b r" onclick="cheDoi(true)">Ghi phiếu chế</button>
     </div>
+    <div id="cd-msg"></div>
   </div>
   <div class="card">
     <h2>Vật tư mua ngoài theo đơn hàng</h2>
@@ -171,17 +164,36 @@
 
 
 
-<section id="s-kho">
+<section id="s-kho" class="on">
   <div class="tiles" id="kho-tiles"></div>
   <div class="card">
     <h2>Nhập kho</h2>
     <div class="row">
       <div><label>Vật tư / thành phẩm</label><select id="nh-item"></select></div>
       <div><label>Số lượng</label><input id="nh-sl" type="number" value="1" min="0.0001" step="any" style="width:100px"></div>
-      <div><label>Ghi chú</label><input id="nh-note" placeholder="hoá đơn…" style="width:180px"></div>
+      <div><label>Bên giao</label><input id="nh-ben" placeholder="nhà cung cấp…" maxlength="200" style="width:180px"></div>
+      <div><label>Ghi chú</label><input id="nh-note" placeholder="hoá đơn…" maxlength="500" style="width:180px"></div>
       <button class="b" onclick="nhap()">Nhập</button>
     </div>
     <div id="nh-out"></div>
+  </div>
+  <div class="card">
+    <h2>Xuất kho</h2>
+    <p class="note">Còn đủ thành phẩm trong kho thì trừ thành phẩm; không đủ thì trừ vật tư theo định mức.</p>
+    <div class="row">
+      <div><label>Thành phẩm / vật tư</label><select id="xk-item"></select></div>
+      <div><label>Số bộ</label><input id="xk-sl" type="number" value="1" min="0.0001" step="any" style="width:90px"></div>
+      <div><label>Bên nhận</label><input id="xk-ben" placeholder="khách hàng…" maxlength="200" style="width:180px"></div>
+      <div><label>Đơn hàng</label><input id="xk-don" maxlength="100" style="width:120px"></div>
+      <div><label>Ghi chú</label><input id="xk-note" maxlength="500" style="width:180px"></div>
+      <button class="b" onclick="xuat()">Xuất</button>
+    </div>
+    <div id="xk-out"></div>
+  </div>
+  <div class="card">
+    <h2>Xuất theo tháng</h2>
+    <div class="row"><select id="xt-thang" aria-label="Tháng" onchange="xtDraw()"></select></div>
+    <div id="xt-out"></div>
   </div>
   <div class="card"><h2>Tồn kho</h2>
     <p style="margin-top:-6px"><a class="b g" href="/bao-cao/excel" style="text-decoration:none">
@@ -323,14 +335,14 @@ if (!['localhost', '127.0.0.1'].includes(location.hostname)) {
 }
 
 // ---------- tabs
-const TABS = [['tong','Tổng hợp'],['kho','Kho & phiếu'],['xl','Excel']];
+const TABS = [['kho','Kho & phiếu'],['che','Bảng chế'],['xl','Excel']];
 $('#nav').innerHTML = TABS.map(([k,t],i) =>
   `<button data-k="${k}" class="${i?'':'on'}" onclick="go('${k}')">${t}</button>`).join('');
 function go(k) {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
   document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 's-' + k));
-  if (k === 'kho') { khoLoad(); docLoad(); }
-  if (k === 'tong') load();
+  if (k === 'kho') { khoLoad(); docLoad(); xtLoad(); }
+  if (k === 'che') load().then(() => cheDoi());
 }
 
 // ---------- danh mục
@@ -346,15 +358,16 @@ async function load() {
   ITEMS = await api('/items');
   setOpts($('#dm-ma'), ITEMS.filter(i => i.kind === 'ma'));
   setOpts($('#nh-item'), ITEMS);
+  setOpts($('#xk-item'), [...ITEMS.filter(i => i.kind === 'ma'), ...ITEMS.filter(i => i.kind !== 'ma')]);
   setOpts($('#dm-child'), ITEMS);
   const products = ITEMS.filter(i => i.co_bom);
   for (const sel of document.querySelectorAll('#tong-rows select')) setOpts(sel, products);
   if (!$('#tong-rows').children.length && products.length) tongAdd();
-  filterItems(selectedCode);
+  setOpts($('#cd-goc'), products);
+  setOpts($('#cd-dich'), products);
+  if ($('#cd-goc').value === $('#cd-dich').value && products.length > 1) $('#cd-dich').selectedIndex = 1;
 }
 
-let selectedCode = '', requestId = 0;
-const categories = {ready:'Thành phẩm bán nguyên trạng',custom:'Thành phẩm chế theo yêu cầu'};
 const pageSize = 10;
 function paginate(rows, index, target, change) {
   const total = Math.ceil(rows.length / pageSize);
@@ -370,50 +383,38 @@ function paginate(rows, index, target, change) {
   }
   return rows.slice(page*pageSize,(page+1)*pageSize);
 }
-function filterItems(preferred, page) {
-  const q = $('#search').value.trim().toLowerCase(), branch = $('#branch').value;
-  const matches = ITEMS.filter(i => (!branch || i.kind === branch || i.category === branch) &&
-    (i.code.toLowerCase().includes(q) || i.name.toLowerCase().includes(q)));
-  const match = matches.find(i => i.code === preferred) || matches.find(i => i.code.toLowerCase() === q);
-  const rows = paginate(matches, page ?? Math.floor(matches.indexOf(match)/pageSize),
-    $('#list-pages'), n => filterItems(null,n));
-  const current = rows.includes(match) ? match : rows[0];
-  selectedCode = current?.code || '';
-  $('#count').textContent = matches.length + ' mã';
-  $('#list').innerHTML = rows.length ? '<table><thead><tr><th>Mã / Tên</th><th>Kho</th><th class="n">Tồn</th></tr></thead><tbody>' +
-    rows.map((i,n) => `<tr data-id="${n}" class="${i===current?'active':''}">
-      <td><button><b>${esc(i.code)}</b><br>${esc(i.name)}</button></td>
-      <td>${i.kind==='ma'?(categories[i.category] || 'Thành phẩm · Chưa phân loại'):'Nguyên liệu'}</td>
-      <td class="n">${num(i.ton)} ${esc(i.uom)}</td></tr>`).join('') + '</tbody></table>' : 'Không tìm thấy mã.';
-  $('#list').onclick = e => {
-    const tr = e.target.closest('tr[data-id]');
-    if (!tr) return;
-    $('#list .active')?.classList.remove('active');
-    tr.classList.add('active');
-    selectedCode = rows[tr.dataset.id].code;
-    tra();
-  };
-  tra();
-}
-async function tra() {
-  const id = ++requestId, item = ITEMS.find(i => i.code === selectedCode);
-  const out = $('#tra-out'), sl = +$('#tra-sl').value;
-  $('#selected').textContent = item ? item.code + ' — ' + item.name : '';
-  out.textContent = '';
-  if (!item) return;
-  if (!(sl > 0)) { out.textContent = 'Nhập số lượng lớn hơn 0.'; return; }
-  if (!item.co_bom) {
-    out.innerHTML = (item.kind === 'ma' ? '<p>Chưa có danh sách thành phần cho mã này.</p>' : '') +
-      tblVT([{...item, can_dung:sl}]);
-    return;
-  }
-  out.textContent = 'Đang tải…';
+// ---------- bảng chế
+let cdReq = 0;
+async function cheDoi(ghi) {
+  const body = {goc: $('#cd-goc').value, sl_goc: +$('#cd-slgoc').value,
+                dich: $('#cd-dich').value, sl_dich: +$('#cd-sldich').value,
+                ben: $('#cd-ben').value || null, note: $('#cd-note').value || null};
+  const id = ++cdReq, out = ghi ? $('#cd-msg') : $('#cd-out');
+  if (!ghi) $('#cd-msg').innerHTML = '';
+  if (!body.goc || !body.dich) return;
+  if (!(body.sl_goc > 0 && body.sl_dich > 0)) { out.innerHTML = errHtml('Nhập số bộ lớn hơn 0.'); return; }
+  if (ghi && !confirm(`Ghi phiếu chế ${body.sl_dich} ${body.dich} từ ${body.sl_goc} ${body.goc}?`)) return;
   try {
-    const d = await api('/bom/' + encodeURIComponent(item.code) + '?sl=' + sl);
-    if (id !== requestId) return;
-    const direct = d.mot_cap.map(r => ({...r, can_dung:r.qty*sl, ton:ITEMS.find(i=>i.code===r.code)?.ton}));
-    out.innerHTML = '<h3>Thành phần trực tiếp</h3>' + tblVT(direct);
-  } catch(e) { if (id === requestId) out.innerHTML = errHtml(e); }
+    const d = await api('/che-doi?ap_dung=' + !!ghi, {method: 'POST', body: JSON.stringify(body)});
+    if (ghi) { out.innerHTML = `<div class="msg k">Đã ghi phiếu chế #${d.doc_id}.</div>`; await load(); return cheDoi(); }
+    if (id !== cdReq) return;
+    const c = (v, k) => v ? `<td class="n ${k||''}">${num(v)}</td>` : '<td class="n mut">—</td>';
+    out.innerHTML = `<table><thead>
+      <tr><th rowspan="2">STT</th><th rowspan="2">Mô tả</th><th rowspan="2">ĐVT</th>
+        <th colspan="3" style="text-align:center">Hàng gốc · ${esc(body.goc)}</th><th rowspan="2" class="n">Sang</th>
+        <th colspan="3" style="text-align:center">Hàng cần chế · ${esc(body.dich)}</th>
+        <th rowspan="2" class="n">Xuất kho</th><th rowspan="2" class="n">Nhập kho</th><th rowspan="2" class="n">Tồn kho</th></tr>
+      <tr><th class="n">Định mức</th><th class="n">Số bộ</th><th class="n">Tổng</th>
+        <th class="n">Định mức</th><th class="n">Số bộ</th><th class="n">Tổng</th></tr></thead><tbody>` +
+      d.rows.map((r, n) => `<tr class="${r.ton + 1e-9 < r.xuat ? 'bad' : ''}">
+        <td class="n">${n + 1}</td><td>${esc(r.name)}<br><span class="c">${esc(r.code)}</span></td><td class="mut">${esc(r.uom)}</td>
+        ${c(r.goc / body.sl_goc)}<td class="n mut">${num(body.sl_goc)}</td>${c(r.goc, 'dn')}${c(r.sang)}
+        ${c(r.dich / body.sl_dich)}<td class="n mut">${num(body.sl_dich)}</td>${c(r.dich, 'dn')}
+        ${c(r.xuat, 'dn')}${c(r.nhap, 'up')}<td class="n">${num(r.ton)}</td></tr>`).join('') + '</tbody></table>' +
+      (d.thieu.length ? `<div class="msg e" style="margin-top:12px">Chưa ghi được: thiếu ${d.thieu.map(t =>
+          `${esc(t.code)} (cần ${num(t.can_dung)}, tồn ${num(t.ton)})`).join(', ')}.</div>`
+        : '<div class="msg k" style="margin-top:12px">Kho đủ hàng để chế.</div>');
+  } catch (e) { if (ghi || id === cdReq) out.innerHTML = errHtml(e); }
 }
 
 const order = $('#order'), extra = $('#extra'), save = $('#save');
@@ -529,12 +530,45 @@ let productFilter = '';
 async function nhap() {
   try {
     const d = await api('/nhap', {method: 'POST', body: JSON.stringify(
-      {item: $('#nh-item').value, sl: +$('#nh-sl').value, note: $('#nh-note').value || null})});
+      {item: $('#nh-item').value, sl: +$('#nh-sl').value, ben: $('#nh-ben').value || null,
+       note: $('#nh-note').value || null})});
     $('#nh-out').innerHTML = `<div class="msg k">Đã nhập — phiếu #${d.doc_id}</div>`;
     khoLoad(); docLoad(); load();
   } catch (e) { $('#nh-out').innerHTML = errHtml(e); }
 }
-const MAU_PHIEU = {'Chế mã': 'b', 'Tháo mã': 'w', 'Nhập kho': 'o',
+async function xuat() {
+  try {
+    const d = await api('/xuat', {method: 'POST', body: JSON.stringify({ma: $('#xk-item').value,
+      sl: +$('#xk-sl').value, ben: $('#xk-ben').value || null,
+      don_hang: $('#xk-don').value || null, note: $('#xk-note').value || null})});
+    $('#xk-out').innerHTML = `<div class="msg k">Đã xuất — phiếu #${d.doc_id}</div>`;
+    khoLoad(); docLoad(); xtLoad(); load();
+  } catch (e) { $('#xk-out').innerHTML = errHtml(e); }
+}
+let XT = [];
+async function xtLoad() {
+  XT = await api('/xuat-thang');
+  const sel = $('#xt-thang'), cu = sel.value, thang = [...new Set(XT.map(r => r.thang))];
+  sel.innerHTML = '<option value="">Tất cả các tháng</option>' +
+    thang.map(t => `<option value="${t}">Tháng ${t.slice(5)}/${t.slice(0, 4)}</option>`).join('');
+  if (thang.includes(cu)) sel.value = cu;
+  xtDraw();
+}
+function xtDraw() {
+  const t = $('#xt-thang').value, rows = XT.filter(r => !t || r.thang === t);
+  if (!rows.length) { $('#xt-out').innerHTML = '<p class="mut">Chưa xuất bộ nào.</p>'; return; }
+  const tong = {};
+  rows.forEach(r => tong[r.thang] = (tong[r.thang] || 0) + r.so_bo);
+  $('#xt-out').innerHTML = `<table><thead><tr><th>Tháng</th><th>Mã</th><th>Tên</th>
+    <th class="n">Số bộ</th><th class="n">Số phiếu</th></tr></thead><tbody>` +
+    rows.map((r, n) => (n && rows[n - 1].thang === r.thang ? '' :
+      `<tr><td colspan="3"><b>Tháng ${r.thang.slice(5)}/${r.thang.slice(0, 4)}</b></td>
+        <td class="n"><b>${num(tong[r.thang])}</b></td><td></td></tr>`) +
+      `<tr><td></td><td class="c">${esc(r.code)}</td><td>${esc(r.name)}</td>
+        <td class="n">${num(r.so_bo)} ${esc(r.uom)}</td><td class="n">${r.so_phieu}</td></tr>`).join('') +
+    '</tbody></table>';
+}
+const MAU_PHIEU = {'Chế mã': 'b', 'Xuất kho': 'b', 'Chế đổi': 'w', 'Tháo mã': 'w', 'Nhập kho': 'o',
                    'Kiểm kê': 'v', 'Nạp Excel': 't', 'Hoàn phiếu': ''};
 
 async function docLoad() {
@@ -542,7 +576,7 @@ async function docLoad() {
 
 
   $('#doc-out').innerHTML = `<table><thead><tr><th>#</th><th>Thời gian</th><th>Loại</th><th>Mã</th>
-    <th class="n">SL</th><th>Khách hàng</th><th>Đơn hàng</th><th>Người</th>
+    <th class="n">SL</th><th>Bên</th><th>Đơn hàng</th><th>Người</th>
     <th class="n">Dòng</th><th>Ghi chú</th><th></th></tr></thead><tbody>` +
     ds.map(d => `<tr><td class="c">${d.id}</td><td class="mut gio">${gio(d.ts)}</td>
       <td><span class="pill ${MAU_PHIEU[d.nhan] ?? ''}">${esc(d.nhan || d.type)}</span></td>
@@ -565,7 +599,7 @@ async function docCt(id) {
 }
 async function docHuy(id) {
   if (!confirm(`Hoàn phiếu #${id}? Kho sẽ được ghi dòng ngược lại.`)) return;
-  try { await api(`/phieu/${id}/huy`, {method: 'POST'}); $('#doc-ct').innerHTML = ''; khoLoad(); docLoad(); }
+  try { await api(`/phieu/${id}/huy`, {method: 'POST'}); $('#doc-ct').innerHTML = ''; khoLoad(); docLoad(); xtLoad(); load(); }
   catch (e) { $('#doc-ct').innerHTML = errHtml(e); }
 }
 
@@ -690,6 +724,7 @@ async function itAdd() {
 }
 
 load();
+go('kho');
 </script>
 </body>
 </html>

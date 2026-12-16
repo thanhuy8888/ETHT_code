@@ -201,12 +201,20 @@ def bao_cao(c) -> bytes:
                    {"ready": "Thành phẩm bán nguyên trạng", "custom": "Thành phẩm chế theo yêu cầu"}.get(r["category"])])
 
     ws = wb.create_sheet("LichSuPhieu")
-    _sheet(ws, ["Phiếu", "Thời gian", "Loại", "Mã", "Số lượng", "Khách hàng",
+    _sheet(ws, ["Phiếu", "Thời gian", "Loại", "Mã", "Số lượng", "Bên",
                 "Đơn hàng", "Người", "Ghi chú", "Đã hoàn bởi"],
            [9, 20, 14, 18, 11, 28, 16, 12, 30, 13])
     for r in c.execute("SELECT * FROM docs ORDER BY id"):
         ws.append([r["id"], r["ts"], r["nhan"] or r["type"], r["item"], r["qty"],
                    r["khach"], r["don_hang"], r["nguoi"], r["note"], r["huy_boi"]])
+
+    ws = wb.create_sheet("XuatTheoThang")
+    _sheet(ws, ["Tháng", "Mã", "Tên", "ĐVT", "Số bộ xuất", "Số phiếu"], [10, 18, 34, 10, 12, 10])
+    for r in c.execute("""SELECT strftime('%Y-%m', d.ts), d.item, i.name, i.uom, SUM(d.qty), COUNT(*)
+                            FROM docs d JOIN items i ON i.code=d.item
+                           WHERE d.type='che' AND d.huy_boi IS NULL
+                           GROUP BY 1, d.item ORDER BY 1 DESC, 5 DESC"""):
+        ws.append(list(r))
 
     ws = wb.create_sheet("ChiTietPhieu")
     _sheet(ws, ["Phiếu", "Thời gian", "Vật tư", "Tên", "ĐVT", "Phát sinh"],
