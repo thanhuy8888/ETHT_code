@@ -77,6 +77,8 @@ def init(path: str = None) -> None:
             c.execute("UPDATE docs SET nhan=CASE type WHEN 'che' THEN 'Chế mã' "
                       "WHEN 'nhap' THEN 'Nhập kho' WHEN 'huy' THEN 'Hoàn phiếu' "
                       "ELSE 'Điều chỉnh' END WHERE nhan IS NULL")
+        if "ben" not in {r[1] for r in c.execute("PRAGMA table_info(mua_ngoai)")}:
+            c.execute("ALTER TABLE mua_ngoai ADD COLUMN ben TEXT")
         for moi in ("khach", "don_hang"):            # DB cũ: thêm khách hàng / đơn hàng
             if moi not in cot:
                 c.execute(f"ALTER TABLE docs ADD COLUMN {moi} TEXT")
@@ -203,13 +205,14 @@ def items(kind: Optional[str] = None):
 class MuaNgoai(BaseModel):
     don: str = Field(min_length=1, max_length=100)
     ghi_chu: str = Field(max_length=4000)
+    ben: Optional[str] = Field(None, max_length=200)
 
 
 @app.get("/mua-ngoai")
 def mua_ngoai(don: str):
     with closing(db()) as c:
-        row = c.execute("SELECT ghi_chu FROM mua_ngoai WHERE don=?", (don.strip(),)).fetchone()
-        return {"ghi_chu": row[0] if row else ""}
+        row = c.execute("SELECT ghi_chu, ben FROM mua_ngoai WHERE don=?", (don.strip(),)).fetchone()
+        return {"ghi_chu": row[0] if row else "", "ben": (row[1] or "") if row else ""}
 
 
 @app.put("/mua-ngoai")
@@ -217,8 +220,8 @@ def luu_mua_ngoai(r: MuaNgoai):
     if not r.don.strip():
         raise HTTPException(400, "Thiếu số đơn hàng")
     with closing(db()) as c:
-        c.execute("INSERT OR REPLACE INTO mua_ngoai VALUES (?,?)",
-                  (r.don.strip(), r.ghi_chu.strip()))
+        c.execute("INSERT OR REPLACE INTO mua_ngoai(don,ghi_chu,ben) VALUES (?,?,?)",
+                  (r.don.strip(), r.ghi_chu.strip(), (r.ben or "").strip() or None))
     return {"ok": True}
 
 

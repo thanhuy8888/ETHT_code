@@ -144,6 +144,7 @@
     <h2>Vật tư mua ngoài theo đơn hàng</h2>
     <p class="note">Ghi riêng tên, số lượng và đơn vị. Các dòng này không làm thay đổi tồn kho hoặc danh sách tiêu chuẩn.</p>
     <div class="row"><input id="order" maxlength="100" placeholder="Số đơn hàng" aria-label="Số đơn hàng">
+      <input id="order-ben" maxlength="200" placeholder="Bên (khách / nhà cung cấp)" aria-label="Bên" style="width:240px" disabled>
       <button class="b g" onclick="orderNote(false)">Mở đơn</button></div>
     <textarea id="extra" rows="3" maxlength="4000" placeholder="Ví dụ: Đầu cốt — 20 cái" disabled></textarea>
     <button class="b" id="save" disabled onclick="orderNote(true)">Lưu ghi chú</button>
@@ -419,21 +420,22 @@ async function cheDoi(ghi) {
 
 const order = $('#order'), extra = $('#extra'), save = $('#save');
 order.oninput = () => {
-  extra.disabled = save.disabled = true;
+  extra.disabled = save.disabled = $('#order-ben').disabled = true;
   $('#status').textContent = '';
 };
 async function orderNote(write) {
   const don = order.value.trim(), status = $('#status');
   if (!don || order.disabled) { status.textContent = 'Nhập số đơn hàng.'; return; }
-  order.disabled = save.disabled = extra.disabled = true;
+  const ben = $('#order-ben');
+  order.disabled = save.disabled = extra.disabled = ben.disabled = true;
   try {
-    if (write) await api('/mua-ngoai', {method:'PUT', body:JSON.stringify({don,ghi_chu:extra.value})});
-    else extra.value = (await api('/mua-ngoai?don='+encodeURIComponent(don))).ghi_chu;
+    if (write) await api('/mua-ngoai', {method:'PUT', body:JSON.stringify({don,ghi_chu:extra.value,ben:ben.value})});
+    else ({ghi_chu: extra.value, ben: ben.value} = await api('/mua-ngoai?don='+encodeURIComponent(don)));
     status.textContent = (write ? 'Đã lưu đơn ' : 'Đang mở đơn ') + don;
-    extra.disabled = save.disabled = false;
+    extra.disabled = save.disabled = ben.disabled = false;
   } catch(e) {
     status.innerHTML = errHtml(e);
-    if (write) extra.disabled = save.disabled = false;
+    if (write) extra.disabled = save.disabled = ben.disabled = false;
   } finally { order.disabled = false; }
 }
 

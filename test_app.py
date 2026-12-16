@@ -282,8 +282,8 @@ assert ton(c, "VT-SU-DO") == 777
 
 # 23. Mua ngoài tách theo đơn, không ghi phiếu.
 before = len(A.docs())
-A.luu_mua_ngoai(A.MuaNgoai(don=" DH01 ", ghi_chu="20 đầu cốt"))
-assert A.mua_ngoai("DH01")["ghi_chu"] == "20 đầu cốt"
+A.luu_mua_ngoai(A.MuaNgoai(don=" DH01 ", ghi_chu="20 đầu cốt", ben=" Cty ABC "))
+assert A.mua_ngoai("DH01") == {"ghi_chu": "20 đầu cốt", "ben": "Cty ABC"}
 assert A.mua_ngoai("DH02")["ghi_chu"] == ""
 assert len(A.docs()) == before
 assert not {"/che", "/thao"}.intersection(r.path for r in A.app.routes)
