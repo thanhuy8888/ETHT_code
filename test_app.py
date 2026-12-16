@@ -260,8 +260,8 @@ for v in need:
 
 # 21. báo cáo đủ 3 sheet và khớp số dòng trong DB
 wb = load_workbook(io.BytesIO(X.bao_cao(c)))
-assert wb.sheetnames == ["TonKho", "LichSuPhieu", "ChiTietPhieu"]
-assert "Khách hàng" in [x.value for x in wb["LichSuPhieu"][1]]
+assert wb.sheetnames == ["TonKho", "LichSuPhieu", "XuatTheoThang", "ChiTietPhieu"]
+assert "Bên" in [x.value for x in wb["LichSuPhieu"][1]]
 assert wb["LichSuPhieu"].max_row - 1 == c.execute("SELECT COUNT(*) n FROM docs").fetchone()["n"]
 assert wb["ChiTietPhieu"].max_row - 1 == c.execute("SELECT COUNT(*) n FROM moves").fetchone()["n"]
 
@@ -282,8 +282,8 @@ assert ton(c, "VT-SU-DO") == 777
 
 # 23. Mua ngoài tách theo đơn, không ghi phiếu.
 before = len(A.docs())
-A.luu_mua_ngoai(A.MuaNgoai(don=" DH01 ", ghi_chu="20 đầu cốt"))
-assert A.mua_ngoai("DH01")["ghi_chu"] == "20 đầu cốt"
+A.luu_mua_ngoai(A.MuaNgoai(don=" DH01 ", ghi_chu="20 đầu cốt", ben=" Cty ABC "))
+assert A.mua_ngoai("DH01") == {"ghi_chu": "20 đầu cốt", "ben": "Cty ABC"}
 assert A.mua_ngoai("DH02")["ghi_chu"] == ""
 assert len(A.docs()) == before
 assert not {"/che", "/thao"}.intersection(r.path for r in A.app.routes)
@@ -297,5 +297,49 @@ A.set_category(A.ProductCategory(code="TP-01", category="ready"))
 assert next(i for i in A.items() if i["code"] == "TP-01")["category"] == "ready"
 assert ton(c, "TP-01") == 3
 fails(lambda: A.set_category(A.ProductCategory(code=VT, category="custom")), 404)
+
+# 26. Nhập/xuất ghi được bên nào; xuất ưu tiên thành phẩm trong kho, hết thì trừ vật tư.
+d = A.nhap(A.Nhap(item=VT, sl=1, ben="Cty Điện ABC"))["doc_id"]
+assert c.execute("SELECT khach FROM docs WHERE id=?", (d,)).fetchone()[0] == "Cty Điện ABC"
+vt_truoc = ton(c, VT)
+x1 = A.xuat(A.Xuat(ma="TP-01", sl=2, ben="Khách X"))
+assert ton(c, "TP-01") == 1 and ton(c, VT) == vt_truoc
+fails(lambda: A.xuat(A.Xuat(ma="TP-01", sl=5)), 409)        # không có định mức, tồn không đủ
+can = A.explode(c, [(MA_OK, 1)])
+truoc = {x["code"]: ton(c, x["code"]) for x in can}
+x2 = A.xuat(A.Xuat(ma=MA_OK, sl=1, ben="Khách Y"))
+assert {k: round(truoc[k] - ton(c, k), 6) for k in truoc} == dic(can)
+fails(lambda: A.xuat(A.Xuat(ma=MA_THIEU, sl=1)), 409)
+fails(lambda: A.xuat(A.Xuat(ma="KHONG-CO", sl=1)), 404)
+
+# 27. Xuất theo tháng: cộng số bộ, bỏ phiếu đã hoàn.
+thang = c.execute("SELECT strftime('%Y-%m','now','localtime')").fetchone()[0]
+bo = lambda ma: sum(r["so_bo"] for r in A.xuat_thang() if r["code"] == ma and r["thang"] == thang)
+assert bo("TP-01") == 2
+n = bo(MA_OK)
+A.huy(x2["doc_id"])
+assert bo(MA_OK) == n - 1
+assert any(r[0] == thang for r in load_workbook(io.BytesIO(X.bao_cao(c)))["XuatTheoThang"].values)
+
+# 28. Bảng chế: gốc -> cần chế, chênh lệch vật tư = xuất/nhập kho.
+GOC, DICH = MA_OK, "CHE-DB-NGOAITROI"
+r = A.CheDoi(goc=GOC, sl_goc=1, dich=DICH, sl_dich=2)
+bang = A.che_doi(r)
+g, d2 = dic(A.explode(c, [(GOC, 1)])), dic(A.explode(c, [(DICH, 2)]))
+for row in bang["rows"]:
+    assert row["goc"] == g.get(row["code"], 0) and row["dich"] == d2.get(row["code"], 0)
+    assert round(row["sang"] + row["xuat"] - row["dich"], 6) == 0
+    assert round(row["sang"] + row["nhap"] - row["goc"], 6) == 0
+assert any(t["code"] == GOC for t in bang["thieu"])          # chưa có hàng gốc trong kho
+fails(lambda: A.che_doi(r, ap_dung=True), 409)
+A.nhap(A.Nhap(item=GOC, sl=1))
+truoc = {row["code"]: ton(c, row["code"]) for row in bang["rows"]}
+kq = A.che_doi(r, ap_dung=True)
+assert ton(c, GOC) == 0 and ton(c, DICH) == 2
+for row in kq["rows"]:
+    assert round(ton(c, row["code"]) - truoc[row["code"]] - row["nhap"] + row["xuat"], 6) == 0
+A.huy(kq["doc_id"])
+assert ton(c, GOC) == 1 and ton(c, DICH) == 0
+fails(lambda: A.che_doi(A.CheDoi(goc=GOC, sl_goc=1, dich=GOC, sl_dich=1)), 400)
 c.close()
-print("OK — 25/25 nhóm kiểm thử đạt")
+print("OK — 28/28 nhóm kiểm thử đạt")
