@@ -118,6 +118,12 @@
   #kho-out h3:first-child { margin-top:4px }
   #status { margin-left:10px; font-size:13px; color:var(--ok) }
 
+  .split { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:18px; align-items:start }
+  .ct { position:sticky; top:76px; border:1px solid var(--dich-line); background:#fbfefc; border-radius:10px; padding:14px 16px }
+  .ct-h { display:flex; justify-content:space-between; align-items:flex-end; gap:12px; margin-bottom:12px }
+  .ct-h .c { display:block; margin-top:2px } .ct-h input { display:block; width:90px; margin-top:4px }
+  tr.pick { cursor:pointer } tr.pick.on td { background:var(--acc-soft) } tr.pick.on td:first-child { box-shadow:inset 3px 0 var(--gold) }
+  @media(max-width:1100px){ .split { grid-template-columns:1fr } .ct { position:static } }
   /* bảng chế */
   .pair { display:grid; grid-template-columns:1fr auto 1fr; gap:14px; align-items:stretch; margin-bottom:16px }
   .side { border:1px solid; border-radius:10px; padding:14px 16px; display:grid;
@@ -527,7 +533,7 @@ async function tong() {
 
 
 async function khoLoad() {
-  const all = await api('/items');          // lấy mới, không dựa vào thứ tự gọi load()
+  const all = ITEMS = await api('/items');  // lấy mới, không dựa vào thứ tự gọi load()
   const vt = all.filter(i => i.kind === 'vattu'), ma = all.filter(i => i.kind === 'ma');
   const het = vt.filter(r => r.ton <= 0).length;
   const sophieu = (await api('/phieu')).length;
@@ -542,7 +548,8 @@ async function khoLoad() {
       <option value="">Tất cả thành phẩm</option><option value="ready">Thành phẩm bán nguyên trạng</option>
         <option value="custom">Thành phẩm chế theo yêu cầu</option>
       <option value="pending">Chưa phân loại</option></select>
-    <div id="ma-table"></div><div id="ma-pages"></div>
+    <div class="split"><div><div id="ma-table"></div><div id="ma-pages"></div></div>
+      <div class="ct"><div id="ma-ct"></div></div></div>
     <h3>Kho nguyên liệu</h3><div id="vt-table"></div><div id="vt-pages"></div>`;
   const filter = $('#product-filter');
   filter.value = productFilter;
@@ -558,12 +565,20 @@ async function khoLoad() {
     target.innerHTML = !group.length ? '<p>Chưa có mã trong nhóm này.</p>' :
       `<table><thead><tr><th>Mã</th><th>Tên</th><th>ĐVT</th><th class="n">Tồn</th>
       <th>${products?'Loại thành phẩm':''}</th></tr></thead><tbody>` +
-      group.map((r,n) => `<tr><td class="c">${esc(r.code)}</td><td>${esc(r.name)}</td>
+      group.map((r,n) => `<tr ${products ? `data-code="${esc(r.code)}" class="pick${r.code === maChon ? ' on' : ''}"` : ''}><td class="c">${esc(r.code)}</td><td>${esc(r.name)}</td>
         <td>${esc(r.uom)}</td><td class="n">${num(r.ton)}</td>
         <td>${products ? `<select data-index="${n}" aria-label="Loại ${esc(r.code)}">
           <option disabled value="">Chưa phân loại</option><option value="ready">Thành phẩm bán nguyên trạng</option>
         <option value="custom">Thành phẩm chế theo yêu cầu</option></select>` :
           r.ton <= 0 ? '<span class="pill e">hết hàng</span>' : ''}</td></tr>`).join('') + '</tbody></table>';
+    if (products) {
+      target.onclick = e => {
+        const tr = e.target.closest('tr[data-code]');
+        if (tr && !e.target.closest('select')) maCt(tr.dataset.code);
+      };
+      if (!group.some(r => r.code === maChon)) maChon = group[0]?.code || '';
+      maCt(maChon);
+    }
     for (const sel of target.querySelectorAll('select')) {
       const item = group[sel.dataset.index];
       sel.value = item.category || '';
@@ -584,7 +599,28 @@ async function khoLoad() {
   draw('ma',0);
   draw('vt',0);
 }
-let productFilter = '';
+let productFilter = '', maChon = '', ctReq = 0;
+// bấm vào một thành phẩm -> hiện linh kiện của nó
+async function maCt(code, sl) {
+  maChon = code;
+  document.querySelectorAll('#ma-table tr[data-code]').forEach(tr => tr.classList.toggle('on', tr.dataset.code === code));
+  const out = $('#ma-ct'), id = ++ctReq, item = ITEMS.find(i => i.code === code);
+  if (!item) { out.innerHTML = '<p class="mut">Chọn một thành phẩm để xem linh kiện.</p>'; return; }
+  sl = sl ?? (+$('#ct-sl')?.value || 1);
+  const head = `<div class="ct-h"><div><b>${esc(item.name)}</b><span class="c">${esc(item.code)}</span></div>
+    <label>Số bộ<input id="ct-sl" type="number" value="${sl}" min="0.0001" step="any"></label></div>`;
+  if (!item.co_bom) { out.innerHTML = head + '<p class="mut">Mã này chưa có danh sách linh kiện.</p>'; bindSl(); return; }
+  try {
+    const d = await api('/bom/' + encodeURIComponent(code) + '?sl=' + sl);
+    if (id !== ctReq) return;
+    const rows = d.mot_cap.map(r => ({...r, can_dung: r.qty * sl, ton: ITEMS.find(i => i.code === r.code)?.ton ?? 0}));
+    const thieu = rows.filter(r => r.ton + 1e-9 < r.can_dung).length;
+    out.innerHTML = head + `<div class="stats"><div class="stat"><b>${rows.length}</b>linh kiện</div>
+      <div class="stat ${thieu ? 'dn' : 'up'}"><b>${thieu}</b>thiếu</div></div>` + tblVT(rows);
+    bindSl();
+  } catch (e) { if (id === ctReq) out.innerHTML = head + errHtml(e); }
+  function bindSl() { const i = $('#ct-sl'); i.oninput = () => +i.value > 0 && maCt(code, +i.value); }
+}
 async function nhap() {
   try {
     const d = await api('/nhap', {method: 'POST', body: JSON.stringify(
