@@ -53,6 +53,7 @@ output{display:block;color:#ae371c;margin-top:12px}
 <path stroke="#fff0b8" stroke-width="10" d="M199 192v16M252 192v16M226 148v16"/>
 </svg></aside>
 <form id="credentials"><h2 id="title"></h2>
+<p id="demoHint" hidden style="background:#fff5d6;padding:14px;text-align:left;border-radius:8px"></p>
 <label>Tên đăng nhập<input required name="username" pattern="[a-zA-Z0-9_.@\-]{3,80}" title="3–80 ký tự gồm chữ không dấu, số hoặc . _ @ -" autocomplete="username"></label>
 <label>Mật khẩu<input required name="password" type="password" minlength="8" maxlength="128" placeholder="Tối thiểu 8 ký tự"></label>
 <button id="submitAuth"></button><output role="alert"></output><p><a id="switchAuth"></a></p></form>
@@ -66,10 +67,19 @@ output{display:block;color:#ae371c;margin-top:12px}
 </main>
 <script>
 const $ = id => document.getElementById(id)
-const signup = location.pathname === '/signup'
+let signup = location.pathname === '/signup'
 async function start(){
   const response = await fetch('/warehouses')
   if(response.status===401){
+    const {demo}=await response.json()
+    if(demo){
+      signup=false
+      $('switchAuth').hidden=true
+      $('credentials').elements.username.value=demo.username
+      $('credentials').elements.password.value=demo.password
+      $('demoHint').hidden=false
+      $('demoHint').textContent='Tài khoản dùng thử đã điền sẵn. Kho dùng chung, dữ liệu có thể bị đặt lại. Không nhập thông tin thật.'
+    }
     $('auth').hidden=false
     $('title').textContent=$('submitAuth').textContent=signup?'Đăng ký':'Đăng nhập'
     $('credentials').elements.password.autocomplete=signup?'new-password':'current-password'
@@ -81,6 +91,7 @@ async function start(){
   $('logout').hidden=$('stores').hidden=false
   $('identity').textContent=data.username
   $('temporary').hidden=!data.temporary
+  if(data.demo) $('temporary').textContent='Kho dùng chung. Mọi người dùng thử đều có thể xem và sửa dữ liệu. Chỉ nhập dữ liệu mẫu.'
   $('create').hidden=!!data.list.length
   if(!data.list.length) $('list').textContent='Bạn chưa có kho. Tạo kho đầu tiên để bắt đầu.'
   for(const w of data.list){
