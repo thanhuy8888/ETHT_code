@@ -156,7 +156,28 @@
   .bc th.goc { background:#fbefd5; color:var(--warn) } .bc th.dich { background:#d9f1e5; color:var(--acc) }
   .bc td.goc { background:var(--goc) } .bc td.dich { background:var(--dich) }
   .bc td .c { display:block; font-size:11px; color:var(--mut) }
+  .bc td:nth-child(2) { min-width:200px }
   .bc td.z { color:#c3ccd2 }
+  .goiy-bar { display:flex; align-items:center; gap:12px; margin:14px 0 4px; flex-wrap:wrap }
+  .goiy-bar .note { margin:0 }
+  .goiy { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:12px; margin:10px 0 }
+  .pa { border:2px solid var(--line); border-radius:12px; padding:14px; background:#fff; display:flex; flex-direction:column; gap:8px }
+  .pa.on { border-color:var(--acc); background:var(--acc-soft) } .pa.trung { opacity:.6 }
+  .pa-h { display:flex; justify-content:space-between; align-items:center; color:var(--navy) }
+  .pa-h span { background:var(--gold); color:var(--navy); font-weight:700; border-radius:20px; padding:2px 10px; font-size:13px }
+  .pa .note { margin:0 } .pa ul { list-style:none; margin:0; padding:0 }
+  .pa li { display:flex; gap:8px; align-items:baseline; padding:3px 0; border-bottom:1px dashed var(--line) }
+  .pa li .c { flex:1; font-family:ui-monospace,monospace; font-size:12px } .pa li b { font-size:16px }
+  .pa-f { display:flex; gap:6px; align-items:center; flex-wrap:wrap; font-size:12px }
+  .pa button { margin-top:auto }
+  .bc th small { display:block; font-weight:400; font-size:11px; opacity:.8; text-transform:none }
+  .bc tr.grp th { text-align:center; color:#fff; background:var(--navy); font-size:12px; padding:6px }
+  .bc tr.grp th.goc { background:#b7791f } .bc tr.grp th.dich { background:var(--acc) } .bc tr.grp th.kho { background:#555 }
+  .bc tr.grp th:first-child { background:transparent }
+  .bc th.dn, .bc td.dn { background:#fdecea; color:var(--bad); font-weight:700 }
+  .bc th.up, .bc td.up { background:#e3f4ea; color:var(--ok); font-weight:700 }
+  .bc .m1 { background:#e6f0fb } .bc .m2 { background:#fff1e6 } .bc .m3 { background:#f0ebf8 }
+  .bc th.m1 { color:#2b5c9e } .bc th.m2 { color:#b35a00 } .bc th.m3 { color:#5e3fa0 }
   .bc th.sep, .bc td.sep { border-left:1px solid var(--line) }
   .flow { background:var(--slate-bg); border-radius:9px; padding:10px 14px; margin-bottom:14px; font-size:14px }
   .cols2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr)); gap:16px; align-items:start }
@@ -170,7 +191,7 @@
   .col.tra tbody tr:nth-child(even) td { background:#f3faf6 }
   .col td .c { display:block; font-size:11px; color:var(--mut) }
   .col .empty { padding:18px 16px; margin:0; color:var(--mut) }
-  details.full { margin-top:14px } details.full > summary { cursor:pointer; color:var(--mut); font-size:13px; font-weight:600; margin-bottom:10px }
+  details.full { margin-top:14px } details.full > summary { display:flex; align-items:center; justify-content:space-between; gap:10px; cursor:pointer; color:var(--mut); font-size:13px; font-weight:600; margin-bottom:10px }
   .actionbar { display:grid; grid-template-columns:1fr 1.4fr auto; gap:12px; align-items:end; margin-top:16px;
                padding-top:16px; border-top:1px dashed var(--line) }
   .actionbar label input { width:100%; margin-top:4px }
@@ -220,6 +241,9 @@
         <label>Số bộ<input id="cd-sldich" type="number" value="1" min="0.0001" step="any" oninput="cheDoi()"></label>
         <button class="b g" id="add-product" onclick="addProduct()">+ Thêm thành phẩm</button></div>
     </div>
+    <div class="goiy-bar"><button class="b" onclick="goiY()">💡 Gợi ý cách chia</button>
+      <span class="note">Chọn hàng gốc, số bộ và các mã muốn chế ra. Hệ thống thử mọi cách chia rồi đề xuất mỗi mã nên chế bao nhiêu bộ.</span></div>
+    <div id="cd-goiy" aria-live="polite"></div>
     <div id="cd-out" aria-live="polite"></div>
     <div class="actionbar">
       <label>Bên (khách / đơn vị)<input id="cd-ben" maxlength="200"></label>
@@ -501,16 +525,11 @@ function addProduct(){
   row.oninput=()=>cheDoi();
   row.querySelector('button').onclick=()=>{row.remove();button.hidden=false;cheDoi()};
   button.before(row);
-  button.hidden=document.querySelectorAll('.extra-product').length>=2;
+  button.hidden=document.querySelectorAll('.extra-product').length>=3;
   cheDoi();
 }
 async function cheDoi(ghi) {
-  const body = {goc: $('#cd-goc').value, sl_goc: +$('#cd-slgoc').value,
-                dich: $('#cd-dich').value, sl_dich: +$('#cd-sldich').value,
-                ben: $('#cd-ben').value || null, note: $('#cd-note').value || null};
-  body.them=Array.from(document.querySelectorAll('.extra-product'),row=>({
-    ma:row.querySelector('select').value,sl:+row.querySelector('input').value
-  }));
+  const body = cheBody();
   const outputs=[{ma:body.dich,sl:body.sl_dich},...body.them].map(x=>x.sl+' '+x.ma).join(', ');
   const id = ++cdReq, out = ghi ? $('#cd-msg') : $('#cd-out');
   if (!ghi) $('#cd-msg').innerHTML = '';
@@ -524,7 +543,8 @@ async function cheDoi(ghi) {
     const c = (v, k) => v ? `<td class="n ${k}">${num(v)}</td>` : `<td class="n z ${k}">—</td>`;
     const lay = d.rows.filter(r => r.xuat), tra = d.rows.filter(r => r.nhap), dung = d.rows.filter(r => r.sang);
     const ten = r => `<td>${esc(r.name)}<span class="c">${esc(r.code)}</span></td>`;
-    const ra = [{ma: body.dich, sl: body.sl_dich}, ...body.them].map(x => `<b>${num(x.sl)} ${esc(x.ma)}</b>`).join(' + ');
+    const ma = [{ma: body.dich, sl: body.sl_dich}, ...body.them];
+    const ra = ma.map(x => `<b>${num(x.sl)} ${esc(x.ma)}</b>`).join(' + ');
     out.innerHTML = `<div class="flow">Tháo <b>${num(body.sl_goc)} ${esc(body.goc)}</b> → chế ra ${ra}.
         Dùng lại được <b>${dung.length}</b> loại vật tư từ hàng gốc.</div>
       <div class="cols2">
@@ -539,19 +559,69 @@ async function cheDoi(ghi) {
             tra.map(r => `<tr>${ten(r)}<td class="n"><b>${num(r.nhap)}</b> <span class="mut">${esc(r.uom)}</span></td></tr>`).join('') +
             '</tbody></table>' : '<p class="empty">Không có gì thừa.</p>'}</div>
       </div>
-      <details class="full"><summary>Xem bảng đầy đủ (${d.rows.length} vật tư)</summary>
+      <details class="full" open><summary>Bảng chế chi tiết (như file Excel)
+        <button class="b g" onclick="event.preventDefault();cheExcel()">⬇ Tải Excel bảng chế</button></summary>
       <div class="scroll"><table class="bc"><thead>
-      <tr><th>STT</th><th>Vật tư</th><th>ĐVT</th><th class="n goc">Hàng gốc có</th>
-      <th class="n dich">Hàng mới cần</th><th class="n">Dùng lại</th><th class="n">Lấy thêm</th>
-      <th class="n">Trả lại</th><th class="n">Tồn kho</th></tr></thead><tbody>` +
+      <tr class="grp"><th colspan="3"></th><th colspan="2" class="goc">Hàng xuất chế (tháo ra)</th>
+        <th colspan="${2 * ma.length}" class="dich">Hàng chế ra</th><th colspan="3" class="kho">Kho</th></tr>
+      <tr><th>STT</th><th>Vật tư</th><th>ĐVT</th>
+        <th class="n goc">${esc(body.goc)}<small>1 bộ</small></th><th class="n goc sep">Tổng<small>× ${num(body.sl_goc)} bộ</small></th>
+        ${ma.map((x, j) => `<th class="n dich m${j}">${esc(x.ma)}<small>1 bộ</small></th><th class="n dich m${j} sep">Tổng<small>× ${num(x.sl)} bộ</small></th>`).join('')}
+        <th class="n dn">Xuất kho<small>lấy thêm</small></th><th class="n up">Nhập kho<small>trả lại</small></th><th class="n">Tồn kho</th></tr></thead><tbody>` +
       d.rows.map((r, n) => `<tr class="${r.ton + 1e-9 < r.xuat ? 'bad' : ''}">
         <td class="n mut">${n + 1}</td>${ten(r)}<td class="mut">${esc(r.uom)}</td>
-        ${c(r.goc,'goc')}${c(r.dich,'dich')}${c(r.sang,'sep')}
-        ${c(r.xuat, 'dn sep')}${c(r.nhap, 'up')}<td class="n">${num(r.ton)}</td></tr>`).join('') + '</tbody></table></div></details>' +
+        ${c(r.dm[0],'goc')}${c(r.goc,'goc sep')}
+        ${ma.map((x, j) => c(r.dm[j + 1], 'dich m' + j) + c(r.ra[j], 'dich sep m' + j)).join('')}
+        ${c(r.xuat, 'dn')}${c(r.nhap, 'up')}<td class="n">${num(r.ton)}</td></tr>`).join('') + '</tbody></table></div></details>' +
       (d.thieu.length ? `<div class="msg e">Chưa ghi được: thiếu ${d.thieu.map(t =>
           `<b>${esc(t.code)}</b> (cần ${num(t.can_dung)}, tồn ${num(t.ton)})`).join(', ')}.</div>`
         : '<div class="msg k">Kho đủ hàng để chế.</div>');
   } catch (e) { if (ghi || id === cdReq) out.innerHTML = errHtml(e); }
+}
+
+function cheBody() {
+  return {goc: $('#cd-goc').value, sl_goc: +$('#cd-slgoc').value,
+          dich: $('#cd-dich').value, sl_dich: +$('#cd-sldich').value,
+          ben: $('#cd-ben').value || null, note: $('#cd-note').value || null,
+          them: Array.from(document.querySelectorAll('.extra-product'), row => ({
+            ma: row.querySelector('select').value, sl: +row.querySelector('input').value}))};
+}
+async function goiY() {
+  const out = $('#cd-goiy'), b = cheBody(), dich = [b.dich, ...b.them.map(x => x.ma)];
+  if (!(b.goc && b.sl_goc > 0)) { out.innerHTML = errHtml('Chọn hàng gốc và số bộ trước.'); return; }
+  out.innerHTML = '<p class="mut">Đang tính…</p>';
+  try {
+    const d = await api('/che-goi-y', {method: 'POST', body: JSON.stringify({goc: b.goc, sl_goc: b.sl_goc, dich})});
+    if (!d.phuong_an.length) { out.innerHTML = errHtml('Không có cách chia nào đủ hàng trong kho.'); return; }
+    window.GOIY = d;
+    out.innerHTML = `<div class="goiy">${d.phuong_an.map((p, i) => `<div class="pa ${p.trung ? 'trung' : ''}">
+      <div class="pa-h"><b>${i + 1}. ${esc(p.ten)}</b><span>${num(p.bo)} bộ</span></div>
+      <p class="note">${esc(p.mo_ta)}</p>
+      <ul>${d.dich.map((m, j) => `<li class="${p.sl[j] ? '' : 'mut'}"><span class="c">${esc(m)}</span><b>${num(p.sl[j])}</b> bộ</li>`).join('')}</ul>
+      <div class="pa-f"><span class="pill ${p.lay ? "e" : "o"}">Lấy thêm ${p.lay} loại</span>
+        <span class="pill o">Trả lại ${p.tra} loại</span><span class="mut">Thừa ${Math.round(p.du * 100)}%</span></div>
+      ${p.trung ? '<p class="mut">Giống phương án trên.</p>' : `<button class="b g" onclick="dungPA(${i})">Dùng phương án này</button>`}
+    </div>`).join('')}</div>
+    <p class="note">Mỗi mã nếu chế riêng: ${d.dich.map((m, j) => `${esc(m)} tối đa <b>${num(d.tran[j])}</b> bộ`).join(' · ')}.
+      Thừa = tỉ lệ vật tư tháo ra không dùng tới, trung bình theo từng loại.</p>`;
+  } catch (e) { out.innerHTML = errHtml(e); }
+}
+function dungPA(i) {
+  const d = window.GOIY, ra = d.dich.map((ma, j) => ({ma, sl: d.phuong_an[i].sl[j]})).filter(x => x.sl > 0);
+  document.querySelectorAll('.extra-product').forEach(r => r.remove());
+  $('#add-product').hidden = false;
+  $('#cd-dich').value = ra[0].ma; $('#cd-sldich').value = ra[0].sl;
+  for (const x of ra.slice(1)) {
+    addProduct();
+    const row = [...document.querySelectorAll('.extra-product')].pop();
+    row.querySelector('select').value = x.ma; row.querySelector('input').value = x.sl;
+  }
+  $('#cd-goiy').querySelectorAll('.pa').forEach((el, j) => el.classList.toggle('on', j === i));
+  cheDoi();
+}
+function cheExcel() {
+  const body = cheBody();
+  taiFile('/che-doi/excel', body, `bang-che-${body.goc}.xlsx`).catch(e => $('#cd-msg').innerHTML = errHtml(e));
 }
 
 const order = $('#order'), extra = $('#extra'), save = $('#save');

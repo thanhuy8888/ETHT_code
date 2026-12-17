@@ -379,7 +379,7 @@ def xuat_thang():
 
 
 class CheDoi(BaseModel):
-    them: List[Line] = Field(default_factory=list, max_length=2)
+    them: List[Line] = Field(default_factory=list, max_length=3)
     goc: str
     sl_goc: float = Field(gt=0)
     dich: str
@@ -400,14 +400,17 @@ def bang_che(c, r: CheDoi):
         raise HTTPException(400, "Các mã hàng phải khác nhau")
     for code, _ in outputs:
         check_ma(c, code)
-    goc = {x["code"]: x for x in explode(c, [(r.goc, r.sl_goc)])}
-    dich = {x["code"]: x for x in explode(c, outputs)}
+    # Định mức 1 bộ của từng mã, như cột "VN-6B 240-CU/3" trong file bảng chế.
+    dm = [{x["code"]: x for x in explode(c, [(code, 1)])} for code in [r.goc] + [o[0] for o in outputs]]
     rows = []
-    for code in sorted(goc.keys() | dich.keys()):
-        x = goc.get(code) or dich[code]
-        g = goc[code]["can_dung"] if code in goc else 0
-        d = dich[code]["can_dung"] if code in dich else 0
+    for code in sorted(set().union(*dm)):
+        x = next(d[code] for d in dm if code in d)
+        per = [d[code]["can_dung"] if code in d else 0 for d in dm]
+        g = round(per[0] * r.sl_goc, 6)
+        ra = [round(q * sl, 6) for q, (_, sl) in zip(per[1:], outputs)]
+        d = round(sum(ra), 6)
         rows.append({"code": code, "name": x["name"], "uom": x["uom"], "ton": x["ton"],
+                     "dm": per, "ra": ra,
                      "goc": g, "dich": d, "sang": min(g, d),
                      "xuat": round(max(d - g, 0), 6), "nhap": round(max(g - d, 0), 6)})
     tp = c.execute("SELECT i.code, i.name, i.uom, COALESCE(t.ton,0) ton FROM items i "
@@ -446,6 +449,82 @@ def che_doi(r: CheDoi, ap_dung: bool = False):
             c.execute("ROLLBACK")
             raise
         return {"doc_id": did, "rows": rows}
+
+
+class GoiY(BaseModel):
+    goc: str
+    sl_goc: float = Field(gt=0)
+    dich: List[str] = Field(min_length=1, max_length=4)
+
+
+def goi_y(c, r: GoiY):
+    """Gợi ý chia hàng gốc ra các mã đích, thử mọi tổ hợp số bộ nguyên.
+    Điều kiện: phần phải lấy thêm của mỗi vật tư không vượt tồn kho.
+    Ba phương án: ít lấy thêm nhất · chế được nhiều bộ nhất · dùng hết hàng gốc nhất."""
+    from itertools import product
+    if r.goc in r.dich or len(set(r.dich)) != len(r.dich):
+        raise HTTPException(400, "Các mã hàng phải khác nhau")
+    for code in [r.goc, *r.dich]:
+        check_ma(c, code)
+    goc = {x["code"]: x for x in explode(c, [(r.goc, r.sl_goc)])}
+    dm = [{x["code"]: x for x in explode(c, [(code, 1)])} for code in r.dich]
+    vt = sorted(goc.keys() | set().union(*dm))
+    ton = {k: (goc.get(k) or next(d[k] for d in dm if k in d))["ton"] for k in vt}
+    co = {k: goc[k]["can_dung"] if k in goc else 0 for k in vt}
+    # Mỗi mã tối đa bao nhiêu bộ nếu chế riêng mã đó (hàng gốc + tồn kho).
+    tran = [int(min((co[k] + ton[k]) / q["can_dung"] for k, q in d.items() if q["can_dung"] > 0) + EPS)
+            for d in dm]
+    # ponytail: vét cạn, giới hạn ~20 mức mỗi mã; đổi sang quy hoạch tuyến tính nếu cần nhiều mã hơn.
+    buoc = [max(1, -(-t // 20)) for t in tran]
+    ket = []
+    for sl in product(*[range(0, t + 1, b) for t, b in zip(tran, buoc)]):
+        if not any(sl):
+            continue
+        can = {k: sum(d[k]["can_dung"] * n for d, n in zip(dm, sl) if k in d) for k in vt}
+        lay = {k: max(can[k] - co[k], 0) for k in vt}
+        if any(lay[k] > ton[k] + EPS for k in vt):
+            continue
+        thua = [max(co[k] - can[k], 0) / co[k] for k in vt if co[k]]
+        ket.append({"sl": list(sl), "bo": sum(sl),
+                    "lay": sum(1 for k in vt if lay[k] > EPS),
+                    "tra": sum(1 for k in vt if co[k] - can[k] > EPS),
+                    "du": round(sum(thua) / max(len(thua), 1), 4)})
+    if not ket:
+        return {"dich": r.dich, "tran": tran, "phuong_an": []}
+    chon = [
+        ("Ít phải lấy thêm nhất", "Tận dụng vật tư tháo ra, ít loại phải lấy từ kho nhất.",
+         ket, lambda k: (k["lay"], -k["bo"], k["du"])),
+        ("Chế được nhiều bộ nhất", "Dùng thêm tồn kho để ra nhiều bộ nhất.",
+         ket, lambda k: (-k["bo"], k["lay"], k["du"])),
+        ("Dùng hết hàng gốc nhất", "Ít vật tư thừa phải trả lại kho nhất.",
+         ket, lambda k: (k["du"], k["lay"], -k["bo"])),
+    ]
+    pa, da_co = [], set()
+    for ten, mo_ta, ds, key in chon:
+        if ds:
+            best = min(ds, key=key)
+            pa.append({"ten": ten, "mo_ta": mo_ta, **best, "trung": tuple(best["sl"]) in da_co})
+            da_co.add(tuple(best["sl"]))
+    return {"dich": r.dich, "tran": tran, "phuong_an": pa}
+
+
+@app.post("/che-goi-y")
+def che_goi_y(r: GoiY):
+    with closing(db()) as c:
+        return goi_y(c, r)
+
+
+@app.post("/che-doi/excel")
+def che_doi_excel(r: CheDoi):
+    """Bảng chế ra Excel, đúng bố cục file kho đang dùng."""
+    with closing(db()) as c:
+        rows, _ = bang_che(c, r)
+        codes = [r.goc, r.dich] + [x.ma for x in r.them]
+        names = {k: v for k, v in c.execute(
+            f"SELECT code,name FROM items WHERE code IN ({','.join('?' * len(codes))})", codes)}
+    sl = [r.sl_goc, r.sl_dich] + [x.sl for x in r.them]
+    return _xlsx(excel_io.bang_che([(k, names[k], q) for k, q in zip(codes, sl)], rows, r.ben, r.note),
+                 "bang-che.xlsx")
 
 
 @app.post("/phieu/{doc_id}/huy")

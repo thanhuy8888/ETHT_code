@@ -184,6 +184,37 @@ TON = {
 
 # Việc đã làm trong kỳ, để lịch sử phiếu không trống khi demo.
 # (loại, mã, SL, khách hàng, đơn hàng, người làm, ghi chú)
+
+# ------------------------------------------- bộ trung thế (file bảng chế C56)
+# Tháo bộ VN-6B 240 để chế sang VN-5B 400: đúng file "C56_vn5b-400" kho gửi.
+TT_VT = [
+    ("TT-SCOTCH13",  "Băng bán dẫn Scotch 13 19 x 4,5mm",       "cuộn", 70,  9, 7),
+    ("TT-SCOTCH130C", "Băng cao áp Scotch 130C",                "cuộn", 120, 23, 18),
+    ("TT-SCOTCH24",  "Băng lưới đồng Scotch 24",                "cuộn", 40,  8, 6),
+    ("TT-BANG-CL",   "Băng chịu lực",                           "cuộn", 30,  2, 2),
+    ("TT-P3F",       "Băng lưới độn P-3F",                      "cuộn", 60, 17, 12),
+    ("TT-TD-25",     "Dây tiếp đất đồng bện 25mm2 x 1,333",     "cái",  10,  3, 0),
+    ("TT-TD-35",     "Dây tiếp đất đồng bện 35mm2 x 1,333",     "cái",  30,  0, 3),
+    ("TT-CC2",       "Gói chùi cáp CC2",                        "cái",  20,  1, 1),
+    ("TT-LX4",       "Lò xo vòng ép loại số 4",                 "cái",  40,  6, 6),
+    ("TT-LX6",       "Lò xo vòng ép loại số 6",                 "cái",  20,  2, 2),
+    ("TT-VAN-IF",    "Van bơm IF",                              "cái",  10,  2, 2),
+    ("TT-RESIN40",   "Nhựa resin PU cách điện 40",              "bịch", 80, 20, 14),
+    ("TT-PVC764",    "Băng PVC trong 764",                      "cuộn", 30,  3, 3),
+    ("TT-TEMFLEX-R", "Temflexplus PVC 18mm x 5m, đỏ",           "cuộn", 10,  1, 1),
+    ("TT-TEMFLEX-Y", "Temflexplus PVC 18mm x 5m, vàng",         "cuộn", 10,  1, 1),
+    ("TT-TEMFLEX-B", "Temflexplus PVC 18mm x 5m, xanh",         "cuộn", 10,  1, 1),
+    ("TT-GANGTAY",   "Găng tay đa dụng 3M",                     "đôi",  10,  1, 1),
+    ("TT-2220",      "Băng keo điện điều áp 2220 19mm x 4,5m",  "cuộn", 0,   3, 0),
+]
+VAT_TU += [(k, n, u) for k, n, u, *_ in TT_VT]
+MA += [("VN-6B-240-CU3", "Bộ trung thế VN-6B 240-CU/3"),
+       ("VN-5B-400-CU3", "Bộ trung thế VN-5B 400-CU/3")]
+BOM += [("VN-6B-240-CU3", k, a) for k, _, _, _, a, _ in TT_VT if a]
+BOM += [("VN-5B-400-CU3", k, b) for k, _, _, _, _, b in TT_VT if b]
+TON.update({k: t for k, _, _, t, *_ in TT_VT if t})
+TON["VN-6B-240-CU3"] = 6
+
 LICH_SU = [
     ("che",  "TU-DB-12", 2, "CT CP Xây lắp Minh Khai", "ĐH-2412-07",
      "Chị Lan", "Toà nhà văn phòng Minh Khai - tầng 3,4"),
