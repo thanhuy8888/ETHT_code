@@ -1,0 +1,31 @@
+# Kho ETHT
+
+Dùng Python 3.12. Cài thư viện và chạy ứng dụng từ thư mục dự án.
+
+```sh
+python -m pip install -r requirements.txt uvicorn httpx
+python -m uvicorn app:app
+```
+
+Mở http://127.0.0.1:8000/signup để đăng ký. Mỗi tài khoản chỉ thấy kho của mình. Tạo kho trống để nhập Excel hoặc chọn nạp dữ liệu mẫu để thử. Phiên đăng nhập kéo dài 12 giờ. Đăng xuất ở trang danh sách kho.
+
+## Sử dụng dữ liệu cũ
+
+Sao lưu trước khi chạy bản mới. Cấu hình KHO_DB trỏ đến đường dẫn tuyệt đối của kho gốc trên ổ đĩa bền vững. Dùng cùng biến môi trường cho máy chủ và lệnh quản trị. Sau khi xác minh người sở hữu tài khoản, quản trị viên chạy lệnh sau một lần, thay tên đăng nhập và tên kho cho phù hợp.
+
+```sh
+python attach_warehouse.py ten_dang_nhap "Kho chính"
+```
+
+Lệnh chỉ liên kết kho gốc với tài khoản đã tồn tại. Không chuyển quyền kho đã liên kết. Sao lưu nhất quán cả thư mục chứa kho gốc, tệp tài khoản có đuôi .accounts.db và các tệp kho .db. Đặt thư mục ngoài vùng phục vụ tệp công khai. Không dùng Vercel /tmp cho dữ liệu thật. Khi triển khai nội bộ, dùng HTTPS, giới hạn truy cập và tần suất đăng nhập, đăng ký ở proxy.
+
+## Kiểm tra
+
+Chạy riêng từng lệnh với dữ liệu tạm.
+
+```sh
+python test_app.py
+python test_portal.py
+```
+
+Bảng chế cộng nhu cầu vật tư của tối đa ba thành phẩm theo định mức từng mã. Nhập số bộ gốc và số bộ cần chế. Hệ thống tính phần dùng lại, phần cần xuất thêm và phần nhập lại. Kiểm tra tồn trước khi ghi. Trạng thái giao hàng được cập nhật thủ công trên từng phiếu nhập hoặc xuất và không làm thay đổi tồn kho.
