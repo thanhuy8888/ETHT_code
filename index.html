@@ -128,7 +128,12 @@
   .seg button { border:0; background:none; font:inherit; font-weight:600; color:var(--mut); padding:7px 16px;
                 border-radius:7px; cursor:pointer }
   .seg button.on { background:#fff; color:var(--acc); box-shadow:0 1px 3px rgba(0,0,0,.1) }
-  #pk-xuat.on { color:var(--bad) }
+  .io2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr)); gap:18px; margin-bottom:18px }
+  .io { background:#fff; border:2px solid; border-radius:var(--r); overflow:hidden; box-shadow:var(--shadow) }
+  .io .form { padding:16px 18px } .io [id$="-out"] { padding:0 18px } .io .msg { margin:0 0 14px }
+  .io-h { color:#fff; font-weight:700; font-size:16px; padding:11px 18px; letter-spacing:.02em }
+  .io.nhap { border-color:#9fd3b6 } .io.nhap .io-h { background:var(--ok) }
+  .io.xuat { border-color:#e8a99f } .io.xuat .io-h { background:var(--bad) }
   details.card > summary { cursor:pointer; font-weight:700; font-size:15px; list-style:none }
   details.card > summary::before { content:"▸ "; color:var(--mut) } details[open].card > summary::before { content:"▾ " }
   #doc-out tr { cursor:pointer }
@@ -200,14 +205,7 @@
   <nav id="nav"></nav>
 </header>
 <main>
-<section id="s-doc"><div class="card">
-<div class="card-h"><h2>Danh sách phiếu</h2><button class="b" onclick="go('kho')">+ Tạo phiếu</button></div>
-<div class="row">
-<input type="search" id="doc-q" style="flex:1;min-width:210px" placeholder="Khách hàng, mã đơn, mặt hàng, ghi chú…" aria-label="Tìm phiếu" oninput="drawDocs()">
-<select id="doc-kind" aria-label="Loại phiếu" onchange="drawDocs()"><option value="">Tất cả loại phiếu</option><option>Nhập kho</option><option>Xuất kho</option></select>
-<select id="doc-state" aria-label="Trạng thái" onchange="drawDocs()"><option value="">Tất cả trạng thái</option><option>Chưa cập nhật</option><option>Chờ giao</option><option>Đang giao</option><option>Đã giao</option><option>Đã hoàn</option></select>
-</div><p class="mut" id="doc-count"></p><div id="doc-out"></div><div id="doc-pages"></div><div id="doc-ct"></div>
-</div></section>
+
 
 <section id="s-che">
   <div class="card">
@@ -260,19 +258,34 @@
 
 
 <section id="s-kho" class="on">
-  <div class="card">
-    <div class="card-h" style="justify-content:flex-start;gap:18px"><h2>Tạo phiếu</h2>
-      <div class="seg"><button id="pk-nhap" class="on" onclick="pkLoai('nhap')">↓ Nhập kho</button><button id="pk-xuat" onclick="pkLoai('xuat')">↑ Xuất kho</button></div></div>
-    <div class="form">
-      <label class="w2">Hàng<select id="pk-item"></select></label>
-      <label>Số lượng<input id="pk-sl" type="number" value="1" min="0.0001" step="any"></label>
-      <label><span id="pk-ben-l">Bên giao</span><input id="pk-ben" maxlength="200"></label>
-      <label>Mã đơn hàng<input id="pk-order" maxlength="100"></label>
-      <label>Ghi chú<input id="pk-note" maxlength="500"></label>
-      <button class="b" id="pk-btn" onclick="ghiPhieu()">Ghi phiếu nhập</button>
-    </div>
-    <div id="pk-out"></div>
+  <div class="io2">
+    <div class="io nhap"><div class="io-h">↓ Nhập kho</div>
+      <div class="form">
+        <label class="full">Hàng<select id="nhap-item"></select></label>
+        <label>Số lượng<input id="nhap-sl" type="number" value="1" min="0.0001" step="any"></label>
+        <label>Bên giao<input id="nhap-ben" maxlength="200"></label>
+        <label>Mã đơn hàng<input id="nhap-order" maxlength="100"></label>
+        <label class="w2">Ghi chú<input id="nhap-note" maxlength="500"></label>
+        <button class="b" id="nhap-btn" onclick="ghiPhieu('nhap')">Ghi phiếu nhập</button>
+      </div><div id="nhap-out"></div></div>
+    <div class="io xuat"><div class="io-h">↑ Xuất kho</div>
+      <div class="form">
+        <label class="full">Hàng<select id="xuat-item"></select></label>
+        <label>Số lượng<input id="xuat-sl" type="number" value="1" min="0.0001" step="any"></label>
+        <label>Bên nhận<input id="xuat-ben" maxlength="200"></label>
+        <label>Mã đơn hàng<input id="xuat-order" maxlength="100"></label>
+        <label class="w2">Ghi chú<input id="xuat-note" maxlength="500"></label>
+        <button class="b r" id="xuat-btn" onclick="ghiPhieu('xuat')">Ghi phiếu xuất</button>
+      </div><div id="xuat-out"></div></div>
   </div>
+<div class="card">
+<div class="card-h"><h2>Phiếu nhập / xuất</h2></div>
+<div class="row">
+<input type="search" id="doc-q" style="flex:1;min-width:210px" placeholder="Khách hàng, mã đơn, mặt hàng, ghi chú…" aria-label="Tìm phiếu" oninput="drawDocs()">
+<select id="doc-kind" aria-label="Loại phiếu" onchange="drawDocs()"><option value="">Tất cả loại phiếu</option><option>Nhập kho</option><option>Xuất kho</option></select>
+<select id="doc-state" aria-label="Trạng thái" onchange="drawDocs()"><option value="">Tất cả trạng thái</option><option>Chưa cập nhật</option><option>Chờ giao</option><option>Đang giao</option><option>Đã giao</option><option>Đã hoàn</option></select>
+</div><p class="mut" id="doc-count"></p><div id="doc-out"></div><div id="doc-pages"></div><div id="doc-ct"></div>
+</div>
 
   <div class="card">
     <div class="card-h"><h2>Tồn kho</h2><a class="b g" href="/bao-cao/excel">⬇ Excel</a></div>
@@ -424,15 +437,14 @@ function tblVT(rows, showTon = true) {
 
 
 // ---------- tabs
-const TABS = [['kho','Kho hàng'],['doc','Danh sách phiếu'],['che','Bảng chế'],['dm','Định mức'],['xl','Excel & kiểm kê']];
+const TABS = [['kho','Nhập xuất & tồn kho'],['che','Bảng chế'],['dm','Định mức'],['xl','Excel & kiểm kê']];
 $('#nav').innerHTML = TABS.map(([k,t],i) =>
   `<button data-k="${k}" class="${i?'':'on'}" onclick="go('${k}')">${t}</button>`).join('');
 function go(k) {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
   document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 's-' + k));
-  if (k === 'doc') docLoad();
   if (k === 'dm') load().then(dmLoad);
-  if (k === 'kho') { khoLoad(); xtLoad(); }
+  if (k === 'kho') { khoLoad(); xtLoad(); docLoad(); }
   if (k === 'che') load().then(() => cheDoi());
 }
 
@@ -448,8 +460,8 @@ function setOpts(sel, list) {
 async function load() {
   ITEMS = await api('/items');
   setOpts($('#dm-ma'), ITEMS.filter(i => i.kind === 'ma'));
-  $('#pk-btn').disabled = !ITEMS.length;
-  setOpts($('#pk-item'), [...ITEMS.filter(i => i.kind === 'ma'), ...ITEMS.filter(i => i.kind !== 'ma')]);
+  for (const k of ['nhap','xuat']) { $(`#${k}-btn`).disabled = !ITEMS.length;
+    setOpts($(`#${k}-item`), [...ITEMS.filter(i => i.kind === 'ma'), ...ITEMS.filter(i => i.kind !== 'ma')]); }
   setOpts($('#dm-child'), ITEMS);
   const products = ITEMS.filter(i => i.co_bom);
   for (const sel of document.querySelectorAll('#tong-rows select')) setOpts(sel, products);
@@ -615,32 +627,24 @@ function tkDraw(page) {
   if (!ITEMS.some(i => i.code === maChon && i.kind === 'ma')) maChon = group.find(i => i.kind === 'ma')?.code || '';
   maCt(maChon);
 }
-let pkKieu = 'nhap';
-function pkLoai(k) {
-  pkKieu = k;
-  $('#pk-nhap').classList.toggle('on', k === 'nhap'); $('#pk-xuat').classList.toggle('on', k === 'xuat');
-  $('#pk-ben-l').textContent = k === 'nhap' ? 'Bên giao' : 'Bên nhận';
-  $('#pk-btn').textContent = k === 'nhap' ? 'Ghi phiếu nhập' : 'Ghi phiếu xuất';
-  $('#pk-btn').classList.toggle('r', k === 'xuat');
-  $('#pk-out').innerHTML = '';
-}
-async function ghiPhieu() {
-  const item = $('#pk-item').value, sl = +$('#pk-sl').value;
-  const don_hang = $('#pk-order').value.trim() || null;
-  const ben = $('#pk-ben').value || null, note = $('#pk-note').value || null;
+async function ghiPhieu(k) {
+  const v = f => $(`#${k}-${f}`);
+  const item = v('item').value, sl = +v('sl').value;
+  const don_hang = v('order').value.trim() || null;
+  const ben = v('ben').value || null, note = v('note').value || null;
   const truoc = ITEMS.find(i => i.code === item)?.ton ?? 0;
   try {
-    const d = pkKieu === 'nhap'
+    const d = k === 'nhap'
       ? await api('/nhap', {method: 'POST', body: JSON.stringify({item, sl, ben, note, don_hang})})
       : await api('/xuat', {method: 'POST', body: JSON.stringify({ma: item, sl, ben, note, don_hang})});
     await khoLoad();
     const sau = ITEMS.find(i => i.code === item)?.ton ?? 0;
-    const theoDM = pkKieu === 'xuat' && !(d.da_tru.length === 1 && d.da_tru[0].code === item);
-    $('#pk-out').innerHTML = `<div class="msg k">Đã ghi phiếu ${pkKieu === 'nhap' ? 'nhập' : 'xuất'} #${d.doc_id}. ` +
+    const theoDM = k === 'xuat' && !(d.da_tru.length === 1 && d.da_tru[0].code === item);
+    v('out').innerHTML = `<div class="msg k">Đã ghi phiếu ${k === 'nhap' ? 'nhập' : 'xuất'} #${d.doc_id}. ` +
       (theoDM ? `Đã trừ ${d.da_tru.length} vật tư theo định mức.` : `Tồn <b>${esc(item)}</b>: ${num(truoc)} → <b>${num(sau)}</b>`) + '</div>';
-    $('#pk-sl').value = 1; $('#pk-note').value = '';
+    v('sl').value = 1; v('note').value = '';
     docLoad(); xtLoad(); load();
-  } catch (e) { $('#pk-out').innerHTML = errHtml(e); }
+  } catch (e) { v('out').innerHTML = errHtml(e); }
 }
 // bấm vào một thành phẩm -> hiện linh kiện của nó
 async function maCt(code, sl) {
