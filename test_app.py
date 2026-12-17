@@ -341,5 +341,22 @@ for row in kq["rows"]:
 A.huy(kq["doc_id"])
 assert ton(c, GOC) == 1 and ton(c, DICH) == 0
 fails(lambda: A.che_doi(A.CheDoi(goc=GOC, sl_goc=1, dich=GOC, sl_dich=1)), 400)
+
+# 29. Bảng chế theo file C56 + gợi ý cách chia
+c6 = A.CheDoi(goc="VN-6B-240-CU3", sl_goc=6, dich="VN-5B-400-CU3", sl_dich=9)
+x = {row["code"]: row for row in A.che_doi(c6)["rows"]}
+assert x["TT-SCOTCH130C"]["xuat"] == 24 and x["TT-TD-25"]["nhap"] == 18 and x["TT-TD-35"]["xuat"] == 27
+assert x["TT-P3F"]["dm"] == [17, 12] and x["TT-P3F"]["ra"] == [108]
+assert A.che_doi_excel(c6).body[:2] == b"PK"
+gy = A.che_goi_y(A.GoiY(goc="VN-6B-240-CU3", sl_goc=6, dich=["VN-5B-400-CU3"]))["phuong_an"]
+assert gy[0]["sl"] == [6] and gy[0]["lay"] == 1                 # 6 bộ, chỉ thiếu dây tiếp đất 35mm²
+MSB, DS = "CHE-MSB-ATS-01", ["TU-DB-12", "TU-ATS-250", "CUM-VO-800"]
+for pa in A.che_goi_y(A.GoiY(goc=MSB, sl_goc=1, dich=DS))["phuong_an"]:
+    ra = [(m, n) for m, n in zip(DS, pa["sl"]) if n]
+    rows = A.che_doi(A.CheDoi(goc=MSB, sl_goc=1, dich=ra[0][0], sl_dich=ra[0][1],
+                              them=[{"ma": m, "sl": n} for m, n in ra[1:]]))["rows"]
+    assert all(r["xuat"] <= r["ton"] + 1e-6 for r in rows)      # phương án nào cũng đủ kho
+    assert pa["lay"] == sum(1 for r in rows if r["xuat"])
+fails(lambda: A.che_goi_y(A.GoiY(goc=GOC, sl_goc=1, dich=[GOC])), 400)
 c.close()
-print("OK — 28/28 nhóm kiểm thử đạt")
+print("OK — 29/29 nhóm kiểm thử đạt")

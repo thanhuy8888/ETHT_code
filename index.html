@@ -158,6 +158,18 @@
   .bc td .c { display:block; font-size:11px; color:var(--mut) }
   .bc td:nth-child(2) { min-width:200px }
   .bc td.z { color:#c3ccd2 }
+  .goiy-bar { display:flex; align-items:center; gap:12px; margin:14px 0 4px; flex-wrap:wrap }
+  .goiy-bar .note { margin:0 }
+  .goiy { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:12px; margin:10px 0 }
+  .pa { border:2px solid var(--line); border-radius:12px; padding:14px; background:#fff; display:flex; flex-direction:column; gap:8px }
+  .pa.on { border-color:var(--acc); background:var(--acc-soft) } .pa.trung { opacity:.6 }
+  .pa-h { display:flex; justify-content:space-between; align-items:center; color:var(--navy) }
+  .pa-h span { background:var(--gold); color:var(--navy); font-weight:700; border-radius:20px; padding:2px 10px; font-size:13px }
+  .pa .note { margin:0 } .pa ul { list-style:none; margin:0; padding:0 }
+  .pa li { display:flex; gap:8px; align-items:baseline; padding:3px 0; border-bottom:1px dashed var(--line) }
+  .pa li .c { flex:1; font-family:ui-monospace,monospace; font-size:12px } .pa li b { font-size:16px }
+  .pa-f { display:flex; gap:6px; align-items:center; flex-wrap:wrap; font-size:12px }
+  .pa button { margin-top:auto }
   .bc th small { display:block; font-weight:400; font-size:11px; opacity:.8; text-transform:none }
   .bc tr.grp th { text-align:center; color:#fff; background:var(--navy); font-size:12px; padding:6px }
   .bc tr.grp th.goc { background:#b7791f } .bc tr.grp th.dich { background:var(--acc) } .bc tr.grp th.kho { background:#555 }
@@ -229,6 +241,9 @@
         <label>Số bộ<input id="cd-sldich" type="number" value="1" min="0.0001" step="any" oninput="cheDoi()"></label>
         <button class="b g" id="add-product" onclick="addProduct()">+ Thêm thành phẩm</button></div>
     </div>
+    <div class="goiy-bar"><button class="b" onclick="goiY()">💡 Gợi ý cách chia</button>
+      <span class="note">Chọn hàng gốc, số bộ và các mã muốn chế ra. Hệ thống thử mọi cách chia rồi đề xuất mỗi mã nên chế bao nhiêu bộ.</span></div>
+    <div id="cd-goiy" aria-live="polite"></div>
     <div id="cd-out" aria-live="polite"></div>
     <div class="actionbar">
       <label>Bên (khách / đơn vị)<input id="cd-ben" maxlength="200"></label>
@@ -570,6 +585,39 @@ function cheBody() {
           ben: $('#cd-ben').value || null, note: $('#cd-note').value || null,
           them: Array.from(document.querySelectorAll('.extra-product'), row => ({
             ma: row.querySelector('select').value, sl: +row.querySelector('input').value}))};
+}
+async function goiY() {
+  const out = $('#cd-goiy'), b = cheBody(), dich = [b.dich, ...b.them.map(x => x.ma)];
+  if (!(b.goc && b.sl_goc > 0)) { out.innerHTML = errHtml('Chọn hàng gốc và số bộ trước.'); return; }
+  out.innerHTML = '<p class="mut">Đang tính…</p>';
+  try {
+    const d = await api('/che-goi-y', {method: 'POST', body: JSON.stringify({goc: b.goc, sl_goc: b.sl_goc, dich})});
+    if (!d.phuong_an.length) { out.innerHTML = errHtml('Không có cách chia nào đủ hàng trong kho.'); return; }
+    window.GOIY = d;
+    out.innerHTML = `<div class="goiy">${d.phuong_an.map((p, i) => `<div class="pa ${p.trung ? 'trung' : ''}">
+      <div class="pa-h"><b>${i + 1}. ${esc(p.ten)}</b><span>${num(p.bo)} bộ</span></div>
+      <p class="note">${esc(p.mo_ta)}</p>
+      <ul>${d.dich.map((m, j) => `<li class="${p.sl[j] ? '' : 'mut'}"><span class="c">${esc(m)}</span><b>${num(p.sl[j])}</b> bộ</li>`).join('')}</ul>
+      <div class="pa-f"><span class="pill ${p.lay ? "e" : "o"}">Lấy thêm ${p.lay} loại</span>
+        <span class="pill o">Trả lại ${p.tra} loại</span><span class="mut">Thừa ${Math.round(p.du * 100)}%</span></div>
+      ${p.trung ? '<p class="mut">Giống phương án trên.</p>' : `<button class="b g" onclick="dungPA(${i})">Dùng phương án này</button>`}
+    </div>`).join('')}</div>
+    <p class="note">Mỗi mã nếu chế riêng: ${d.dich.map((m, j) => `${esc(m)} tối đa <b>${num(d.tran[j])}</b> bộ`).join(' · ')}.
+      Thừa = tỉ lệ vật tư tháo ra không dùng tới, trung bình theo từng loại.</p>`;
+  } catch (e) { out.innerHTML = errHtml(e); }
+}
+function dungPA(i) {
+  const d = window.GOIY, ra = d.dich.map((ma, j) => ({ma, sl: d.phuong_an[i].sl[j]})).filter(x => x.sl > 0);
+  document.querySelectorAll('.extra-product').forEach(r => r.remove());
+  $('#add-product').hidden = false;
+  $('#cd-dich').value = ra[0].ma; $('#cd-sldich').value = ra[0].sl;
+  for (const x of ra.slice(1)) {
+    addProduct();
+    const row = [...document.querySelectorAll('.extra-product')].pop();
+    row.querySelector('select').value = x.ma; row.querySelector('input').value = x.sl;
+  }
+  $('#cd-goiy').querySelectorAll('.pa').forEach((el, j) => el.classList.toggle('on', j === i));
+  cheDoi();
 }
 function cheExcel() {
   const body = cheBody();
