@@ -9,6 +9,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 current_db = ContextVar("current_db", default=None)
@@ -79,7 +80,7 @@ def portal(stock, db_path, init, db, *, demo=False):
             user = c.execute("SELECT owner FROM sessions WHERE key=? AND expires>?",
                              (key, time.time())).fetchone()
             request.state.user = user and user[0]
-            if not user and path not in ("/", "/login", "/signup"):
+            if not user and path not in ("/", "/login", "/signup") and not path.startswith("/img/"):
                 if path.startswith("/w/") and request.headers.get("accept","").startswith("text/html"):
                     return RedirectResponse("/")
                 return JSONResponse({"detail":"Phiên đã hết hạn", "demo": public_login}, 401,
@@ -173,5 +174,6 @@ def portal(stock, db_path, init, db, *, demo=False):
             current_db.reset(token)
         return {"id": wid}
 
+    app.mount("/img", StaticFiles(directory=Path(__file__).with_name("img")), name="img")
     app.mount("/w/{wid:int}", stock)
     return app
