@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ETHT · Quản lý kho</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f7f4;color:#142f26;font:15px/1.55 system-ui,sans-serif}
+header,main,.row{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+header{padding:20px 6%;background:white;border-bottom:1px solid #dee8e2}
+strong{color:#07573e;font-size:23px;letter-spacing:1px}
+strong:before{content:"";display:inline-block;width:9px;height:21px;background:#e8b431;transform:skew(-18deg);margin-right:10px}
+main{max-width:1080px;margin:7vh auto;padding:0 20px}
+section{width:100%}
+#auth{display:grid;grid-template-columns:1fr 1fr;background:white;box-shadow:0 18px 60px #14372713;border-radius:22px;overflow:hidden}
+aside{background:#07573e;color:white;padding:48px 10% 0;display:flex;flex-direction:column;justify-content:space-between}
+aside b{color:#ffd064;letter-spacing:2px;font-size:12px}
+aside h1{font-size:clamp(32px,4vw,48px);line-height:1.16;letter-spacing:-1px;margin:18px 0}
+svg{width:100%;margin-top:32px}
+form{padding:12%}
+h1,h2,p{margin:0 0 12px;line-height:1.3}h2{font-size:28px}
+label{display:block;margin:20px 0;font-weight:600;font-size:14px}
+input,button{font:inherit;padding:12px 15px;border:1px solid #cedbd4;border-radius:9px;background:white;max-width:100%}
+label input,#auth button{width:100%;margin-top:7px}
+button{cursor:pointer;border:none;background:#087351;color:white;font-weight:600}
+button:hover{background:#05513a}
+a{color:#086346;font-weight:600;text-decoration:none}
+p,small{color:#596e64}form p{text-align:center;margin-top:24px}
+#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin:22px 0}
+#list a,#create{background:white;padding:24px;border-radius:14px;border:1px solid #dce7e0;overflow-wrap:anywhere}
+#list a{font-size:19px;border-top:4px solid #e9b632}
+#list a:hover{border-color:#087351}
+#list small{display:block;font-size:13px;margin-top:24px}
+#create{margin-top:20px}#create label{margin:0}#create input[type=checkbox]{width:auto}
+output{display:block;color:#ae371c;margin-top:12px}
+[hidden]{display:none!important}
+@media(max-width:720px){#auth{display:block}aside{padding:24px}svg{display:none}aside h1{font-size:24px;margin-bottom:0}form{padding:24px}main{margin:24px auto}.row>*{flex-grow:1}}
+</style>
+<header><strong>ETHT</strong><span id="identity">Quản lý kho</span><button hidden id="logout">Đăng xuất</button></header>
+<main>
+<section id="auth" hidden>
+<aside><div><b>QUẢN LÝ KHO</b><h1>Vật tư và<br>thành phẩm</h1></div>
+<svg viewBox="0 0 400 235" aria-hidden="true">
+<circle cx="294" cy="87" r="76" fill="#f5bf43"/>
+<path fill="#118360" d="M0 166L131 97 345 154 400 131V235H0Z"/>
+<path fill="#eaf6eb" d="M32 118L142 57 252 118V235H32Z"/>
+<path fill="#add7bd" d="M142 57H256L366 118V235H252V118Z"/>
+<path stroke="#073f31" stroke-width="10" fill="none" d="M20 122L142 55 256 55 377 122H252L142 55"/>
+<path fill="#095440" d="M71 139H212V235H71Z"/>
+<path stroke="#67af8b" stroke-width="5" d="M71 151H212M71 163H212M71 175H212"/>
+<path stroke="#fff" stroke-width="16" d="M273 149H300M316 149H343"/>
+<g fill="#f4bf4d" stroke="#a36817" stroke-width="2"><path d="M173 191h53v44h-53zM226 191h53v44h-53zM200 147h53v44h-53z"/></g>
+<path stroke="#fff0b8" stroke-width="10" d="M199 192v16M252 192v16M226 148v16"/>
+</svg></aside>
+<form id="credentials"><h2 id="title"></h2>
+<label>Tên đăng nhập<input required name="username" pattern="[a-zA-Z0-9_.@\-]{3,80}" title="3–80 ký tự gồm chữ không dấu, số hoặc . _ @ -" autocomplete="username"></label>
+<label>Mật khẩu<input required name="password" type="password" minlength="8" maxlength="128" placeholder="Tối thiểu 8 ký tự"></label>
+<button id="submitAuth"></button><output role="alert"></output><p><a id="switchAuth"></a></p></form>
+</section>
+<section hidden id="stores">
+<div class="row"><h1>Danh sách kho</h1><button id="add">+ Tạo kho</button></div>
+<p id="temporary" hidden>Bản dùng thử trên Vercel có thể mất tài khoản và dữ liệu khi máy chủ khởi động lại.</p>
+<form hidden id="create"><div class="row"><input required name="name" maxlength="80" placeholder="Tên kho" aria-label="Tên kho"><label><input type="checkbox" name="demo"> Nạp dữ liệu mẫu</label><button>Tạo và mở kho</button></div><output role="alert"></output></form>
+<div id="list"></div>
+</section><output id="error"></output>
+</main>
+<script>
+const $ = id => document.getElementById(id)
+const signup = location.pathname === '/signup'
+async function start(){
+  const response = await fetch('/warehouses')
+  if(response.status===401){
+    $('auth').hidden=false
+    $('title').textContent=$('submitAuth').textContent=signup?'Đăng ký':'Đăng nhập'
+    $('credentials').elements.password.autocomplete=signup?'new-password':'current-password'
+    $('switchAuth').href=signup?'/login':'/signup'
+    $('switchAuth').textContent=signup?'Đã có tài khoản? Đăng nhập':'Chưa có tài khoản? Đăng ký'
+    return
+  }
+  const data=await response.json()
+  $('logout').hidden=$('stores').hidden=false
+  $('identity').textContent=data.username
+  $('temporary').hidden=!data.temporary
+  $('create').hidden=!!data.list.length
+  if(!data.list.length) $('list').textContent='Bạn chưa có kho. Tạo kho đầu tiên để bắt đầu.'
+  for(const w of data.list){
+    const link=document.createElement('a')
+    link.href='/w/'+w.id+'/'
+    link.textContent=w.name
+    const action=document.createElement('small')
+    action.textContent='Mở kho ›'
+    link.append(action)
+    $('list').append(link)
+  }
+}
+$('add').onclick=()=>{$('create').hidden=false;$('create').elements.name.focus()}
+$('logout').onclick=async()=>{await fetch('/logout',{method:'POST'});location.replace('/login')}
+for(const form of document.forms) form.onsubmit=async event=>{
+  event.preventDefault()
+  const create=form.id==='create'
+  const body=Object.fromEntries(new FormData(form))
+  if(create)body.demo=form.elements.demo.checked
+  const button=form.querySelector('button')
+  button.disabled=true
+  try{
+    const response=await fetch(create?'/warehouses':signup?'/signup':'/login',
+      {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+    const data=await response.json()
+    if(response.ok)location.replace(create?'/w/'+data.id+'/':'/')
+    else form.querySelector('output').textContent=typeof data.detail==='string'?data.detail:'Vui lòng kiểm tra thông tin.'
+  }catch{form.querySelector('output').textContent='Không kết nối được máy chủ.'}
+  finally{button.disabled=false}
+}
+start().catch(()=>$('error').textContent='Không tải được danh sách kho. Vui lòng thử lại.')
+</script></html>

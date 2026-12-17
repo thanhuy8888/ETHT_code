@@ -1,4 +1,5 @@
 """Quản lý vật tư / chế mã — ETHT.  Chạy: uvicorn app:app --reload"""
+from accounts import current_db, portal
 import os
 import sqlite3
 from contextlib import closing
@@ -59,7 +60,7 @@ CREATE VIEW IF NOT EXISTS ton AS SELECT item, SUM(qty) AS ton FROM moves GROUP B
 
 
 def db(path: str = None) -> sqlite3.Connection:
-    c = sqlite3.connect(path or DB, isolation_level=None)   # tự quản lý transaction
+    c = sqlite3.connect(path or current_db.get() or DB, isolation_level=None)   # tự quản lý transaction
     c.row_factory = sqlite3.Row
     c.execute("PRAGMA foreign_keys=ON")
     return c
@@ -79,6 +80,8 @@ def init(path: str = None) -> None:
                       "ELSE 'Điều chỉnh' END WHERE nhan IS NULL")
         if "ben" not in {r[1] for r in c.execute("PRAGMA table_info(mua_ngoai)")}:
             c.execute("ALTER TABLE mua_ngoai ADD COLUMN ben TEXT")
+        if "delivery" not in cot:
+            c.execute("ALTER TABLE docs ADD COLUMN delivery TEXT")
         for moi in ("khach", "don_hang"):            # DB cũ: thêm khách hàng / đơn hàng
             if moi not in cot:
                 c.execute(f"ALTER TABLE docs ADD COLUMN {moi} TEXT")
@@ -145,6 +148,7 @@ class Che(BaseModel):
 
 
 class Nhap(BaseModel):
+    don_hang: Optional[str] = None
     item: str
     sl: float = Field(gt=0)
     ben: Optional[str] = None       # bên giao hàng; lưu ở cột khach
@@ -313,9 +317,9 @@ def nhap(r: Nhap):
         if not c.execute("SELECT 1 FROM items WHERE code=?", (r.item,)).fetchone():
             raise HTTPException(404, f"Không có vật tư '{r.item}'")
         c.execute("BEGIN IMMEDIATE")
-        did = c.execute("INSERT INTO docs(type,item,qty,khach,nguoi,note,nhan) "
-                        "VALUES('nhap',?,?,?,?,?,'Nhập kho')",
-                        (r.item, r.sl, r.ben, r.nguoi, r.note)).lastrowid
+        did = c.execute("INSERT INTO docs(type,item,qty,khach,don_hang,nguoi,note,nhan) "
+                        "VALUES('nhap',?,?,?,?,?,?,'Nhập kho')",
+                        (r.item, r.sl, r.ben, r.don_hang, r.nguoi, r.note)).lastrowid
         c.execute("INSERT INTO moves(doc_id,item,qty) VALUES(?,?,?)", (did, r.item, r.sl))
         c.execute("COMMIT")
         return {"doc_id": did}
@@ -375,6 +379,7 @@ def xuat_thang():
 
 
 class CheDoi(BaseModel):
+    them: List[Line] = Field(default_factory=list, max_length=2)
     goc: str
     sl_goc: float = Field(gt=0)
     dich: str
@@ -390,9 +395,13 @@ def bang_che(c, r: CheDoi):
     if r.goc == r.dich:
         raise HTTPException(400, "Hàng gốc và hàng cần chế phải khác nhau")
     check_ma(c, r.goc)
-    check_ma(c, r.dich)
+    outputs = [(r.dich, r.sl_dich)] + [(line.ma, line.sl) for line in r.them]
+    if len({r.goc, *(code for code, _ in outputs)}) != len(outputs) + 1:
+        raise HTTPException(400, "Các mã hàng phải khác nhau")
+    for code, _ in outputs:
+        check_ma(c, code)
     goc = {x["code"]: x for x in explode(c, [(r.goc, r.sl_goc)])}
-    dich = {x["code"]: x for x in explode(c, [(r.dich, r.sl_dich)])}
+    dich = {x["code"]: x for x in explode(c, outputs)}
     rows = []
     for code in sorted(goc.keys() | dich.keys()):
         x = goc.get(code) or dich[code]
@@ -426,6 +435,10 @@ def che_doi(r: CheDoi, ap_dung: bool = False):
                             "VALUES('dieuchinh',?,?,?,?,?,'Chế đổi')",
                             (r.dich, r.sl_dich, r.ben, r.nguoi, note)).lastrowid
             mv = [(did, r.goc, -r.sl_goc), (did, r.dich, r.sl_dich)]
+            if r.them:
+                more = ", ".join(f"{x.sl:g} {x.ma}" for x in r.them)
+                c.execute("UPDATE docs SET note=? WHERE id=?", (f"{note} · Chế thêm {more}", did))
+                mv.extend((did, x.ma, x.sl) for x in r.them)
             mv += [(did, x["code"], x["nhap"] - x["xuat"]) for x in rows if x["nhap"] or x["xuat"]]
             c.executemany("INSERT INTO moves(doc_id,item,qty) VALUES(?,?,?)", mv)
             c.execute("COMMIT")
@@ -769,8 +782,14 @@ async def kiem_ke_nap(file: UploadFile = File(...), ap_dung: bool = False,
 
 init()
 
-if TREN_VERCEL:                 # instance mới (/tmp trống) thì tự nạp lại dữ liệu demo
-    with closing(db()) as _c:
-        if not _c.execute("SELECT 1 FROM items LIMIT 1").fetchone():
-            import seed as _seed
-            _seed.nap_demo(_c)
+
+@app.put("/phieu/{doc_id}/delivery")
+def delivery(doc_id: int, status: Literal["Chưa cập nhật", "Chờ giao", "Đang giao", "Đã giao"]):
+    with closing(db()) as c:
+        if not c.execute("""UPDATE docs SET delivery=? WHERE id=? AND huy_boi IS NULL
+                            AND nhan IN ('Nhập kho','Xuất kho')""", (status, doc_id)).rowcount:
+            raise HTTPException(409, "Phiếu không hợp lệ hoặc đã hoàn")
+    return {"ok": True}
+
+
+app = portal(app, DB, init, db)

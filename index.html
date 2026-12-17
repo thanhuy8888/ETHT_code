@@ -129,15 +129,14 @@
   details.card > summary::before { content:"▸ "; color:var(--mut) } details[open].card > summary::before { content:"▾ " }
   #doc-out tr { cursor:pointer }
   /* bảng chế */
-  .pair { display:grid; grid-template-columns:1fr auto 1fr; gap:14px; align-items:stretch; margin-bottom:16px }
+  .pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; align-items:stretch; margin-bottom:16px }
   .side { border:1px solid; border-radius:10px; padding:14px 16px; display:grid;
-          grid-template-columns:1fr 110px; gap:10px; align-items:end }
+          grid-template-columns:minmax(0,1fr) 90px; gap:10px; align-items:end }
   .side.goc { background:var(--goc); border-color:var(--goc-line) }
   .side.dich { background:var(--dich); border-color:var(--dich-line) }
   .side .tag { grid-column:1/-1; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.05em }
   .side.goc .tag { color:var(--warn) } .side.dich .tag { color:var(--acc) }
   .side label select, .side label input { width:100%; margin-top:4px }
-  .pair .arrow { display:grid; place-items:center; font-size:22px; color:var(--mut) }
   .stats { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px }
   .stat { border:1px solid var(--line); border-radius:9px; padding:7px 13px; font-size:13px; color:var(--mut); background:#fff }
   .stat b { font-size:16px; color:var(--ink); margin-right:4px; font-variant-numeric:tabular-nums }
@@ -157,32 +156,52 @@
   @media(max-width:900px){
     header { height:auto; flex-wrap:wrap; padding:10px 14px 0; gap:8px }
     nav { width:100%; height:44px } main { padding:14px }
-    .pair { grid-template-columns:1fr } .pair .arrow { transform:rotate(90deg) }
+    .pair { grid-template-columns:1fr }
     .actionbar { grid-template-columns:1fr } .form .w2 { grid-column:auto }
   }
+  .brand h1 {max-width:40vw;overflow:hidden;text-overflow:ellipsis}
+  [hidden]{display:none!important} #add-product{grid-column:1/-1}
+  .side label, #s-dm .row>div {min-width:0}
+  #s-dm select {max-width:100%}
+  #dm-out, #tk-table, #ma-ct {overflow:auto}
+  @media(max-width:650px){nav{height:auto;display:grid;grid-template-columns:repeat(3,1fr)} nav button{height:40px;font-size:13px}}
+
+  .extra-product {grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) 90px auto;gap:8px}
+  #doc-out, #doc-ct {overflow:auto}
+  #doc-out table {min-width:960px}
+  #doc-out select {width:145px}
+  @media(max-width:650px){nav button{padding:0 9px}.row input,.row select{max-width:100%}}
 </style>
 </head>
 <body>
 <header>
-  <div class="brand"><div class="mark">E</div>
-    <h1>Kho ETHT<small>Quản lý nguyên liệu và thành phẩm</small></h1></div>
+  <div class="brand"><a href="/" style="color:#ffda72;text-decoration:none;font-weight:700">‹ Danh sách kho</a>
+    <h1><span id="warehouse">ETHT</span><small>Quản lý kho</small></h1></div>
   <nav id="nav"></nav>
 </header>
 <main>
+<section id="s-doc"><div class="card">
+<div class="card-h"><h2>Danh sách phiếu</h2><button class="b" onclick="go('kho')">+ Tạo phiếu</button></div>
+<div class="row">
+<input type="search" id="doc-q" style="flex:1;min-width:210px" placeholder="Khách hàng, mã đơn, mặt hàng, ghi chú…" aria-label="Tìm phiếu" oninput="drawDocs()">
+<select id="doc-kind" aria-label="Loại phiếu" onchange="drawDocs()"><option value="">Tất cả loại phiếu</option><option>Nhập kho</option><option>Xuất kho</option></select>
+<select id="doc-state" aria-label="Trạng thái" onchange="drawDocs()"><option value="">Tất cả trạng thái</option><option>Chưa cập nhật</option><option>Chờ giao</option><option>Đang giao</option><option>Đã giao</option><option>Đã hoàn</option></select>
+</div><p class="mut" id="doc-count"></p><div id="doc-out"></div><div id="doc-pages"></div><div id="doc-ct"></div>
+</div></section>
 
 <section id="s-che">
   <div class="card">
     <div class="card-h"><div><h2>Bảng chế</h2>
-      <p class="note">Tháo hàng gốc để chế hàng mới. <b>Sang</b> = dùng lại từ hàng gốc ·
+      <p class="note">Tháo hàng gốc để chế hàng mới. <b>Dùng lại</b> = dùng lại từ hàng gốc ·
         <b>Xuất kho</b> = phải lấy thêm · <b>Nhập kho</b> = thừa trả về kho.</p></div></div>
     <div class="pair">
       <div class="side goc"><span class="tag">Hàng gốc · tháo ra</span>
         <label>Mã<select id="cd-goc" onchange="cheDoi()"></select></label>
         <label>Số bộ<input id="cd-slgoc" type="number" value="1" min="0.0001" step="any" oninput="cheDoi()"></label></div>
-      <div class="arrow" aria-hidden="true">➜</div>
       <div class="side dich"><span class="tag">Hàng cần chế</span>
         <label>Mã<select id="cd-dich" onchange="cheDoi()"></select></label>
-        <label>Số bộ<input id="cd-sldich" type="number" value="1" min="0.0001" step="any" oninput="cheDoi()"></label></div>
+        <label>Số bộ<input id="cd-sldich" type="number" value="1" min="0.0001" step="any" oninput="cheDoi()"></label>
+        <button class="b g" id="add-product" onclick="addProduct()">+ Thêm thành phẩm</button></div>
     </div>
     <div id="cd-out" aria-live="polite"></div>
     <div class="actionbar">
@@ -229,6 +248,7 @@
       <label class="w2">Hàng<select id="pk-item"></select></label>
       <label>Số lượng<input id="pk-sl" type="number" value="1" min="0.0001" step="any"></label>
       <label><span id="pk-ben-l">Bên giao</span><input id="pk-ben" maxlength="200"></label>
+      <label>Mã đơn hàng<input id="pk-order" maxlength="100"></label>
       <label>Ghi chú<input id="pk-note" maxlength="500"></label>
       <button class="b" id="pk-btn" onclick="ghiPhieu()">Ghi phiếu nhập</button>
     </div>
@@ -246,7 +266,6 @@
       <div class="ct"><div id="ma-ct"></div></div></div>
   </div>
 
-  <div class="card"><h2>Phiếu gần đây</h2><div id="doc-out"></div><div id="doc-ct"></div></div>
 
   <details class="card"><summary>Xuất theo tháng</summary>
     <div class="row" style="margin-top:14px"><select id="xt-thang" aria-label="Tháng" onchange="xtDraw()"></select></div>
@@ -283,24 +302,6 @@
 
 </section>
 
-<section id="s-kk">
-  <div class="card">
-    <h2>Kiểm kê kho</h2>
-    <p class="note">
-      Tải phiếu kiểm kê, đi đếm, điền cột <b>Đếm thực tế</b> rồi nạp lại.
-      Tồn sẽ được đưa về đúng số đếm bằng một phiếu điều chỉnh — sổ cũ giữ nguyên.</p>
-    <div class="row">
-      <a class="b" href="/kiem-ke/excel" style="text-decoration:none">1. Tải phiếu kiểm kê</a>
-      <input id="kk-file" type="file" accept=".xlsx" style="padding:6px">
-      <div><label>Người kiểm</label><input id="kk-nguoi" placeholder="tên" style="width:130px"></div>
-      <button class="b g" onclick="kkNap(false)">2. Kiểm tra</button>
-    </div>
-    <p class="note" style="margin:8px 0 0">
-      Dòng nào bỏ trống cột <i>Đếm thực tế</i> thì coi như chưa đếm — tồn giữ nguyên.</p>
-    <div id="kk-out"></div>
-  </div>
-</section>
-
 <section id="s-xl">
   <div class="card">
     <h2>Nạp định mức hàng loạt từ Excel</h2>
@@ -320,6 +321,22 @@
       (ghi 1 phiếu điều chỉnh); để trống thì giữ nguyên tồn.</p>
     <div id="xl-out"></div>
   </div>
+
+  <div class="card">
+    <h2>Kiểm kê kho</h2>
+    <p class="note">
+      Tải phiếu kiểm kê, đi đếm, điền cột <b>Đếm thực tế</b> rồi nạp lại.
+      Tồn sẽ được đưa về đúng số đếm bằng một phiếu điều chỉnh — sổ cũ giữ nguyên.</p>
+    <div class="row">
+      <a class="b" href="/kiem-ke/excel" style="text-decoration:none">1. Tải phiếu kiểm kê</a>
+      <input id="kk-file" type="file" accept=".xlsx" style="padding:6px">
+      <div><label>Người kiểm</label><input id="kk-nguoi" placeholder="tên" style="width:130px"></div>
+      <button class="b g" onclick="kkNap(false)">2. Kiểm tra</button>
+    </div>
+    <p class="note" style="margin:8px 0 0">
+      Dòng nào bỏ trống cột <i>Đếm thực tế</i> thì coi như chưa đếm — tồn giữ nguyên.</p>
+    <div id="kk-out"></div>
+  </div>
 </section>
 
 </main>
@@ -329,8 +346,19 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 const num = n => (Math.round(n * 1e6) / 1e6).toLocaleString('vi-VN');
 const gio = s => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(2, 4)} ${s.slice(11, 16)}` : '';
 
+const base = location.pathname.replace(/\/$/,'');
+async function stockFetch(path, options) {
+  const res = await fetch(base + path, options);
+  if(res.status === 401) location.replace('/login');
+  return res;
+}
+document.querySelectorAll('a[href^="/"]:not([href="/"])').forEach(a => a.href = base + a.pathname);
+fetch('/warehouses').then(r=>r.json()).then(data=>{
+  const w = data.list.find(x=>base==='/w/'+x.id);
+  if(w) $('#warehouse').textContent=w.name;
+});
 async function api(path, opt) {
-  const r = await fetch(path, opt && {headers: {'Content-Type': 'application/json'}, ...opt});
+  const r = await stockFetch(path, opt && {headers: {'Content-Type': 'application/json'}, ...opt});
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw d.detail ?? d;
   return d;
@@ -342,7 +370,7 @@ const errHtml = e => {
 };
 
 async function taiFile(url, body, ten) {
-  const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'},
+  const r = await stockFetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'},
                               body: JSON.stringify(body)});
   if (!r.ok) throw (await r.json().catch(() => ({}))).detail ?? 'Không tải được file';
   const a = document.createElement('a');
@@ -377,13 +405,15 @@ function tblVT(rows, showTon = true) {
 
 
 // ---------- tabs
-const TABS = [['kho','Kho & phiếu'],['che','Bảng chế'],['xl','Excel']];
+const TABS = [['kho','Kho hàng'],['doc','Danh sách phiếu'],['che','Bảng chế'],['dm','Định mức'],['xl','Excel & kiểm kê']];
 $('#nav').innerHTML = TABS.map(([k,t],i) =>
   `<button data-k="${k}" class="${i?'':'on'}" onclick="go('${k}')">${t}</button>`).join('');
 function go(k) {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
   document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 's-' + k));
-  if (k === 'kho') { khoLoad(); docLoad(); xtLoad(); }
+  if (k === 'doc') docLoad();
+  if (k === 'dm') load().then(dmLoad);
+  if (k === 'kho') { khoLoad(); xtLoad(); }
   if (k === 'che') load().then(() => cheDoi());
 }
 
@@ -399,6 +429,7 @@ function setOpts(sel, list) {
 async function load() {
   ITEMS = await api('/items');
   setOpts($('#dm-ma'), ITEMS.filter(i => i.kind === 'ma'));
+  $('#pk-btn').disabled = !ITEMS.length;
   setOpts($('#pk-item'), [...ITEMS.filter(i => i.kind === 'ma'), ...ITEMS.filter(i => i.kind !== 'ma')]);
   setOpts($('#dm-child'), ITEMS);
   const products = ITEMS.filter(i => i.co_bom);
@@ -406,6 +437,7 @@ async function load() {
   if (!$('#tong-rows').children.length && products.length) tongAdd();
   setOpts($('#cd-goc'), products);
   setOpts($('#cd-dich'), products);
+  document.querySelectorAll('.extra-product select').forEach(sel=>setOpts(sel, products));
   if ($('#cd-goc').value === $('#cd-dich').value && products.length > 1) $('#cd-dich').selectedIndex = 1;
 }
 
@@ -426,15 +458,34 @@ function paginate(rows, index, target, change) {
 }
 // ---------- bảng chế
 let cdReq = 0;
+function addProduct(){
+  const button=$('#add-product');
+  const row=document.createElement('div');
+  row.className='extra-product';
+  row.innerHTML='<select aria-label="Mã thành phẩm"></select><input aria-label="Số bộ" type="number" min="0.0001" step="any" value="1"><button class="b g" aria-label="Xóa dòng">×</button>';
+  const sel=row.querySelector('select');
+  const used=Array.from(document.querySelectorAll('.pair select'),el=>el.value);
+  setOpts(sel,ITEMS.filter(i=>i.co_bom));
+  sel.value=Array.from(sel.options).find(o=>!used.includes(o.value))?.value || '';
+  row.oninput=()=>cheDoi();
+  row.querySelector('button').onclick=()=>{row.remove();button.hidden=false;cheDoi()};
+  button.before(row);
+  button.hidden=document.querySelectorAll('.extra-product').length>=2;
+  cheDoi();
+}
 async function cheDoi(ghi) {
   const body = {goc: $('#cd-goc').value, sl_goc: +$('#cd-slgoc').value,
                 dich: $('#cd-dich').value, sl_dich: +$('#cd-sldich').value,
                 ben: $('#cd-ben').value || null, note: $('#cd-note').value || null};
+  body.them=Array.from(document.querySelectorAll('.extra-product'),row=>({
+    ma:row.querySelector('select').value,sl:+row.querySelector('input').value
+  }));
+  const outputs=[{ma:body.dich,sl:body.sl_dich},...body.them].map(x=>x.sl+' '+x.ma).join(', ');
   const id = ++cdReq, out = ghi ? $('#cd-msg') : $('#cd-out');
   if (!ghi) $('#cd-msg').innerHTML = '';
-  if (!body.goc || !body.dich) return;
-  if (!(body.sl_goc > 0 && body.sl_dich > 0)) { out.innerHTML = errHtml('Nhập số bộ lớn hơn 0.'); return; }
-  if (ghi && !confirm(`Ghi phiếu chế ${body.sl_dich} ${body.dich} từ ${body.sl_goc} ${body.goc}?`)) return;
+  if (!body.goc || !body.dich) {out.textContent='Cần có mã hàng và định mức trước khi chế.';return;}
+  if (!(body.sl_goc > 0 && body.sl_dich > 0 && body.them.every(x=>x.ma && x.sl>0))) { out.innerHTML = errHtml('Nhập số bộ lớn hơn 0.'); return; }
+  if (ghi && !confirm(`Ghi phiếu chế ${outputs} từ ${body.sl_goc} ${body.goc}?`)) return;
   try {
     const d = await api('/che-doi?ap_dung=' + !!ghi, {method: 'POST', body: JSON.stringify(body)});
     if (ghi) { out.innerHTML = `<div class="msg k">Đã ghi phiếu chế #${d.doc_id}.</div>`; await load(); return cheDoi(); }
@@ -447,18 +498,12 @@ async function cheDoi(ghi) {
         <div class="stat up"><b>${nn}</b>dòng nhập kho</div>
         <div class="stat ${d.thieu.length ? 'dn' : 'up'}"><b>${d.thieu.length}</b>thiếu hàng</div></div>
       <div class="scroll"><table class="bc"><thead>
-      <tr><th rowspan="2" class="n">STT</th><th rowspan="2">Mô tả</th><th rowspan="2">ĐVT</th>
-        <th colspan="3" class="goc sep" style="text-align:center">Hàng gốc · ${esc(body.goc)}</th>
-        <th rowspan="2" class="n sep">Sang</th>
-        <th colspan="3" class="dich sep" style="text-align:center">Hàng cần chế · ${esc(body.dich)}</th>
-        <th rowspan="2" class="n sep">Xuất kho</th><th rowspan="2" class="n">Nhập kho</th><th rowspan="2" class="n">Tồn kho</th></tr>
-      <tr><th class="n goc sep">Định mức</th><th class="n goc">Số bộ</th><th class="n goc">Tổng</th>
-        <th class="n dich sep">Định mức</th><th class="n dich">Số bộ</th><th class="n dich">Tổng</th></tr></thead><tbody>` +
+      <tr><th>STT</th><th>Vật tư</th><th>ĐVT</th><th class="n goc">Hàng gốc</th>
+      <th class="n dich">Cần chế</th><th class="n">Dùng lại</th><th class="n">Xuất thêm</th>
+      <th class="n">Nhập lại</th><th class="n">Tồn kho</th></tr></thead><tbody>` +
       d.rows.map((r, n) => `<tr class="${r.ton + 1e-9 < r.xuat ? 'bad' : ''}">
         <td class="n mut">${n + 1}</td><td>${esc(r.name)}<span class="c">${esc(r.code)}</span></td><td class="mut">${esc(r.uom)}</td>
-        ${c(r.goc / body.sl_goc, 'goc sep')}<td class="n goc mut">${num(body.sl_goc)}</td>${c(r.goc, 'goc dn')}
-        ${c(r.sang, 'sep')}
-        ${c(r.dich / body.sl_dich, 'dich sep')}<td class="n dich mut">${num(body.sl_dich)}</td>${c(r.dich, 'dich dn')}
+        ${c(r.goc,'goc')}${c(r.dich,'dich')}${c(r.sang,'sep')}
         ${c(r.xuat, 'dn sep')}${c(r.nhap, 'up')}<td class="n">${num(r.ton)}</td></tr>`).join('') + '</tbody></table></div>' +
       (d.thieu.length ? `<div class="msg e">Chưa ghi được: thiếu ${d.thieu.map(t =>
           `<b>${esc(t.code)}</b> (cần ${num(t.can_dung)}, tồn ${num(t.ton)})`).join(', ')}.</div>`
@@ -529,7 +574,7 @@ function tkDraw(page) {
     .sort((a, b) => (a.kind === 'ma' ? 0 : 1) - (b.kind === 'ma' ? 0 : 1));
   const group = paginate(rows, tkPage, $('#tk-pages'), n => tkDraw(n));
   const t = $('#tk-table');
-  t.innerHTML = !group.length ? '<p class="mut">Không tìm thấy mã.</p>' :
+  t.innerHTML = !ITEMS.length ? '<p>Kho trống. <button class="b g" onclick="go(\'xl\')">Nạp Excel</button> hoặc mở mục Thêm mã mới bên dưới.</p>' : !group.length ? '<p class="mut">Không tìm thấy mã.</p>' :
     `<table><thead><tr><th>Mã</th><th>Tên</th><th>ĐVT</th><th class="n">Tồn</th></tr></thead><tbody>` +
     group.map(r => `<tr ${r.kind === 'ma' ? `data-code="${esc(r.code)}" class="pick"` : ''}>
       <td class="c">${esc(r.code)}</td><td>${esc(r.name)}</td><td class="mut">${esc(r.uom)}</td>
@@ -550,12 +595,13 @@ function pkLoai(k) {
 }
 async function ghiPhieu() {
   const item = $('#pk-item').value, sl = +$('#pk-sl').value;
+  const don_hang = $('#pk-order').value.trim() || null;
   const ben = $('#pk-ben').value || null, note = $('#pk-note').value || null;
   const truoc = ITEMS.find(i => i.code === item)?.ton ?? 0;
   try {
     const d = pkKieu === 'nhap'
-      ? await api('/nhap', {method: 'POST', body: JSON.stringify({item, sl, ben, note})})
-      : await api('/xuat', {method: 'POST', body: JSON.stringify({ma: item, sl, ben, note})});
+      ? await api('/nhap', {method: 'POST', body: JSON.stringify({item, sl, ben, note, don_hang})})
+      : await api('/xuat', {method: 'POST', body: JSON.stringify({ma: item, sl, ben, note, don_hang})});
     await khoLoad();
     const sau = ITEMS.find(i => i.code === item)?.ton ?? 0;
     const theoDM = pkKieu === 'xuat' && !(d.da_tru.length === 1 && d.da_tru[0].code === item);
@@ -612,15 +658,45 @@ function xtDraw() {
 const MAU_PHIEU = {'Chế mã': 'b', 'Xuất kho': 'b', 'Chế đổi': 'w', 'Tháo mã': 'w', 'Nhập kho': 'o',
                    'Kiểm kê': 'v', 'Nạp Excel': 't', 'Hoàn phiếu': ''};
 
+let documents = [];
+const deliveryStates = ['Chưa cập nhật','Chờ giao','Đang giao','Đã giao'];
+const stateOf = d => d.huy_boi ? 'Đã hoàn' :
+  ['Nhập kho','Xuất kho'].includes(d.nhan) ? d.delivery || deliveryStates[0] : '';
 async function docLoad() {
-  const ds = await api('/phieu?limit=15');
+  documents = await api('/phieu?limit=-1');
+  drawDocs();
+}
+async function changeDelivery(id, select) {
+  select.disabled = true;
+  try {
+    await api('/phieu/'+id+'/delivery?status='+encodeURIComponent(select.value), {method:'PUT'});
+    await docLoad();
+  } catch(e) {
+    select.value = stateOf(documents.find(d=>d.id===id));
+    select.disabled = false;
+    $('#doc-ct').innerHTML=errHtml(e);
+  }
+}
+function deliveryCell(d) {
+  const state=stateOf(d);
+  if (!state || d.huy_boi) return state || '—';
+  return `<select aria-label="Giao hàng phiếu ${d.id}" onclick="event.stopPropagation()" onchange="changeDelivery(${d.id},this)">`+
+    deliveryStates.map(t=>`<option ${state===t?'selected':''}>${t}</option>`).join('')+'</select>';
+}
+function drawDocs(page=0) {
+  $('#doc-ct').innerHTML='';
+  const q=$('#doc-q').value.trim().toLowerCase(), kind=$('#doc-kind').value, state=$('#doc-state').value;
+  const rows=documents.filter(d=>(!kind || d.nhan===kind) && (!state || stateOf(d)===state) &&
+    [d.id,d.khach,d.don_hang,d.item,d.item_name,d.note,d.nhan].join(' ').toLowerCase().includes(q));
+  $('#doc-count').textContent=rows.length+' phiếu';
+  const ds=paginate(rows,page,$('#doc-pages'),drawDocs);
   $('#doc-out').innerHTML = !ds.length ? '<p class="mut">Chưa có phiếu.</p>' :
     `<table><thead><tr><th>#</th><th>Thời gian</th><th>Loại</th><th>Mã</th><th class="n">SL</th>
-    <th>Bên</th><th>Ghi chú</th><th></th></tr></thead><tbody>` +
+    <th>Khách / bên giao</th><th>Mã đơn</th><th>Giao hàng</th><th>Ghi chú</th><th></th></tr></thead><tbody>` +
     ds.map(d => `<tr onclick="docCt(${d.id})"><td class="c">${d.id}</td><td class="mut gio">${gio(d.ts)}</td>
       <td><span class="pill ${MAU_PHIEU[d.nhan] ?? ''}">${esc(d.nhan || d.type)}</span></td>
       <td class="c">${esc(d.item || '')}</td><td class="n">${d.qty != null ? num(d.qty) : ''}</td>
-      <td>${esc(d.khach || '')}</td><td class="mut">${esc(d.note || '')}</td>
+      <td>${esc(d.khach || '')}</td><td>${esc(d.don_hang)}</td><td>${deliveryCell(d)}</td><td class="mut">${esc(d.note || '')}</td>
       <td>${d.huy_boi ? `<span class="pill">đã hoàn</span>` : d.type === 'huy' ? ''
           : `<button class="x" onclick="event.stopPropagation();docHuy(${d.id})">Hoàn</button>`}</td></tr>`).join('') +
     '</tbody></table>';
@@ -641,14 +717,15 @@ async function docHuy(id) {
 
 // ---------- 5. định mức
 async function dmLoad() {
-  const ma = $('#dm-ma').value; if (!ma) return;
+  const ma = $('#dm-ma').value;
+  if (!ma) { $('#dm-out').textContent='Thêm thành phẩm trong Kho hàng để khai báo định mức.'; return; }
   try {
     const d = await api(`/bom/${encodeURIComponent(ma)}`);
     $('#dm-out').innerHTML = `<table><thead><tr><th>Thành phần</th><th>Tầng</th><th>Tên</th>
       <th>ĐVT</th><th class="n">Định mức</th><th></th></tr></thead><tbody>` +
       d.mot_cap.map(r => `<tr><td class="c">${esc(r.code)}</td><td>${chip(r.la_ma, true)}</td>
         <td>${esc(r.name)}</td><td class="mut">${esc(r.uom)}</td><td class="n">${num(r.qty)}</td>
-        <td><button class="x" onclick="dmDel('${esc(r.code)}')">Xoá</button></td></tr>`).join('') + '</tbody></table>';
+        <td><button class="x" data-code="${esc(r.code)}" onclick="dmDel(this.dataset.code)">Xoá</button></td></tr>`).join('') + '</tbody></table>';
   } catch (e) { $('#dm-out').innerHTML = errHtml(e); }
 }
 async function dmAdd() {
@@ -673,7 +750,7 @@ async function kkNap(apDung) {
   const q = `/kiem-ke?ap_dung=${apDung}&nguoi=${encodeURIComponent($('#kk-nguoi').value || '')}`;
   let d;
   try {
-    const r = await fetch(q, {method: 'POST', body: fd});
+    const r = await stockFetch(q, {method: 'POST', body: fd});
     d = await r.json();
     if (!r.ok) throw d.detail ?? d;
   } catch (e) { $('#kk-out').innerHTML = errHtml(e); return; }
@@ -720,7 +797,7 @@ async function xlNap(apDung) {
   const fd = new FormData(); fd.append('file', f);
   let d;
   try {
-    const r = await fetch('/excel?ap_dung=' + (apDung ? 'true' : 'false'), {method: 'POST', body: fd});
+    const r = await stockFetch('/excel?ap_dung=' + (apDung ? 'true' : 'false'), {method: 'POST', body: fd});
     d = await r.json();
     if (!r.ok) throw d.detail ?? d;
   } catch (e) { $('#xl-out').innerHTML = errHtml(e); return; }
