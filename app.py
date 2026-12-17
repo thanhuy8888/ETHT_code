@@ -379,7 +379,7 @@ def xuat_thang():
 
 
 class CheDoi(BaseModel):
-    them: List[Line] = Field(default_factory=list, max_length=2)
+    them: List[Line] = Field(default_factory=list, max_length=3)
     goc: str
     sl_goc: float = Field(gt=0)
     dich: str
@@ -400,14 +400,17 @@ def bang_che(c, r: CheDoi):
         raise HTTPException(400, "Các mã hàng phải khác nhau")
     for code, _ in outputs:
         check_ma(c, code)
-    goc = {x["code"]: x for x in explode(c, [(r.goc, r.sl_goc)])}
-    dich = {x["code"]: x for x in explode(c, outputs)}
+    # Định mức 1 bộ của từng mã, như cột "VN-6B 240-CU/3" trong file bảng chế.
+    dm = [{x["code"]: x for x in explode(c, [(code, 1)])} for code in [r.goc] + [o[0] for o in outputs]]
     rows = []
-    for code in sorted(goc.keys() | dich.keys()):
-        x = goc.get(code) or dich[code]
-        g = goc[code]["can_dung"] if code in goc else 0
-        d = dich[code]["can_dung"] if code in dich else 0
+    for code in sorted(set().union(*dm)):
+        x = next(d[code] for d in dm if code in d)
+        per = [d[code]["can_dung"] if code in d else 0 for d in dm]
+        g = round(per[0] * r.sl_goc, 6)
+        ra = [round(q * sl, 6) for q, (_, sl) in zip(per[1:], outputs)]
+        d = round(sum(ra), 6)
         rows.append({"code": code, "name": x["name"], "uom": x["uom"], "ton": x["ton"],
+                     "dm": per, "ra": ra,
                      "goc": g, "dich": d, "sang": min(g, d),
                      "xuat": round(max(d - g, 0), 6), "nhap": round(max(g - d, 0), 6)})
     tp = c.execute("SELECT i.code, i.name, i.uom, COALESCE(t.ton,0) ton FROM items i "
@@ -446,6 +449,19 @@ def che_doi(r: CheDoi, ap_dung: bool = False):
             c.execute("ROLLBACK")
             raise
         return {"doc_id": did, "rows": rows}
+
+
+@app.post("/che-doi/excel")
+def che_doi_excel(r: CheDoi):
+    """Bảng chế ra Excel, đúng bố cục file kho đang dùng."""
+    with closing(db()) as c:
+        rows, _ = bang_che(c, r)
+        codes = [r.goc, r.dich] + [x.ma for x in r.them]
+        names = {k: v for k, v in c.execute(
+            f"SELECT code,name FROM items WHERE code IN ({','.join('?' * len(codes))})", codes)}
+    sl = [r.sl_goc, r.sl_dich] + [x.sl for x in r.them]
+    return _xlsx(excel_io.bang_che([(k, names[k], q) for k, q in zip(codes, sl)], rows, r.ben, r.note),
+                 "bang-che.xlsx")
 
 
 @app.post("/phieu/{doc_id}/huy")

@@ -250,3 +250,76 @@ def mua_hang(ke_hoach, vat_tu) -> bytes:
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
+
+
+def bang_che(ma, rows, ben=None, note=None) -> bytes:
+    """Bảng chế theo đúng file kho: mỗi mã 3 cột (định mức 1 bộ, số bộ, tổng),
+    cuối bảng là Xuất kho (lấy thêm) và Nhập kho (trả lại), có công thức Excel.
+    ma = [(code, name, so_bo)], mã đầu là hàng gốc đem tháo."""
+    from openpyxl.styles import Border, PatternFill, Side
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "BANG CHE"
+    mau = ["FFF2CC"] + ["DDEBF7", "E2EFDA", "FCE4D6", "EDE7F6"][:len(ma) - 1]
+    n = 4 + 3 * len(ma)                       # cột cuối của khối mã
+    xc, nc, tc = n + 1, n + 2, n + 3
+    ws.cell(1, 5, "HÀNG XUẤT CHẾ (tháo ra)")
+    ws.merge_cells(start_row=1, start_column=5, end_row=1, end_column=7)
+    ws.cell(1, 8, "HÀNG CHẾ RA")
+    ws.merge_cells(start_row=1, start_column=8, end_row=1, end_column=n)
+    ws.cell(1, xc, "KHO")
+    ws.merge_cells(start_row=1, start_column=xc, end_row=1, end_column=tc)
+    head = ["STT", "MÔ TẢ", "ĐƠN VỊ", "MÃ VẬT TƯ"]
+    for code, name, _ in ma:
+        head += [code, "Số bộ", "Tổng " + code]
+    ws.append(head + ["Xuất kho (lấy thêm)", "Nhập kho (trả lại)", "Tồn kho"])
+    for i, r in enumerate(rows, 1):
+        row = i + 2
+        vals = [i, r["name"], r["uom"], r["code"]]
+        for j, (_, _, sl) in enumerate(ma):
+            col = 5 + 3 * j
+            a, b = get_column_letter(col), get_column_letter(col + 1)
+            vals += [r["dm"][j] or None, sl, f"={a}{row}*{b}{row}"]
+        goc = f"{get_column_letter(7)}{row}"
+        ra = "+".join(f"{get_column_letter(7 + 3 * j)}{row}" for j in range(1, len(ma)))
+        vals += [f"=MAX({ra}-{goc},0)", f"=MAX({goc}-({ra}),0)", r["ton"]]
+        ws.append(vals)
+    last = len(rows) + 2
+    fill = lambda h: PatternFill("solid", fgColor=h)
+    thin = Side(style="thin", color="BFBFBF")
+    for row in ws.iter_rows(min_row=1, max_row=last, max_col=tc):
+        for c in row:
+            c.border = Border(left=thin, right=thin, top=thin, bottom=thin)
+            if c.row > 2 and c.column >= 5:
+                c.number_format = "#,##0.###;-#,##0.###;;@"   # ô 0 để trống như file kho
+            if c.row <= 2:
+                c.font = Font(bold=True, color="FFFFFF" if c.row == 1 else "000000")
+                c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+            if c.column >= 5 and c.column <= n:
+                c.fill = fill(mau[(c.column - 5) // 3]) if c.row > 1 else fill("10442C")
+            elif c.column == xc and c.row > 1:
+                c.fill = fill("F8CBAD")
+                c.font = Font(bold=True, color="C00000")
+            elif c.column == nc and c.row > 1:
+                c.fill = fill("C6EFCE")
+                c.font = Font(bold=True, color="006100")
+            elif c.row == 1:
+                c.fill = fill("10442C")
+            elif c.row == 2:
+                c.fill = fill("F2F2F2")
+    for i, w in enumerate([5, 40, 8, 16] + [12, 7, 12] * len(ma) + [12, 12, 9], 1):
+        ws.column_dimensions[get_column_letter(i)].width = w
+    ws.row_dimensions[2].height = 45
+    ws.freeze_panes = "E3"
+    ws.page_setup.orientation = "landscape"
+    ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = 1, 0
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    tom = "Tháo %g %s → chế ra %s" % (ma[0][2], ma[0][0], " + ".join("%g %s" % (q, k) for k, _, q in ma[1:]))
+    ws.cell(last + 2, 2, tom).font = Font(bold=True)
+    if ben:
+        ws.cell(last + 3, 2, "Bên: " + ben)
+    if note:
+        ws.cell(last + 4, 2, "Ghi chú: " + note)
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
