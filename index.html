@@ -191,7 +191,9 @@
   .col.tra tbody tr:nth-child(even) td { background:#f3faf6 }
   .col td .c { display:block; font-size:11px; color:var(--mut) }
   .col .empty { padding:18px 16px; margin:0; color:var(--mut) }
-  details.full { margin-top:14px } details.full > summary { display:flex; align-items:center; justify-content:space-between; gap:10px; cursor:pointer; color:var(--mut); font-size:13px; font-weight:600; margin-bottom:10px }
+  details.full { margin-top:14px } details.full > summary::-webkit-details-marker { display:none }
+  details.full > summary span::before { content:"▸ "; } details.full[open] > summary span::before { content:"▾ " }
+  details.full > summary { list-style:none; display:flex; align-items:center; justify-content:space-between; gap:10px; cursor:pointer; color:var(--navy); font-size:14px; font-weight:600; margin-bottom:10px }
   .actionbar { display:grid; grid-template-columns:1fr 1.4fr auto; gap:12px; align-items:end; margin-top:16px;
                padding-top:16px; border-top:1px dashed var(--line) }
   .actionbar label input { width:100%; margin-top:4px }
@@ -230,8 +232,7 @@
 
 <section id="s-che">
   <div class="card">
-    <div class="card-h"><div><h2>Bảng chế</h2>
-      <p class="note">Tháo hàng gốc để chế hàng mới. Chọn hàng gốc và hàng cần chế, hệ thống tự tính phải <b style="color:var(--bad)">lấy thêm</b> gì từ kho và <b style="color:var(--ok)">trả lại</b> gì vào kho.</p></div></div>
+    <div class="card-h"><div><h2>Bảng chế</h2></div></div>
     <div class="pair">
       <div class="side goc"><span class="tag">Hàng gốc · tháo ra</span>
         <label>Mã<select id="cd-goc" onchange="cheDoi()"></select></label>
@@ -241,8 +242,7 @@
         <label>Số bộ<input id="cd-sldich" type="number" value="1" min="0.0001" step="any" oninput="cheDoi()"></label>
         <button class="b g" id="add-product" onclick="addProduct()">+ Thêm thành phẩm</button></div>
     </div>
-    <div class="goiy-bar"><button class="b" onclick="goiY()">💡 Gợi ý cách chia</button>
-      <span class="note">Chọn hàng gốc, số bộ và các mã muốn chế ra. Hệ thống thử mọi cách chia rồi đề xuất mỗi mã nên chế bao nhiêu bộ.</span></div>
+    <div class="goiy-bar"><button class="b" onclick="goiY()">💡 Gợi ý cách chia</button></div>
     <div id="cd-goiy" aria-live="polite"></div>
     <div id="cd-out" aria-live="polite"></div>
     <div class="actionbar">
@@ -559,7 +559,7 @@ async function cheDoi(ghi) {
             tra.map(r => `<tr>${ten(r)}<td class="n"><b>${num(r.nhap)}</b> <span class="mut">${esc(r.uom)}</span></td></tr>`).join('') +
             '</tbody></table>' : '<p class="empty">Không có gì thừa.</p>'}</div>
       </div>
-      <details class="full" open><summary>Bảng chế chi tiết (như file Excel)
+      <details class="full" ${localStorage.cheChiTiet ? 'open' : ''} ontoggle="localStorage.cheChiTiet = this.open ? 1 : ''"><summary><span>Bảng chế chi tiết</span>
         <button class="b g" onclick="event.preventDefault();cheExcel()">⬇ Tải Excel bảng chế</button></summary>
       <div class="scroll"><table class="bc"><thead>
       <tr class="grp"><th colspan="3"></th><th colspan="2" class="goc">Hàng xuất chế (tháo ra)</th>
@@ -596,14 +596,11 @@ async function goiY() {
     window.GOIY = d;
     out.innerHTML = `<div class="goiy">${d.phuong_an.map((p, i) => `<div class="pa ${p.trung ? 'trung' : ''}">
       <div class="pa-h"><b>${i + 1}. ${esc(p.ten)}</b><span>${num(p.bo)} bộ</span></div>
-      <p class="note">${esc(p.mo_ta)}</p>
       <ul>${d.dich.map((m, j) => `<li class="${p.sl[j] ? '' : 'mut'}"><span class="c">${esc(m)}</span><b>${num(p.sl[j])}</b> bộ</li>`).join('')}</ul>
       <div class="pa-f"><span class="pill ${p.lay ? "e" : "o"}">Lấy thêm ${p.lay} loại</span>
         <span class="pill o">Trả lại ${p.tra} loại</span><span class="mut">Thừa ${Math.round(p.du * 100)}%</span></div>
       ${p.trung ? '<p class="mut">Giống phương án trên.</p>' : `<button class="b g" onclick="dungPA(${i})">Dùng phương án này</button>`}
-    </div>`).join('')}</div>
-    <p class="note">Mỗi mã nếu chế riêng: ${d.dich.map((m, j) => `${esc(m)} tối đa <b>${num(d.tran[j])}</b> bộ`).join(' · ')}.
-      Thừa = tỉ lệ vật tư tháo ra không dùng tới, trung bình theo từng loại.</p>`;
+    </div>`).join('')}</div>`;
   } catch (e) { out.innerHTML = errHtml(e); }
 }
 function dungPA(i) {
