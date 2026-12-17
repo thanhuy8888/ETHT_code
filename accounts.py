@@ -36,6 +36,9 @@ def portal(stock, db_path, init, db, *, demo=False):
     # Tách hoàn toàn tài khoản dùng chung khỏi cơ sở dữ liệu của máy chủ riêng.
     registry = db_path + (".demo.accounts.db" if demo else ".accounts.db")
     public_login = {"username": "demo", "password": "ETHT-demo"} if demo else None
+    # Vercel chạy nhiều máy chủ tạm, mỗi máy một /tmp riêng: phiên demo không thể nằm trong SQLite.
+    # Mật khẩu demo đã công khai nên phiên demo dùng một khoá cố định, máy nào cũng nhận ra.
+    demo_token = digest("ETHT-demo-session") if demo else None
 
     def connect():
         return closing(sqlite3.connect(registry, isolation_level=None))
@@ -56,6 +59,9 @@ def portal(stock, db_path, init, db, *, demo=False):
     def ensure_sample(c):
         # Chỉ chạy sau khi xác thực. Không ghi đè kho đã được dùng thử.
         c.execute("BEGIN IMMEDIATE")
+        if c.execute("SELECT 1 FROM warehouses WHERE owner='demo'").fetchone():
+            c.execute("COMMIT")
+            return
         if not c.execute("SELECT 1 FROM warehouses WHERE owner='demo'").fetchone():
             path = root / (secrets.token_hex(16) + ".db")
             token = current_db.set(str(path))
@@ -75,10 +81,14 @@ def portal(stock, db_path, init, db, *, demo=False):
         path = request.url.path
         if request.method != "GET" and request.headers.get("sec-fetch-site") == "cross-site":
             return Response(status_code=403)
-        key = digest(request.cookies.get("session", ""))
+        cookie = request.cookies.get("session", "")
         with connect() as c:
-            user = c.execute("SELECT owner FROM sessions WHERE key=? AND expires>?",
-                             (key, time.time())).fetchone()
+            if demo and secrets.compare_digest(cookie, demo_token):
+                ensure_sample(c)
+                user = ("demo",)
+            else:
+                user = c.execute("SELECT owner FROM sessions WHERE key=? AND expires>?",
+                                 (digest(cookie), time.time())).fetchone()
             request.state.user = user and user[0]
             if not user and path not in ("/", "/login", "/signup") and not path.startswith("/img/"):
                 if path.startswith("/w/") and request.headers.get("accept","").startswith("text/html"):
@@ -128,10 +138,11 @@ def portal(stock, db_path, init, db, *, demo=False):
                 raise HTTPException(401, "Sai tên đăng nhập hoặc mật khẩu")
             if demo:
                 ensure_sample(c)
-            token = secrets.token_urlsafe(32)
+            token = demo_token or secrets.token_urlsafe(32)
             c.execute("DELETE FROM sessions WHERE expires<=? OR key=?",
                       (time.time(), digest(request.cookies.get("session",""))))
-            c.execute("INSERT INTO sessions VALUES(?,?,?)", (digest(token), name, time.time()+TTL))
+            if not demo:
+                c.execute("INSERT INTO sessions VALUES(?,?,?)", (digest(token), name, time.time()+TTL))
         response.set_cookie("session", token, httponly=True, samesite="lax", max_age=TTL,
                             secure=request.url.scheme == "https" or bool(os.getenv("VERCEL")))
         return {"username": name}
@@ -139,7 +150,7 @@ def portal(stock, db_path, init, db, *, demo=False):
     @app.post("/logout")
     def logout(request: Request, response: Response):
         with connect() as c:
-            c.execute("DELETE FROM sessions WHERE key=?", (digest(request.cookies["session"]),))
+            c.execute("DELETE FROM sessions WHERE key=?", (digest(request.cookies.get("session", "")),))
         response.delete_cookie("session")
         return {"ok": True}
 
