@@ -29,10 +29,12 @@ def digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def portal(stock, db_path, init, db):
+def portal(stock, db_path, init, db, *, demo=False):
     app = FastAPI()
     root = Path(db_path).parent
-    registry = db_path + ".accounts.db"
+    # Tách hoàn toàn tài khoản dùng chung khỏi cơ sở dữ liệu của máy chủ riêng.
+    registry = db_path + (".demo.accounts.db" if demo else ".accounts.db")
+    public_login = {"username": "demo", "password": "ETHT-demo"} if demo else None
 
     def connect():
         return closing(sqlite3.connect(registry, isolation_level=None))
@@ -44,6 +46,28 @@ def portal(stock, db_path, init, db):
         CREATE TABLE IF NOT EXISTS warehouses(
             id INTEGER PRIMARY KEY, owner TEXT, name TEXT, file TEXT UNIQUE, UNIQUE(owner,name));
         """)
+
+        if demo and not c.execute("SELECT 1 FROM users WHERE name='demo'").fetchone():
+            salt = secrets.token_bytes(16)
+            hashed = hashlib.pbkdf2_hmac("sha256", public_login["password"].encode(), salt, 600000)
+            c.execute("INSERT OR IGNORE INTO users VALUES('demo',?,?)", (salt, hashed))
+
+    def ensure_sample(c):
+        # Chỉ chạy sau khi xác thực. Không ghi đè kho đã được dùng thử.
+        c.execute("BEGIN IMMEDIATE")
+        if not c.execute("SELECT 1 FROM warehouses WHERE owner='demo'").fetchone():
+            path = root / (secrets.token_hex(16) + ".db")
+            token = current_db.set(str(path))
+            try:
+                import seed
+                init(str(path))
+                with closing(db()) as stock_db:
+                    seed.nap_demo(stock_db)
+                c.execute("INSERT INTO warehouses(owner,name,file) VALUES('demo',?,?)",
+                          ("Kho mẫu ETHT", path.name))
+            finally:
+                current_db.reset(token)
+        c.execute("COMMIT")
 
     @app.middleware("http")
     async def access(request: Request, call_next):
@@ -58,7 +82,8 @@ def portal(stock, db_path, init, db):
             if not user and path not in ("/", "/login", "/signup"):
                 if path.startswith("/w/") and request.headers.get("accept","").startswith("text/html"):
                     return RedirectResponse("/")
-                return JSONResponse({"detail":"Phiên đã hết hạn"}, 401)
+                return JSONResponse({"detail":"Phiên đã hết hạn", "demo": public_login}, 401,
+                                    headers={"Cache-Control": "no-store"})
         response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
         return response
@@ -85,6 +110,8 @@ def portal(stock, db_path, init, db):
     @app.post("/login")
     @app.post("/signup")
     def authenticate(data: Credentials, request: Request, response: Response):
+        if demo and request.url.path == "/signup":
+            raise HTTPException(403, "Bản demo chỉ dùng tài khoản có sẵn")
         name = data.username.lower()
         with connect() as c:
             row = c.execute("SELECT salt,password FROM users WHERE name=?", (name,)).fetchone()
@@ -98,6 +125,8 @@ def portal(stock, db_path, init, db):
                     raise HTTPException(409, "Tên đăng nhập đã được sử dụng")
             elif not row or not secrets.compare_digest(hashed, row[1]):
                 raise HTTPException(401, "Sai tên đăng nhập hoặc mật khẩu")
+            if demo:
+                ensure_sample(c)
             token = secrets.token_urlsafe(32)
             c.execute("DELETE FROM sessions WHERE expires<=? OR key=?",
                       (time.time(), digest(request.cookies.get("session",""))))
@@ -119,7 +148,7 @@ def portal(stock, db_path, init, db):
             rows = c.execute("SELECT id,name FROM warehouses WHERE owner=? ORDER BY name",
                              (request.state.user,)).fetchall()
         return {"username": request.state.user, "list": [dict(id=i,name=n) for i,n in rows],
-                "temporary": bool(os.getenv("VERCEL"))}
+                "temporary": bool(os.getenv("VERCEL")), "demo": demo}
 
     @app.post("/warehouses")
     def create(data: Warehouse, request: Request):

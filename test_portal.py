@@ -44,3 +44,34 @@ with tempfile.TemporaryDirectory() as tmp:
     assert client.post("/login", json=credentials).is_success
     assert client.get(base+"items").json() == before
     print("OK — tài khoản, phân quyền, giao hàng, chế 3 mã và hoàn phiếu")
+
+    from fastapi import FastAPI
+    from accounts import portal
+
+    def demo_client(path):
+        stock = FastAPI()
+
+        @stock.get("/items")
+        def items():
+            return app.items()
+
+        return TestClient(portal(stock, path, app.init, app.db, demo=True),
+                          base_url="https://testserver")
+
+    assert client.get("/warehouses").json()["demo"] is False
+    for instance in ("one", "two"):
+        path = os.path.join(tmp, instance+".db")
+        guest = demo_client(path)
+        login = guest.get("/warehouses").json()["demo"]
+        assert guest.post("/signup", json=credentials).status_code == 403
+        assert guest.post("/login", json=credentials).status_code == 401
+        assert guest.post("/login", json=login).is_success
+        stores = guest.get("/warehouses").json()["list"]
+        assert len(stores) == 1 and stores[0]["name"] == "Kho mẫu ETHT"
+        assert len(guest.get("/w/1/items").json()) == len(items)
+        assert guest.post("/logout").is_success
+        assert guest.get("/w/1/items").status_code == 401
+        guest = demo_client(path)
+        assert guest.post("/login", json=login).is_success
+        assert guest.get("/warehouses").json()["list"] == stores
+    print("OK — tài khoản mẫu trên hai máy chủ tạm, đăng xuất và đăng nhập lại")

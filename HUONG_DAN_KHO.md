@@ -29,3 +29,9 @@ python test_portal.py
 ```
 
 Bảng chế cộng nhu cầu vật tư của tối đa ba thành phẩm theo định mức từng mã. Nhập số bộ gốc và số bộ cần chế. Hệ thống tính phần dùng lại, phần cần xuất thêm và phần nhập lại. Kiểm tra tồn trước khi ghi. Trạng thái giao hàng được cập nhật thủ công trên từng phiếu nhập hoặc xuất và không làm thay đổi tồn kho.
+
+## Bản demo Vercel
+
+Khi có biến VERCEL và chưa đặt KHO_DB, ứng dụng tạo sẵn tài khoản công khai trong SQLite riêng và điền sẵn thông tin đăng nhập. Đăng ký bị vô hiệu hóa. Lần đăng nhập đầu tiên tạo Kho mẫu ETHT. Mọi người dùng thử dùng chung dữ liệu trên cùng một instance. Không nhập dữ liệu thật. Khi instance thay đổi, cần đăng nhập lại và kho có thể trở về dữ liệu mẫu.
+
+Máy chủ riêng chạy không có biến VERCEL sẽ dùng luồng tài khoản riêng. Không chuyển file .demo.accounts.db hoặc kho demo sang dữ liệu vận hành.

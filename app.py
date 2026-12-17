@@ -792,4 +792,4 @@ def delivery(doc_id: int, status: Literal["Chưa cập nhật", "Chờ giao", "�
     return {"ok": True}
 
 
-app = portal(app, DB, init, db)
+app = portal(app, DB, init, db, demo=TREN_VERCEL and not os.getenv("KHO_DB"))
