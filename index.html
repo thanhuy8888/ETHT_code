@@ -267,12 +267,13 @@
   @keyframes toastRa { to{opacity:0; transform:translateX(40px)} }
   /* tổng quan */
   .tile small { display:block; font-size:12px; color:var(--mut); margin-top:2px }
-  .tile .ico { position:absolute; right:14px; top:12px; font-size:22px; opacity:.85 }
+  .tile[data-go] { cursor:pointer } .tile[data-go]:focus-visible { outline:2px solid var(--acc); outline-offset:2px }
+  .tile[data-go] small::after { content:' · Xem ›'; color:var(--acc); font-weight:600 }
   .tile.t::after { background:var(--teal) } .tile.t b { color:var(--teal) }
   .qas { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:18px }
   .qa { display:flex; align-items:center; gap:12px; padding:14px 16px; border-radius:var(--r); border:1px solid var(--line);
         background:rgba(255,255,255,.9); cursor:pointer; font:inherit; font-weight:600; color:var(--ink); text-align:left }
-  .qa i { font-style:normal; width:38px; height:38px; border-radius:10px; display:grid; place-items:center; font-size:18px; color:#fff; flex:none }
+  .qa i { width:5px; height:36px; border-radius:3px; flex:none }
   .qa small { display:block; font-weight:400; color:var(--mut); font-size:12px }
   .chart { display:flex; align-items:flex-end; gap:6px; height:200px; padding:8px 4px 0; border-bottom:1px solid var(--line) }
   .chart .ngay { flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; height:100%; justify-content:flex-end; min-width:0 }
@@ -308,7 +309,7 @@
   @media(max-width:650px){ .ct-info { grid-template-columns:1fr 1fr } .cb { grid-template-columns:1fr auto }
     .cb > div:nth-child(2) { grid-column:1/-1; order:3 }
     .tiles { grid-template-columns:1fr 1fr; gap:10px } .tile { padding:12px 14px } .tile b { font-size:22px }
-    .tile:nth-child(2) { grid-column:span 2; order:-1 } .tile .ico { font-size:18px } .chart { height:160px } }
+    .tile:nth-child(2) { grid-column:span 2; order:-1 } .chart { height:160px } }
   /* vận chuyển */
   .don { border:1px solid var(--line); border-radius:10px; margin-bottom:10px; overflow:hidden }
   .don-h { display:flex; gap:10px; align-items:center; padding:10px 14px; background:var(--slate-bg); flex-wrap:wrap }
@@ -327,7 +328,7 @@
   .quyen .y { color:var(--ok); font-weight:700 } .quyen .n0 { color:#c3ccd2 }
   .banner { background:var(--warn-bg); color:var(--warn); border:1px solid var(--goc-line); border-radius:10px;
             padding:10px 14px; margin-bottom:16px; font-weight:500 }
-  body.ro .ghi { display:none !important }
+  body.ro .ghi, body.tk .ql { display:none !important }
   /* bắt đầu nhanh + tour */
   .bd { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:10px }
   .bd button { text-align:left; border:1px solid var(--line); background:#fff; border-radius:10px; padding:10px 12px;
@@ -370,11 +371,11 @@
     <div class="tien"><span id="bd-tien" style="width:0"></span></div><div class="bd" id="bd"></div></div>
   <div class="tiles" id="tq-tiles"></div>
   <div class="qas">
-    <button class="qa" onclick="moPhieu('nhap')"><i style="background:var(--ok)">↓</i><span>Nhập kho<small>Ghi phiếu nhập</small></span></button>
-    <button class="qa" onclick="moPhieu('xuat')"><i style="background:var(--bad)">↑</i><span>Xuất kho<small>Trừ theo định mức</small></span></button>
-    <button class="qa" onclick="go('che')"><i style="background:var(--warn)">⇄</i><span>Bảng chế<small>Tháo 1 mã, chế ra mã khác</small></span></button>
-    <button class="qa" onclick="go('xl')"><i style="background:var(--violet)">✓</i><span>Kiểm kê<small>Đếm thực tế, chốt sổ</small></span></button>
-    <button class="qa" onclick="go('vc')"><i style="background:var(--teal)">🚚</i><span>Vận chuyển<small>Gom phiếu theo đơn, xếp chuyến</small></span></button>
+    <button class="qa" onclick="moPhieu('nhap')"><i style="background:var(--ok)"></i><span>Nhập kho<small>Ghi phiếu nhập</small></span></button>
+    <button class="qa" onclick="moPhieu('xuat')"><i style="background:var(--bad)"></i><span>Xuất kho<small>Trừ theo định mức</small></span></button>
+    <button class="qa" onclick="go('che')"><i style="background:var(--warn)"></i><span>Bảng chế<small>Tháo 1 mã, chế ra mã khác</small></span></button>
+    <button class="qa" onclick="go('xl')"><i style="background:var(--violet)"></i><span>Kiểm kê<small>Đếm thực tế, chốt sổ</small></span></button>
+    <button class="qa" onclick="go('vc')"><i style="background:var(--teal)"></i><span>Vận chuyển<small>Gom phiếu theo đơn, xếp chuyến</small></span></button>
   </div>
   <div class="grid2">
     <div class="card"><div class="card-h"><h2>Phiếu nhập / xuất 14 ngày</h2>
@@ -400,7 +401,7 @@
         <label>Số bộ<input id="cd-sldich" type="number" value="1" min="0.0001" step="any" oninput="cheDoi()"></label>
         <button class="b g" id="add-product" onclick="addProduct()">+ Thêm thành phẩm</button></div>
     </div>
-    <div class="goiy-bar"><button class="b" onclick="goiY()">💡 Gợi ý cách chia</button></div>
+    <div class="goiy-bar"><button class="b" onclick="goiY()">Gợi ý cách chia</button></div>
     <div id="cd-goiy" aria-live="polite"></div>
     <div id="cd-out" aria-live="polite"></div>
     <div class="actionbar">
@@ -465,17 +466,19 @@
 <div class="row">
 <input type="search" id="doc-q" style="flex:1;min-width:210px" placeholder="Khách hàng, mã đơn, mặt hàng, ghi chú…" aria-label="Tìm phiếu" oninput="drawDocs()">
 <select id="doc-kind" aria-label="Loại phiếu" onchange="drawDocs()"><option value="">Tất cả loại phiếu</option><option>Nhập kho</option><option>Xuất kho</option><option>Chuyển kho đi</option><option>Chuyển kho đến</option></select>
+<select id="doc-ngay" aria-label="Thời gian" onchange="drawDocs()"><option value="">Mọi ngày</option><option value="homnay">Hôm nay</option><option value="7">7 ngày qua</option><option value="30">30 ngày qua</option></select>
 <select id="doc-state" aria-label="Trạng thái" onchange="drawDocs()"><option value="">Tất cả trạng thái</option><option>Chưa cập nhật</option><option>Chờ giao</option><option>Đang giao</option><option>Đã giao</option><option>Đã hoàn</option></select>
 </div><p class="mut" id="doc-count"></p><div id="doc-out"></div><div id="doc-pages"></div><div id="doc-ct"></div>
 </div>
 
   <div class="card">
-    <div class="card-h"><h2>Tồn kho</h2><a class="b g" href="/bao-cao/excel">⬇ Excel</a></div>
+    <div class="card-h"><h2>Tồn kho</h2><a class="b g" href="/bao-cao/excel">Tải Excel</a></div>
     <div class="row">
       <input type="search" id="tk-q" placeholder="Tìm mã, tên hoặc vị trí…  (phím /)" aria-label="Tìm" oninput="tkDraw(0)" style="flex:1;max-width:360px">
       <select id="tk-loai" aria-label="Loại" onchange="tkDraw(0)">
         <option value="">Tất cả</option><option value="ma">Thành phẩm</option><option value="vattu">Nguyên liệu</option>
-        <option value="canh">⚠ Sắp hết / hết</option></select>
+        <option value="canh">Sắp hết hoặc hết</option><option value="sap">Sắp hết (dưới mức tối thiểu)</option>
+        <option value="het">Hết hàng (vật tư tồn 0)</option><option value="gia">Có giá trị tồn</option></select>
     </div>
     <div class="split"><div><div id="tk-table"></div><div id="tk-pages"></div></div>
       <div class="ct"><div id="ma-ct"></div></div></div>
@@ -486,7 +489,7 @@
     <div class="row" style="margin-top:14px"><select id="xt-thang" aria-label="Tháng" onchange="xtDraw()"></select></div>
     <div id="xt-out"></div></details>
 
-  <details class="card ghi"><summary>Thêm mã mới</summary>
+  <details class="card ghi ql"><summary>Thêm mã mới</summary>
     <div class="form" style="margin-top:14px">
       <label>Mã<input id="it-code" placeholder="VT009"></label>
       <label class="w2">Tên<input id="it-name" placeholder="Tên vật tư"></label>
@@ -524,7 +527,7 @@
       Tải file về, kho điền số lượng định mức và tồn kho vào, rồi nạp lại.
       File tải về đã có sẵn dữ liệu hiện tại — sửa trên đó, không phải gõ lại từ đầu.</p>
     <div class="row">
-      <a class="b" href="/excel">⬇ 1. Tải file Excel</a>
+      <a class="b" href="/excel">1. Tải file Excel</a>
       <input id="xl-file" type="file" accept=".xlsx">
       <button class="b g" onclick="xlNap(false)">2. Kiểm tra</button>
     </div>
@@ -604,6 +607,13 @@
       <select id="don-tt" aria-label="Trạng thái đơn" onchange="donDraw()"><option value="">Tất cả trạng thái</option><option value="mo">Đang mở</option>
         <option value="tre">Trễ hạn</option><option>Chưa thực hiện</option><option>Đang thực hiện</option><option>Hoàn thành</option><option>Đã hủy</option></select></div>
     <div id="don-list"></div><div id="don-pages"></div><div id="don-ct"></div></div>
+  <div class="card" id="nc-card"><div class="card-h"><h2>Nhu cầu vật tư</h2>
+      <button class="b ghi" id="nc-btn" onclick="ncTaoDon()" disabled>Tạo đơn mua theo đề xuất</button></div>
+    <p class="mut" style="margin-top:-6px">Bóc định mức phần còn phải giao của các đơn bán đang mở (thành phẩm có sẵn được dùng trước),
+      so với tồn kho và hàng đang về từ đơn mua. Đề xuất mua bù cả phần thiếu và mức tồn tối thiểu.</p>
+    <div class="row"><select id="nc-loc" aria-label="Lọc nhu cầu" onchange="ncDraw()"><option value="thieu">Chỉ mã thiếu cho đơn</option>
+      <option value="de_xuat">Mã cần mua (gồm tồn tối thiểu)</option><option value="">Tất cả mã có nhu cầu</option></select></div>
+    <div id="nc-out"></div><div id="nc-pages"></div></div>
 </section>
 
 <section id="s-ck">
@@ -626,8 +636,12 @@
         <button class="b" onclick="doiMk()">Đổi mật khẩu</button></div><div id="pw-out"></div></div>
     <div class="card"><h2>Phân quyền theo vai trò</h2>
       <table class="quyen"><thead><tr><th>Chức năng</th><th>Chủ kho</th><th>Quản lý</th><th>Thủ kho</th><th>Chỉ xem</th></tr></thead><tbody>
-      <tr><td>Xem tồn kho, phiếu, báo cáo</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr><tr><td>Tính thử chế / gợi ý / kế hoạch</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr><tr><td>Nhập, xuất, chế mã, hoàn phiếu</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="n0">—</td></tr><tr><td>Xếp chuyến, cập nhật giao hàng</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="n0">—</td></tr><tr><td>Kiểm kê, nạp Excel, sửa danh mục</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="n0">—</td></tr><tr><td>Thêm / đổi vai trò người dùng</td><td class="y">✓</td><td class="y">✓</td><td class="n0">—</td><td class="n0">—</td></tr><tr><td>Xóa kho, đổi tên kho</td><td class="y">✓</td><td class="n0">—</td><td class="n0">—</td><td class="n0">—</td></tr></tbody></table></div>
+      <tr><td>Xem tồn kho, phiếu, đơn hàng, báo cáo</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr><tr><td>Tính thử chế, nhu cầu vật tư, kế hoạch</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr><tr><td>Nhập, xuất, chế mã, chuyển kho</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="n0">—</td></tr><tr><td>Tạo đơn hàng, xếp chuyến, cập nhật giao hàng</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="n0">—</td></tr><tr><td>Hoàn phiếu, hủy đơn hàng</td><td class="y">✓</td><td class="y">✓</td><td class="n0">—</td><td class="n0">—</td></tr><tr><td>Sửa danh mục, giá, định mức</td><td class="y">✓</td><td class="y">✓</td><td class="n0">—</td><td class="n0">—</td></tr><tr><td>Chốt kiểm kê, nạp Excel vào kho</td><td class="y">✓</td><td class="y">✓</td><td class="n0">—</td><td class="n0">—</td></tr><tr><td>Thêm người dùng, đổi vai trò</td><td class="y">✓</td><td class="y">✓</td><td class="n0">—</td><td class="n0">—</td></tr><tr><td>Đổi tên kho</td><td class="y">✓</td><td class="y">✓</td><td class="n0">—</td><td class="n0">—</td></tr><tr><td>Xóa kho</td><td class="y">✓</td><td class="n0">—</td><td class="n0">—</td><td class="n0">—</td></tr></tbody></table></div>
   </div>
+  <div class="card" id="kho-card"><div class="card-h"><h2>Thông tin kho</h2><span class="mut" id="kho-chu"></span></div>
+    <div class="form"><label class="w2">Tên kho<input id="kho-ten" maxlength="80"></label>
+      <button class="b" id="kho-luu" onclick="khoDoiTen()">Đổi tên</button>
+      <button class="b r" id="kho-xoa" onclick="khoXoa()">Xóa kho</button></div><div id="kho-out"></div></div>
   <div class="card"><div class="card-h"><h2>Người dùng trong kho</h2><span class="mut" id="nd-n"></span></div>
     <div class="form" id="nd-form" hidden style="margin-bottom:14px">
       <label>Tên đăng nhập<input id="nd-user" maxlength="80" autocomplete="off" placeholder="thukho.lan"></label>
@@ -809,7 +823,7 @@ async function cheDoi(ghi) {
             '</tbody></table>' : '<p class="empty">Không có gì thừa.</p>'}</div>
       </div>
       <details class="full" ${localStorage.cheChiTiet ? 'open' : ''} ontoggle="localStorage.cheChiTiet = this.open ? 1 : ''"><summary><span>Bảng chế chi tiết</span>
-        <button class="b g" onclick="event.preventDefault();cheExcel()">⬇ Tải Excel bảng chế</button></summary>
+        <button class="b g" onclick="event.preventDefault();cheExcel()">Tải Excel bảng chế</button></summary>
       <div class="scroll"><table class="bc"><thead>
       <tr class="grp"><th colspan="3"></th><th colspan="2" class="goc">Hàng xuất chế (tháo ra)</th>
         <th colspan="${2 * ma.length}" class="dich">Hàng chế ra</th><th colspan="3" class="kho">Kho</th></tr>
@@ -924,13 +938,24 @@ async function tong() {
 
 // ---------- kho: tồn kho + tạo phiếu
 async function khoLoad() { ITEMS = await api('/items'); tkDraw(); }
+async function xemTon(loai) {
+  go('kho'); $('#tk-q').value = ''; $('#tk-loai').value = loai;
+  await khoLoad(); tkDraw(0);
+  $('#tk-table').scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+async function xemPhieu(ngay) {
+  go('kho'); $('#doc-q').value = ''; $('#doc-kind').value = $('#doc-state').value = ''; $('#doc-ngay').value = ngay;
+  await docLoad(); $('#doc-out').scrollIntoView({behavior: 'smooth', block: 'start'});
+}
 let tkPage = 0, maChon = '', ctReq = 0;
 function tkDraw(page) {
   if (page !== undefined) tkPage = page;
   const q = $('#tk-q').value.trim().toLowerCase(), loai = $('#tk-loai').value;
-  const rows = ITEMS.filter(i => (!loai || (loai === 'canh' ? canhBao(i) : i.kind === loai)) &&
+  const LOC = {canh: canhBao, sap: i => i.min_ton > 0 && i.ton > 0 && i.ton < i.min_ton, het: i => i.kind === 'vattu' && i.ton <= 0,
+               gia: i => i.ton > 0 && i.gia > 0};
+  const rows = ITEMS.filter(i => (!loai || (LOC[loai] ? LOC[loai](i) : i.kind === loai)) &&
       [i.code, i.name, i.vi_tri].join(' ').toLowerCase().includes(q))
-    .sort((a, b) => (a.kind === 'ma' ? 0 : 1) - (b.kind === 'ma' ? 0 : 1));
+    .sort(loai === 'gia' ? (a, b) => b.ton * b.gia - a.ton * a.gia : (a, b) => (a.kind === 'ma' ? 0 : 1) - (b.kind === 'ma' ? 0 : 1));
   const group = paginate(rows, tkPage, $('#tk-pages'), n => tkDraw(n));
   const t = $('#tk-table');
   t.innerHTML = !ITEMS.length ? '<p>Kho trống. <button class="b g" onclick="go(\'xl\')">Nạp Excel</button> hoặc mở mục Thêm mã mới bên dưới.</p>' : !group.length ? '<p class="mut">Không tìm thấy mã.</p>' :
@@ -985,7 +1010,7 @@ async function maCt(code) {
       <label>Tồn tối thiểu<input id="ct-min" type="number" min="0" step="any" value="${item.min_ton ?? ''}" placeholder="—"></label>
       <label>Đơn giá (đ)<input id="ct-gia" type="number" min="0" step="any" value="${item.gia ?? ''}" placeholder="—"></label>
       <label>Vị trí<input id="ct-vt" maxlength="60" value="${esc(item.vi_tri ?? '')}" placeholder="Kệ A-01"></label>
-      <button class="b g" onclick="luuInfo('${esc(code)}')">Lưu</button></div>
+      <button class="b g ghi ql" onclick="luuInfo('${esc(code)}')">Lưu</button></div>
     ${item.co_bom ? `<div class="ct-h" style="margin-top:4px"><h3 style="margin:0">Linh kiện</h3>
       <label>Số bộ<input id="ct-sl" type="number" value="1" min="0.0001" step="any"></label></div><div id="ct-bom"></div>` : ''}
     <h3>Thẻ kho <span class="mut" style="font-weight:400">· 15 lần gần nhất</span></h3>
@@ -1069,8 +1094,9 @@ function deliveryCell(d) {
 }
 function drawDocs(page=0) {
   $('#doc-ct').innerHTML='';
-  const q=$('#doc-q').value.trim().toLowerCase(), kind=$('#doc-kind').value, state=$('#doc-state').value;
-  const rows=documents.filter(d=>(!kind || d.nhan===kind) && (!state || stateOf(d)===state) &&
+  const q=$('#doc-q').value.trim().toLowerCase(), kind=$('#doc-kind').value, state=$('#doc-state').value, ngay=$('#doc-ngay').value;
+  const tu = ngay === 'homnay' ? new Date().toLocaleDateString('sv') : ngay ? new Date(Date.now() - (ngay - 1) * 864e5).toLocaleDateString('sv') : '';
+  const rows=documents.filter(d=>(!kind || d.nhan===kind) && (!state || stateOf(d)===state) && (!tu || d.ts.slice(0, 10) >= tu) &&
     [d.id,d.khach,d.don_hang,d.item,d.item_name,d.note,d.nhan,d.nguoi].join(' ').toLowerCase().includes(q));
   $('#doc-count').textContent=rows.length+' phiếu';
   const ds=paginate(rows,page,$('#doc-pages'),drawDocs);
@@ -1082,13 +1108,13 @@ function drawDocs(page=0) {
       <td class="c">${esc(d.item || '')}</td><td class="n">${d.qty != null ? num(d.qty) : ''}</td>
       <td>${esc(d.khach || '')}</td><td>${esc(d.don_hang)}</td><td>${deliveryCell(d)}</td><td class="mut">${esc(d.nguoi || '')}</td><td class="mut">${esc(d.note || '')}</td>
       <td>${d.huy_boi ? `<span class="pill">đã hoàn</span>` : d.type === 'huy' || d.nhan?.startsWith('Chuyển kho') ? ''
-          : `<button class="x" onclick="event.stopPropagation();docHuy(${d.id})">Hoàn</button>`}</td></tr>`).join('') +
+          : `<button class="x ql" onclick="event.stopPropagation();docHuy(${d.id})">Hoàn</button>`}</td></tr>`).join('') +
     '</tbody></table>';
 }
 async function docCt(id) {
   const d = await api('/phieu/' + id);
   $('#doc-ct').innerHTML = `<div class="card-h" style="margin:18px 0 6px"><h3 style="margin:0">Chi tiết phiếu #${id}</h3>
-      <button class="b g" onclick="inPhieu(${id})">🖨 In phiếu</button></div>
+      <button class="b g" onclick="inPhieu(${id})">In phiếu</button></div>
     <table><thead><tr><th>Vật tư</th><th>Tên</th><th>ĐVT</th><th class="n">Phát sinh</th></tr></thead><tbody>` +
     d.dong.map(r => `<tr><td class="c">${esc(r.code)}</td><td>${esc(r.name)}</td><td class="mut">${esc(r.uom)}</td>
       <td class="n ${r.qty < 0 ? 'dn' : 'up'}">${r.qty > 0 ? '+' : ''}${num(r.qty)}</td></tr>`).join('') +
@@ -1222,6 +1248,16 @@ async function itAdd() {
 }
 
 // ---------- tổng quan
+// thẻ số liệu: [màu, giá trị, tiêu đề, dòng phụ, hành động khi bấm, định dạng]
+function veTiles(el, tiles) {
+  el.innerHTML = tiles.map(([c, , t, sub, f], n) => `<div class="tile ${c}" data-n="${n}" ${f ? 'data-go role="button" tabindex="0"' : ''}>
+    <span>${t}</span><b>0</b><small>${sub}</small></div>`).join('');
+  el.querySelectorAll('.tile').forEach((d, n) => {
+    const f = tiles[n][4];
+    if (f) { d.onclick = f; d.onkeydown = e => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), f()); }
+    countUp(d.querySelector('b'), tiles[n][1] || 0, tiles[n][5]);
+  });
+}
 function countUp(el, v, fmt = num) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = fmt(v); return; }
   const t0 = performance.now(), T = 800;
@@ -1233,16 +1269,13 @@ async function tqLoad() {
   let d;
   try { [d] = await Promise.all([api('/tong-quan'), toiSan, nguoiSan]); } catch (e) { $('#tq-tiles').innerHTML = errHtml(e); return; }
   const k = d.chi_so;
-  const tiles = [['', '📦', k.so_ma, 'Mặt hàng', `${k.so_vattu} vật tư · ${k.so_tp} thành phẩm`],
-    ['g', '💰', k.gia_tri, 'Giá trị tồn kho', 'theo đơn giá đã khai', v => Math.round(v).toLocaleString('vi-VN') + ' đ'],
-    ['w', '⚠️', k.sap_het, 'Sắp hết', 'dưới mức tồn tối thiểu'],
-    ['d', '⛔', k.het, 'Hết hàng', 'vật tư tồn bằng 0'],
-    ['t', '🚚', k.cho_xep, 'Đơn chờ xếp chuyến', `${k.chuyen_mo} chuyến đang mở`],
-    ['', '🧾', k.phieu_hom_nay, 'Phiếu hôm nay', new Date().toLocaleDateString('vi-VN')]];
-  $('#tq-tiles').innerHTML = tiles.map(([c, i, , t, sub], n) =>
-    `<div class="tile ${c}"><span class="ico">${i}</span><span>${t}</span><b data-n="${n}">0</b><small>${sub}</small></div>`).join('');
+  veTiles($('#tq-tiles'), [['', k.so_ma, 'Mặt hàng', `${k.so_vattu} vật tư · ${k.so_tp} thành phẩm`, () => xemTon('')],
+    ['g', k.gia_tri, 'Giá trị tồn kho', 'theo đơn giá đã khai', () => xemTon('gia'), v => Math.round(v).toLocaleString('vi-VN') + ' đ'],
+    ['w', k.sap_het, 'Sắp hết', 'dưới mức tồn tối thiểu', () => xemTon('sap')],
+    ['d', k.het, 'Hết hàng', 'vật tư tồn bằng 0', () => xemTon('het')],
+    ['t', k.cho_xep, 'Đơn chờ xếp chuyến', `${k.chuyen_mo} chuyến đang mở`, () => go('vc')],
+    ['', k.phieu_hom_nay, 'Phiếu hôm nay', new Date().toLocaleDateString('vi-VN'), () => xemPhieu('homnay')]]);
   batDau(k);
-  tiles.forEach((x, n) => countUp($(`#tq-tiles b[data-n="${n}"]`), x[2] || 0, x[5]));
 
   const max = Math.max(1, ...d.bieu_do.flatMap(r => [r.nhap, r.xuat]));
   $('#tq-chart').innerHTML = `<div class="chart">${d.bieu_do.map((r, n) => `<div class="ngay" title="${r.d.slice(8)}/${r.d.slice(5, 7)}: ${r.nhap} nhập, ${r.xuat} xuất">
@@ -1326,7 +1359,8 @@ const QUAN_LY = () => ['chu', 'quan_ly'].includes(TOI.role);
 const toiSan = api('/toi').then(d => {
   TOI = d;
   document.body.classList.toggle('ro', d.role === 'xem');
-  if (d.role === 'xem') $('#ro-banner').innerHTML = `<div class="banner">👁 Bạn đang dùng kho với vai trò <b>Chỉ xem</b>: xem và tính thử được, không ghi phiếu.</div>`;
+  document.body.classList.toggle('tk', d.role === 'thu_kho');
+  if (d.role === 'xem') $('#ro-banner').innerHTML = `<div class="banner">Bạn đang dùng kho với vai trò <b>Chỉ xem</b>: xem và tính thử được, không ghi phiếu.</div>`;
   return d;
 }).catch(() => TOI);
 
@@ -1347,17 +1381,45 @@ async function donNap() {
   }
   return DONS;
 }
+let NC = null;
 async function donLoad() {
-  try { await Promise.all([donNap(), load()]); } catch (e) { $('#don-list').innerHTML = errHtml(e); return; }
+  try { [, , NC] = await Promise.all([donNap(), load(), api('/nhu-cau')]); } catch (e) { $('#don-list').innerHTML = errHtml(e); return; }
   const mo = DONS.filter(moDon), tre = DONS.filter(d => d.tre_han);
-  const tiles = [['t', '📑', mo.length, 'Đơn đang mở', `${mo.filter(d => d.loai === 'ban').length} bán · ${mo.filter(d => d.loai === 'mua').length} mua`],
-    ['d', '⏰', tre.length, 'Trễ hạn', 'quá hạn mà chưa xong'],
-    ['g', '✅', DONS.filter(d => d.trang_thai === 'Hoàn thành').length, 'Hoàn thành', `trên ${DONS.length} đơn`]];
-  $('#don-tiles').innerHTML = tiles.map(([c, i, v, t, sub]) =>
-    `<div class="tile ${c}"><span class="ico">${i}</span><span>${t}</span><b>${v}</b><small>${sub}</small></div>`).join('');
+  const loc = tt => () => { $('#don-tt').value = tt; donDraw(); $('#don-list').scrollIntoView({behavior: 'smooth', block: 'start'}); };
+  veTiles($('#don-tiles'), [['t', mo.length, 'Đơn đang mở', `${mo.filter(d => d.loai === 'ban').length} bán · ${mo.filter(d => d.loai === 'mua').length} mua`, loc('mo')],
+    ['d', tre.length, 'Trễ hạn', 'quá hạn mà chưa xong', loc('tre')],
+    ['w', NC?.dong.filter(x => x.thieu > 1e-9).length, 'Vật tư thiếu', 'cho các đơn bán đang mở',
+      () => $('#nc-card').scrollIntoView({behavior: 'smooth', block: 'start'})],
+    ['g', DONS.filter(d => d.trang_thai === 'Hoàn thành').length, 'Hoàn thành', `trên ${DONS.length} đơn`, loc('Hoàn thành')]]);
   if (!$('#don-ngay').value) $('#don-ngay').value = new Date().toLocaleDateString('sv');
   if (!$('#don-dong').children.length) donDong();
-  donDraw();
+  donDraw(); ncDraw();
+}
+function ncDraw(page = 0) {
+  const loc = $('#nc-loc').value, ds = NC.dong.filter(x => !loc || x[loc] > 1e-9);
+  const mua = NC.dong.filter(x => x.de_xuat > 1e-9);
+  $('#nc-btn').disabled = !mua.length;
+  $('#nc-btn').textContent = mua.length ? `Tạo đơn mua ${mua.length} mã theo đề xuất` : 'Không cần mua thêm';
+  const trang = paginate(ds, page, $('#nc-pages'), ncDraw);
+  $('#nc-out').innerHTML = !trang.length ? `<div class="msg k">${loc === 'thieu' ? `Đủ vật tư cho ${NC.so_don} đơn bán đang mở.` : 'Không có nhu cầu.'}</div>` :
+    `<table><thead><tr><th>Mã</th><th>Tên</th><th>ĐVT</th><th class="n">Cần cho đơn</th><th class="n">Tồn</th><th class="n">Đang về</th>
+      <th class="n">Thiếu</th><th class="n">Tối thiểu</th><th class="n">Đề xuất mua</th><th>Cho đơn</th></tr></thead><tbody>` +
+    trang.map(x => `<tr><td class="c">${esc(x.code)}</td><td>${esc(x.name)}</td><td class="mut">${esc(x.uom)}</td>
+      <td class="n">${x.can ? num(x.can) : ''}</td><td class="n">${num(x.ton)}</td><td class="n up">${x.dang_ve ? num(x.dang_ve) : ''}</td>
+      <td class="n ${x.thieu ? 'dn' : ''}"><b>${x.thieu ? num(x.thieu) : '—'}</b></td><td class="n mut">${x.min_ton ? num(x.min_ton) : ''}</td>
+      <td class="n"><b>${x.de_xuat ? num(x.de_xuat) : ''}</b></td>
+      <td class="mut">${x.don.map(esc).join(', ')}</td></tr>`).join('') + '</tbody></table>';
+}
+async function ncTaoDon() {
+  const mua = NC.dong.filter(x => x.de_xuat > 1e-9);
+  if (!confirm(`Tạo một đơn mua gồm ${mua.length} mã theo số lượng đề xuất?`)) return;
+  const d = new Date(), ma = 'MH-' + d.toLocaleDateString('sv').slice(2).replaceAll('-', '') + '-' + d.toTimeString().slice(0, 5).replace(':', '');
+  try {
+    const r = await api('/don', {method: 'POST', body: JSON.stringify({ma, loai: 'mua', ngay: d.toLocaleDateString('sv'),
+      note: 'Tạo từ nhu cầu vật tư', dong: mua.map(x => ({ma: x.code, sl: Math.ceil(x.de_xuat)}))})});
+    toast('Đã tạo đơn mua ' + r.ma); await donLoad(); donCt(r.id);
+    $('#don-ct').scrollIntoView({behavior: 'smooth', block: 'start'});
+  } catch (e) { $('#nc-out').insertAdjacentHTML('afterbegin', errHtml(e)); }
 }
 function donDong() {
   const tr = document.createElement('tr');
@@ -1405,7 +1467,7 @@ async function donCt(id) {
   $('#don-ct').innerHTML = `<div class="card-h" style="margin:18px 0 6px"><div><h3 style="margin:0">Đơn ${esc(d.ma)}
       <span class="pill ${MAU_DON[d.trang_thai]}">${d.trang_thai}</span></h3>
       <span class="mut">${d.loai === 'ban' ? 'Đơn bán' : 'Đơn mua'} · ${esc(d.doi_tac || 'chưa ghi đối tác')} · đặt ${ngayVN(d.ngay)}${d.han ? ' · hạn ' + ngayVN(d.han) : ''}${d.nguoi ? ' · lập bởi ' + esc(d.nguoi) : ''}${d.note ? ' · ' + esc(d.note) : ''}</span></div>
-      <button class="b g ghi" onclick="donHuy(${id}, ${!d.huy})">${d.huy ? '↺ Mở lại đơn' : 'Hủy đơn'}</button></div>
+      <button class="b g ghi ql" onclick="donHuy(${id}, ${!d.huy})">${d.huy ? 'Mở lại đơn' : 'Hủy đơn'}</button></div>
     <table><thead><tr><th>Mã</th><th>Tên</th><th>ĐVT</th><th class="n">Đặt</th><th class="n">Đã ${lam.toLowerCase()}</th><th class="n">Còn</th><th class="n">Tồn kho</th><th></th></tr></thead><tbody>` +
     d.dong.map(r => `<tr><td class="c">${esc(r.code)}</td><td>${esc(r.name)}</td><td class="mut">${esc(r.uom)}</td>
       <td class="n">${num(r.sl)}</td><td class="n up">${num(r.da)}</td><td class="n ${r.con ? 'dn' : ''}"><b>${num(r.con)}</b></td>
@@ -1419,7 +1481,7 @@ async function donCt(id) {
       <td><span class="pill ${MAU_PHIEU[p.nhan] ?? ''}">${esc(p.nhan)}</span>${p.huy_boi ? ' <span class="pill">đã hoàn</span>' : ''}</td>
       <td>${esc(p.item_name || p.item || '')}</td><td class="n">${p.qty != null ? num(Math.abs(p.qty)) : ''}</td>
       <td class="mut">${esc(p.delivery || '')}</td><td class="mut">${esc(p.nguoi || '')}</td>
-      <td><button class="b g" style="height:30px;padding:0 10px" onclick="inPhieu(${p.id})">🖨</button></td></tr>`).join('') + '</tbody></table>');
+      <td><button class="b g" style="height:30px;padding:0 12px" onclick="inPhieu(${p.id})">In</button></td></tr>`).join('') + '</tbody></table>');
 }
 async function donHuy(id, huy) {
   if (huy && !confirm('Hủy đơn này? Phiếu kho đã ghi vẫn giữ nguyên.')) return;
@@ -1439,7 +1501,7 @@ async function ckLoad() {
       <label class="full">Hàng<select id="ck-item" onchange="ckTon()">${ITEMS.map(i => `<option value="${esc(i.code)}">${esc(i.code)} — ${esc(i.name)} (tồn ${num(i.ton)} ${esc(i.uom)})</option>`).join('')}</select></label>
       <label>Số lượng<input id="ck-sl" type="number" value="1" min="0.0001" step="any"></label>
       <label>Ghi chú<input id="ck-note" maxlength="500"></label>
-      <button class="b full" id="ck-btn" onclick="ckChuyen()">⇄ Chuyển kho</button></div>`;
+      <button class="b full" id="ck-btn" onclick="ckChuyen()">Chuyển kho</button></div>`;
   if (cu && $('#ck-item') && ITEMS.some(i => i.code === cu)) $('#ck-item').value = cu;
   ckTon(); ckDraw();
 }
@@ -1478,7 +1540,7 @@ function ckDraw(page = 0) {
       <td><span class="pill ${MAU_PHIEU[d.nhan]}">${di ? '→ đi' : '← đến'}</span> ${esc(d.kho || '')}${d.ck_phieu ? ` <span class="mut">#${d.ck_phieu}</span>` : ''}</td>
       <td class="c">${esc(d.item)}</td><td>${esc(d.name)}</td><td class="n ${di ? 'dn' : 'up'}">${di ? '−' : '+'}${num(Math.abs(d.qty))} <span class="mut">${esc(d.uom)}</span></td>
       <td class="mut">${esc(d.nguoi || '')}</td><td class="mut">${esc(d.note || '')}</td>
-      <td><button class="b g" style="height:30px;padding:0 10px" onclick="inPhieu(${d.id})">🖨</button></td></tr>`; }).join('') + '</tbody></table>';
+      <td><button class="b g" style="height:30px;padding:0 12px" onclick="inPhieu(${d.id})">In</button></td></tr>`; }).join('') + '</tbody></table>';
 }
 
 // ---------- vận chuyển
@@ -1496,11 +1558,10 @@ async function vcLoad() {
   CHON = new Set([...CHON].filter(i => ids.has(i)));
   if (!$('#vc-ngay').value) $('#vc-ngay').value = new Date().toLocaleDateString('sv');
   const dem = t => CHUYEN.filter(c => c.trang_thai === t).length;
-  const tiles = [['w', '📋', CHO.length, 'Đơn chờ xếp chuyến', `${ids.size} phiếu xuất`],
-    ['t', '🚚', dem('Chờ giao') + dem('Đang giao'), 'Chuyến đang mở', `${dem('Đang giao')} chuyến đang chạy`],
-    ['g', '✅', DON.filter(d => d.trang_thai === 'Đã giao').length, 'Đơn đã giao', `trên ${DON.length} đơn`]];
-  $('#vc-tiles').innerHTML = tiles.map(([c, i, v, t, sub]) =>
-    `<div class="tile ${c}"><span class="ico">${i}</span><span>${t}</span><b>${v}</b><small>${sub}</small></div>`).join('');
+  const toi = (el, f) => () => { f && f(); $(el).scrollIntoView({behavior: 'smooth', block: 'start'}); };
+  veTiles($('#vc-tiles'), [['w', CHO.length, 'Đơn chờ xếp chuyến', `${ids.size} phiếu xuất`, toi('#vc-cho')],
+    ['t', dem('Chờ giao') + dem('Đang giao'), 'Chuyến đang mở', `${dem('Đang giao')} chuyến đang chạy`, toi('#vc-chuyen', () => { $('#vc-tt').value = ''; vcDraw(); })],
+    ['g', DON.filter(d => d.trang_thai === 'Đã giao').length, 'Đơn đã giao', `trên ${DON.length} đơn`, toi('#dh-out', () => { $('#dh-tt').value = 'Đã giao'; dhDraw(); })]]);
   choDraw(); vcDraw(); dhDraw();
 }
 function choDraw() {
@@ -1514,7 +1575,7 @@ function choDraw() {
           <span class="c">#${p.id}</span> <span class="pill ${MAU_PHIEU[p.nhan] ?? ''}">${esc(p.nhan)}</span>
           ${esc(p.name)} <b>× ${num(p.qty)}</b> <span class="mut">${esc(p.uom)}</span></label></li>`).join('')}</ul></div>`; }).join('');
   const n = CHON.size, b = $('#vc-btn');
-  b.disabled = !n; b.textContent = n ? `🚚 Tạo chuyến với ${n} phiếu` : 'Chọn phiếu để tạo chuyến';
+  b.disabled = !n; b.textContent = n ? `Tạo chuyến với ${n} phiếu` : 'Chọn phiếu để tạo chuyến';
   $('#vc-all').checked = n && n === CHO.reduce((s, d) => s + d.phieu.length, 0);
 }
 function vcChon(id, on) { on ? CHON.add(id) : CHON.delete(id); choDraw(); }
@@ -1544,7 +1605,7 @@ function vcDraw() {
         <td>${esc(c.tuyen || '')}</td><td class="n">${c.don.length}</td><td class="n">${c.so_phieu}</td>
         <td onclick="event.stopPropagation()">${sua ? `<select aria-label="Trạng thái chuyến ${c.id}" onchange="vcTT(${c.id}, this)">${tts.map(t =>
           `<option ${t === c.trang_thai ? 'selected' : ''}>${t}</option>`).join('')}</select>` : pillTT(c.trang_thai)}</td>
-        <td onclick="event.stopPropagation()"><button class="b g" style="height:32px;padding:0 12px" onclick="inChuyen(${c.id})">🖨 Biên bản</button></td></tr>
+        <td onclick="event.stopPropagation()"><button class="b g" style="height:32px;padding:0 12px" onclick="inChuyen(${c.id})">In biên bản</button></td></tr>
         <tr id="vc-ct-${c.id}" hidden><td colspan="8" class="chuyen-ct"></td></tr>`; }).join('') + '</tbody></table>';
 }
 function vcCt(id) {
@@ -1603,6 +1664,7 @@ async function inChuyen(id) {
 // ---------- người dùng
 async function ndLoad() {
   await toiSan;
+  khoInfo();
   $('#nd-toi').innerHTML = `<p style="margin:0 0 6px">Tên đăng nhập: <b>${esc(TOI.user)}</b></p>
     <p style="margin:0">Vai trò trong kho này: <span class="pill b">${esc(TOI.ten_vai_tro || '')}</span></p>`;
   $('#pw-form').hidden = !!TOI.demo;
@@ -1621,6 +1683,31 @@ async function ndLoad() {
       <td>${m.role !== 'chu' && (doi || m.user === TOI.user) ? `<button class="x" data-u="${esc(m.user)}" onclick="ndXoa(this.dataset.u)">${m.user === TOI.user ? 'Rời kho' : 'Xóa'}</button>` : ''}</td></tr>`; }).join('') +
     '</tbody></table>';
   return ds;
+}
+async function khoGoi(method, body) {
+  const r = await fetch(`/warehouses/${WID}`, {method, headers: {'Content-Type': 'application/json'}, body: body && JSON.stringify(body)});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw typeof d.detail === 'string' ? d.detail : 'Tên kho 1–80 ký tự';
+}
+async function khoInfo() {
+  const d = await fetch('/warehouses').then(r => r.json());
+  const w = d.list.find(x => String(x.id) === WID);
+  if (!w) return;
+  $('#kho-ten').value = w.name;
+  $('#kho-chu').textContent = 'Chủ kho: ' + w.owner;
+  $('#kho-ten').disabled = $('#kho-luu').hidden = !QUAN_LY();
+  $('#kho-xoa').hidden = TOI.role !== 'chu' || !!TOI.demo;
+  $('#kho-out').innerHTML = QUAN_LY() ? '' : '<p class="mut">Chỉ chủ kho hoặc quản lý được đổi tên kho.</p>';
+}
+async function khoDoiTen() {
+  const ten = $('#kho-ten').value.trim();
+  try { await khoGoi('PUT', {name: ten}); $('#warehouse').textContent = ten; $('#kho-out').innerHTML = ''; toast('Đã đổi tên kho'); }
+  catch (e) { $('#kho-out').innerHTML = errHtml(e); }
+}
+async function khoXoa() {
+  const ten = $('#warehouse').textContent;
+  if (prompt(`Xóa vĩnh viễn kho "${ten}" cùng toàn bộ phiếu, tồn kho và người dùng?\nGõ đúng tên kho để xác nhận:`) !== ten) return toast('Chưa xóa: tên kho không khớp', 'e');
+  try { await khoGoi('DELETE'); location.href = '/'; } catch (e) { $('#kho-out').innerHTML = errHtml(e); }
 }
 async function ndGoi(path, method, body) {
   const r = await fetch(`/warehouses/${WID}/members${path}`, {method, headers: {'Content-Type': 'application/json'}, body: body && JSON.stringify(body)});
@@ -1658,7 +1745,7 @@ let SO_NGUOI = 1;
 const nguoiSan = fetch(`/warehouses/${WID}/members`).then(r => r.ok ? r.json() : []).then(d => { SO_NGUOI = d.length || 1; }).catch(() => {});
 function batDau(k) {
   const buoc = [
-    [k.so_ma > 0, 'Khai báo danh mục', 'Thêm mã vật tư, thành phẩm', () => { go('kho'); $('.ghi summary')?.click(); }],
+    [k.so_ma > 0, 'Khai báo danh mục', 'Thêm mã vật tư, thành phẩm', () => { go('kho'); $('#s-kho .ql summary')?.click(); }],
     [k.so_dinh_muc > 0, 'Lập định mức', 'Thành phẩm gồm vật tư nào', () => go('dm')],
     [k.so_nhap > 0, 'Nhập kho đầu kỳ', 'Ghi phiếu nhập hoặc nạp Excel', () => moPhieu('nhap')],
     [k.so_xuat > 0, 'Xuất kho theo đơn', 'Trừ vật tư theo định mức', () => moPhieu('xuat')],
@@ -1675,7 +1762,7 @@ function batDau(k) {
 
 // ---------- tour hướng dẫn người mới
 const TOUR = [
-  ['tq', '#nav', 'Chào mừng đến Kho ETHT 👋', 'Các phân hệ nằm trên thanh này: tổng quan, nhập xuất, bảng chế, định mức, kiểm kê, vận chuyển và người dùng.'],
+  ['tq', '#nav', 'Chào mừng đến Kho ETHT', 'Các phân hệ nằm trên thanh này: tổng quan, nhập xuất, bảng chế, định mức, kiểm kê, vận chuyển và người dùng.'],
   ['tq', '#tq-tiles', 'Chỉ số tổng quan', 'Số mặt hàng, giá trị tồn, mã sắp hết và đơn chờ giao được cập nhật mỗi khi bạn mở trang.'],
   ['tq', '#bd-card', 'Bắt đầu nhanh', 'Làm lần lượt 6 bước để đưa kho vào dùng. Bấm vào một bước để đi tới đúng chỗ.'],
   ['tq', '.qas', 'Thao tác nhanh', 'Lập phiếu nhập, xuất, chế mã, kiểm kê hoặc xếp chuyến chỉ với một chạm.'],

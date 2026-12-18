@@ -267,7 +267,7 @@ DON = [
     ("ĐH-2412-17", "ban", "Trường THCS Ngọc Lâm", -6, -1, [("TU-DB-12", 1), ("CUM-LORA-100A", 2)]),
     ("ĐH-2412-19", "ban", "KCN Quang Minh", -3, 4, [("CUM-LORA-100A", 2)]),
     ("ĐH-2412-22", "ban", "Công ty CP Cơ điện Hà Nội", -4, -1, [("TU-DB-12", 2), ("TU-BOM-2X7R5", 1)]),
-    ("ĐH-2412-25", "ban", "BQL dự án Long Biên", -1, 10, [("CHE-DB-NGOAITROI", 2)]),
+    ("ĐH-2412-25", "ban", "BQL dự án Long Biên", -1, 10, [("CHE-DB-NGOAITROI", 12)]),
     ("MH-2412-31", "mua", "Công ty TNHH Thiết bị điện Phú Thịnh", -15, -12, [("VT-MCB-C16", 60)]),
     ("MH-2412-44", "mua", "Đại lý cáp điện Trần Phú", -8, -2, [("VT-MANGGEN", 100)]),
     ("MH-2412-50", "mua", "Công ty TNHH Thiết bị điện Phú Thịnh", -2, 5, [("VT-CONT-25", 40), ("VT-RCBO-C20", 20)]),

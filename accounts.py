@@ -1,5 +1,6 @@
 import hashlib
 import os
+import re
 import secrets
 import sqlite3
 import time
@@ -21,6 +22,14 @@ VAI_TRO = {"chu": "Chủ kho", "quan_ly": "Quản lý", "thu_kho": "Thủ kho", 
 # POST chỉ để tính thử / tải file, người "Chỉ xem" vẫn được gọi
 CHI_DOC = {"/explode", "/che-goi-y", "/che-doi/excel", "/ke-hoach/excel"}
 XEM_TRUOC = {"/che-doi", "/excel", "/kiem-ke"}       # đọc được khi ap_dung khác true
+
+
+def chi_quan_ly(method, sub, ap_dung):
+    """Thao tác sửa danh mục / định mức / chốt sổ / hoàn phiếu / hủy đơn: chỉ chủ kho và quản lý."""
+    if method in ("GET", "HEAD") or (sub in XEM_TRUOC and not ap_dung):
+        return False
+    return (sub.startswith(("/items", "/bom", "/mua-ngoai")) or sub in ("/excel", "/kiem-ke")
+            or bool(re.fullmatch(r"/(phieu|don)/\d+/huy", sub)))
 
 
 class Credentials(BaseModel):
@@ -168,6 +177,8 @@ def portal(stock, db_path, init, db, *, demo=False):
         if row[1] == "xem" and request.method not in ("GET", "HEAD") and not (
                 sub in CHI_DOC or (sub in XEM_TRUOC and request.query_params.get("ap_dung") != "true")):
             return JSONResponse({"detail": "Bạn chỉ có quyền xem kho này"}, 403)
+        if row[1] == "thu_kho" and chi_quan_ly(request.method, sub, request.query_params.get("ap_dung") == "true"):
+            return JSONResponse({"detail": "Thủ kho không được làm thao tác này: cần chủ kho hoặc quản lý"}, 403)
         token = current_db.set(str(root / row[0]))
         who = current_user.set(request.state.user)
         try:
@@ -289,6 +300,42 @@ def portal(stock, db_path, init, db, *, demo=False):
                 can_manage(c, wid, request.state.user)
             if not c.execute("DELETE FROM members WHERE wid=? AND user=?", (wid, user)).rowcount:
                 raise HTTPException(404, "Không có người dùng này trong kho")
+        return {"ok": True}
+
+    @app.put("/warehouses/{wid}")
+    def rename(wid: int, data: Warehouse, request: Request):
+        name = data.name.strip()
+        if not name:
+            raise HTTPException(400, "Nhập tên kho")
+        with connect() as c:
+            row = role_of(c, wid, request.state.user)
+            if not row:
+                raise HTTPException(404, "Không tìm thấy kho")
+            if row[1] not in ("chu", "quan_ly"):
+                raise HTTPException(403, "Chỉ chủ kho hoặc quản lý được đổi tên kho")
+            try:
+                c.execute("UPDATE warehouses SET name=? WHERE id=?", (name, wid))
+            except sqlite3.IntegrityError:
+                raise HTTPException(409, "Chủ kho đã có kho trùng tên")
+        return {"ok": True}
+
+    @app.delete("/warehouses/{wid}")
+    def delete(wid: int, request: Request):
+        if demo:
+            raise HTTPException(403, "Bản demo dùng chung, không xóa kho được")
+        with connect() as c:
+            row = role_of(c, wid, request.state.user)
+            if not row:
+                raise HTTPException(404, "Không tìm thấy kho")
+            if row[1] != "chu":
+                raise HTTPException(403, "Chỉ chủ kho được xóa kho")
+            c.execute("BEGIN IMMEDIATE")
+            c.execute("DELETE FROM members WHERE wid=?", (wid,))
+            c.execute("DELETE FROM warehouses WHERE id=?", (wid,))
+            c.execute("COMMIT")
+        da_init.discard(str(root / row[0]))
+        for duoi in ("", "-wal", "-shm", "-journal"):
+            (root / (row[0] + duoi)).unlink(missing_ok=True)
         return {"ok": True}
 
     @app.post("/password")

@@ -1207,7 +1207,7 @@ def tao_don(r: Don):
         except BaseException:
             c.execute("ROLLBACK")
             raise
-    return {"id": did}
+    return {"id": did, "ma": ma}
 
 
 @app.get("/don/{did}")
@@ -1320,6 +1320,48 @@ def ton_cac_kho(code: str, request: Request):
         if r:
             out.append({"id": k["id"], "name": k["name"], "hien_tai": k["hien_tai"], **dict(r)})
     return out
+
+
+@app.get("/nhu-cau")
+def nhu_cau():
+    """Nhu cầu vật tư (MRP rút gọn) cho các đơn bán đang mở:
+    phần còn phải giao -> dùng thành phẩm có sẵn trước -> phần thiếu bóc định mức ra vật tư.
+    So với tồn + hàng đang về (đơn mua chưa nhập đủ), đề xuất mua bù cả mức tồn tối thiểu."""
+    # ponytail: thành phẩm có sẵn chia theo hạn giao sớm nhất trước, không giữ chỗ thật trong kho
+    with closing(db()) as c:
+        dons = [chi_tiet_don(c, d) for d in c.execute(
+            "SELECT * FROM don WHERE huy=0 ORDER BY COALESCE(han, '9999'), ngay, id").fetchall()]
+        ton = {r[0]: r[1] for r in c.execute("SELECT item, ton FROM ton")}
+        con_tp = dict(ton)
+        can, dang_ve, vi_don = {}, {}, {}
+        for d in dons:
+            for x in d["dong"]:
+                if x["con"] <= EPS:
+                    continue
+                if d["loai"] == "mua":
+                    dang_ve[x["code"]] = dang_ve.get(x["code"], 0) + x["con"]
+                    continue
+                lay = min(max(con_tp.get(x["code"], 0), 0), x["con"])
+                con_tp[x["code"]] = con_tp.get(x["code"], 0) - lay
+                for v in explode(c, [(x["code"], x["con"] - lay)]) if x["con"] - lay > EPS else []:
+                    can[v["code"]] = can.get(v["code"], 0) + v["can_dung"]
+                    vi_don.setdefault(v["code"], []).append(d["ma"])
+                if lay > EPS:
+                    can[x["code"]] = can.get(x["code"], 0) + lay
+                    vi_don.setdefault(x["code"], []).append(d["ma"])
+        out = []
+        for r in c.execute("SELECT code, name, uom, kind, min_ton, gia FROM items WHERE active=1 ORDER BY code"):
+            k = r["code"]
+            cn, t, ve, mn = can.get(k, 0), ton.get(k, 0), dang_ve.get(k, 0), r["min_ton"] or 0
+            if cn <= EPS and not (mn and t + ve < mn):
+                continue
+            thieu = max(0, cn - t - ve)
+            out.append({**dict(r), "can": round(cn, 6), "ton": t, "dang_ve": round(ve, 6),
+                        "thieu": round(thieu, 6), "de_xuat": round(max(0, cn + mn - t - ve), 6),
+                        "don": list(dict.fromkeys(vi_don.get(k, [])))})
+        out.sort(key=lambda x: (x["thieu"] <= EPS, -x["de_xuat"]))
+        return {"so_don": sum(d["loai"] == "ban" and d["trang_thai"] in ("Chưa thực hiện", "Đang thực hiện")
+                              for d in dons), "dong": out}
 
 
 app = portal(app, DB, init, db, demo=TREN_VERCEL and not os.getenv("KHO_DB"))
