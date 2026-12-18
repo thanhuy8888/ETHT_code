@@ -82,6 +82,10 @@ def init(path: str = None) -> None:
             c.execute("ALTER TABLE mua_ngoai ADD COLUMN ben TEXT")
         if "delivery" not in cot:
             c.execute("ALTER TABLE docs ADD COLUMN delivery TEXT")
+        cot_i = {r[1] for r in c.execute("PRAGMA table_info(items)")}
+        for moi, kieu in (("min_ton", "REAL"), ("gia", "REAL"), ("vi_tri", "TEXT")):
+            if moi not in cot_i:                    # tồn tối thiểu, đơn giá, vị trí kệ
+                c.execute(f"ALTER TABLE items ADD COLUMN {moi} {kieu}")
         for moi in ("khach", "don_hang"):            # DB cũ: thêm khách hàng / đơn hàng
             if moi not in cot:
                 c.execute(f"ALTER TABLE docs ADD COLUMN {moi} TEXT")
@@ -625,6 +629,86 @@ def add_item(r: Item):
         return {"ok": True}
     finally:
         c.close()
+
+
+class SuaItem(BaseModel):
+    name: Optional[str] = Field(None, min_length=1, max_length=200)
+    uom: Optional[str] = Field(None, min_length=1, max_length=30)
+    min_ton: Optional[float] = Field(None, ge=0)
+    gia: Optional[float] = Field(None, ge=0)
+    vi_tri: Optional[str] = Field(None, max_length=60)
+
+
+@app.put("/items/{code}")
+def sua_item(code: str, r: SuaItem):
+    """Sửa tên/ĐVT/tồn tối thiểu/đơn giá/vị trí. Trường không gửi thì giữ nguyên; gửi null để xoá số."""
+    f = r.model_dump(exclude_unset=True)
+    if f.get("name") is None:
+        f.pop("name", None)
+    if f.get("uom") is None:
+        f.pop("uom", None)
+    with closing(db()) as c:
+        if f:
+            n = c.execute(f"UPDATE items SET {', '.join(k + '=?' for k in f)} WHERE code=?",
+                          (*f.values(), code)).rowcount
+        else:
+            n = c.execute("SELECT 1 FROM items WHERE code=?", (code,)).fetchone()
+        if not n:
+            raise HTTPException(404, f"Không có mã '{code}'")
+    return {"ok": True}
+
+
+@app.get("/tong-quan")
+def tong_quan(ngay: int = 14):
+    """Số liệu cho trang tổng quan: chỉ số, biểu đồ nhập/xuất theo ngày, hàng sắp hết, phiếu mới."""
+    ngay = max(1, min(int(ngay), 90))
+    with closing(db()) as c:
+        k = dict(c.execute("""
+            SELECT COUNT(*) AS so_ma,
+                   SUM(i.kind='vattu') AS so_vattu,
+                   SUM(i.kind='ma') AS so_tp,
+                   ROUND(SUM(MAX(COALESCE(t.ton,0),0) * COALESCE(i.gia,0)), 0) AS gia_tri,
+                   SUM(i.kind='vattu' AND COALESCE(t.ton,0) <= 0) AS het,
+                   SUM(i.min_ton > 0 AND COALESCE(t.ton,0) > 0 AND COALESCE(t.ton,0) < i.min_ton) AS sap_het
+              FROM items i LEFT JOIN ton t ON t.item=i.code WHERE i.active=1""").fetchone())
+        k["phieu_hom_nay"] = c.execute(
+            "SELECT COUNT(*) FROM docs WHERE date(ts)=date('now','localtime')").fetchone()[0]
+        # đếm phiếu theo ngày (cộng số lượng khác ĐVT thì vô nghĩa); bỏ cặp phiếu đã hoàn
+        theo_ngay = {r["d"]: dict(r) for r in c.execute("""
+            SELECT date(ts) AS d, SUM(type='nhap') AS nhap, SUM(type='che') AS xuat
+              FROM docs WHERE type IN ('nhap','che') AND huy_boi IS NULL
+               AND date(ts) > date('now','localtime', ?)
+             GROUP BY date(ts)""", (f"-{ngay} day",))}
+        ds = [r[0] for r in c.execute(
+            "WITH RECURSIVE n(i) AS (SELECT ? UNION ALL SELECT i-1 FROM n WHERE i>0) "
+            "SELECT date('now','localtime', '-' || i || ' day') FROM n", (ngay - 1,))]
+        bieu_do = [theo_ngay.get(d, {"d": d, "nhap": 0, "xuat": 0}) for d in ds]
+        canh_bao = [dict(r) for r in c.execute("""
+            SELECT i.code, i.name, i.uom, i.vi_tri, i.min_ton, COALESCE(t.ton,0) AS ton
+              FROM items i LEFT JOIN ton t ON t.item=i.code
+             WHERE i.active=1 AND (COALESCE(t.ton,0) < i.min_ton
+                   OR (i.kind='vattu' AND COALESCE(t.ton,0) <= 0 AND EXISTS(SELECT 1 FROM bom WHERE child=i.code)))
+             ORDER BY COALESCE(t.ton,0) / MAX(COALESCE(i.min_ton,1), 1e-9), i.code LIMIT 50""")]
+        moi = [dict(r) for r in c.execute("""
+            SELECT d.id, d.ts, d.nhan, d.item, d.qty, d.khach, d.huy_boi, i.name AS item_name
+              FROM docs d LEFT JOIN items i ON i.code=d.item ORDER BY d.id DESC LIMIT 8""")]
+    return {"chi_so": k, "bieu_do": bieu_do, "canh_bao": canh_bao, "moi": moi}
+
+
+@app.get("/the-kho/{code}")
+def the_kho(code: str, limit: int = 200):
+    """Thẻ kho: từng lần phát sinh của một mã, kèm tồn sau mỗi lần (mới nhất trước)."""
+    with closing(db()) as c:
+        it = c.execute("SELECT code, name, uom FROM items WHERE code=?", (code,)).fetchone()
+        if not it:
+            raise HTTPException(404, f"Không có mã '{code}'")
+        rows = [dict(r) for r in c.execute("""
+            SELECT d.id AS doc_id, d.ts, d.nhan, d.khach, d.don_hang, d.note, d.huy_boi,
+                   SUM(m.qty) AS qty,
+                   SUM(SUM(m.qty)) OVER (ORDER BY d.id) AS ton_sau
+              FROM moves m JOIN docs d ON d.id=m.doc_id
+             WHERE m.item=? GROUP BY d.id ORDER BY d.id DESC LIMIT ?""", (code, limit))]
+    return {**dict(it), "dong": rows}
 
 
 @app.post("/bom")

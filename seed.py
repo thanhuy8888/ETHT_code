@@ -215,6 +215,27 @@ BOM += [("VN-5B-400-CU3", k, b) for k, _, _, _, _, b in TT_VT if b]
 TON.update({k: t for k, _, _, t, *_ in TT_VT if t})
 TON["VN-6B-240-CU3"] = 6
 
+# đơn giá tham khảo (đ) + tồn tối thiểu cho demo cảnh báo; vị trí kệ chia theo nhóm mã
+GIA = {
+    "VT-MCCB-250": 6_800_000, "VT-MCCB-100": 2_350_000, "VT-MCB-C32": 420_000, "VT-MCB-C16": 95_000,
+    "VT-RCBO-C20": 380_000, "VT-CONT-65": 1_650_000, "VT-CONT-25": 520_000, "VT-OLR-25": 310_000,
+    "VT-RLTG": 120_000, "VT-TIMER": 260_000, "VT-PLC-14": 3_900_000, "VT-NGUON-24": 780_000,
+    "VT-BIENTAN-7R5": 14_500_000, "VT-ATS-CTRL": 5_200_000, "VT-CT-300": 180_000,
+    "VT-DHDN": 1_950_000, "VT-VOLT-SW": 450_000, "VT-DENBAO": 35_000, "VT-NUTNHAN": 55_000,
+    "VT-CHUYENMACH": 70_000, "VT-TU-25KVAR": 2_900_000, "VT-BDK-6CAP": 3_400_000,
+    "VT-TC-5X30": 520_000, "VT-TC-3X20": 230_000, "VT-SU-DO": 18_000, "VT-DAY-16": 48_000,
+    "VT-DAY-2R5": 8_500, "VT-DAY-1R0": 4_200, "VT-COSSE-16": 3_000, "VT-CAUDAU": 9_000,
+    "VT-VO-2000": 7_800_000, "VT-VO-800": 1_900_000, "VT-VO-600": 950_000, "VT-MANGGEN": 32_000,
+    "VT-RAY-DIN": 25_000, "VT-QUAT": 280_000, "VT-KHOA": 65_000, "VT-TEM": 40_000, "VT-OCVIT": 30_000,
+}
+MIN_TON = {"VT-MCCB-250": 4, "VT-MCB-C32": 30, "VT-PLC-14": 8, "VT-NGUON-24": 10, "VT-CT-300": 24,
+           "VT-DHDN": 6, "VT-TU-25KVAR": 6, "VT-VO-2000": 3, "VT-DENBAO": 60, "TT-TD-35": 40}
+KE = {"MCCB": "A", "MCB": "A", "RCBO": "A", "CONT": "B", "OLR": "B", "RLTG": "B", "TIMER": "B",
+      "PLC": "B", "NGUON": "B", "BIENTAN": "B", "ATS": "B", "CT": "C", "DHDN": "C", "VOLT": "C",
+      "DENBAO": "C", "NUTNHAN": "C", "CHUYENMACH": "C", "TU": "D", "BDK": "D", "TC": "E",
+      "SU": "E", "DAY": "E", "COSSE": "E", "CAUDAU": "E", "VO": "F", "MANGGEN": "F", "RAY": "F",
+      "QUAT": "F", "KHOA": "F", "TEM": "F", "OCVIT": "F"}
+
 LICH_SU = [
     ("che",  "TU-DB-12", 2, "CT CP Xây lắp Minh Khai", "ĐH-2412-07",
      "Chị Lan", "Toà nhà văn phòng Minh Khai - tầng 3,4"),
@@ -223,6 +244,16 @@ LICH_SU = [
      "Anh Hùng", "Thay tủ bơm số 2"),
     ("che",  "CHE-DB-NGOAITROI", 3, "KCN Quang Minh", "ĐH-2412-11",
      "Chị Lan", "Chiếu sáng trục chính, lắp ngoài trời"),
+    ("nhap", "VT-DAY-2R5", 500, None, None, "Anh Tuấn", "HĐ mua 2412-35"),
+    ("che",  "CUM-LORA-100A", 4, "Công ty Điện Sông Hồng", "ĐH-2412-14",
+     "Anh Hùng", "Bổ sung lộ ra tủ phân phối"),
+    ("nhap", "VT-CONT-25", 20, None, None, "Anh Tuấn", "HĐ mua 2412-38"),
+    ("nhap", "VT-RCBO-C20", 30, None, None, "Anh Tuấn", "HĐ mua 2412-40"),
+    ("che",  "TU-DB-12", 1, "Trường THCS Ngọc Lâm", "ĐH-2412-17",
+     "Chị Lan", "Tủ điện tầng 2"),
+    ("nhap", "VT-MANGGEN", 80, None, None, "Anh Tuấn", "HĐ mua 2412-44"),
+    ("che",  "CUM-LORA-100A", 2, "KCN Quang Minh", "ĐH-2412-19",
+     "Anh Hùng", "Lộ ra dự phòng"),
 ]
 
 
@@ -233,6 +264,14 @@ def seed(c):
     c.executemany("INSERT INTO items(code,name,uom,kind) VALUES(?,?,'cái','ma')", MA)
     c.execute("UPDATE items SET category='custom' WHERE kind='ma' AND name LIKE '[Chế] %'")
     c.executemany("INSERT INTO bom(parent,child,qty) VALUES(?,?,?)", BOM)
+    c.executemany("UPDATE items SET gia=? WHERE code=?", [(v, k) for k, v in GIA.items()])
+    c.executemany("UPDATE items SET min_ton=? WHERE code=?", [(v, k) for k, v in MIN_TON.items()])
+    dem = {}
+    for code, *_ in VAT_TU:
+        ke = KE.get(code.split("-")[1], "G")
+        dem[ke] = dem.get(ke, 0) + 1
+        c.execute("UPDATE items SET vi_tri=? WHERE code=?", (f"Kệ {ke}-{dem[ke]:02d}", code))
+    c.execute("UPDATE items SET vi_tri='Kho cáp TT' WHERE code LIKE 'TT-%'")
     did = c.execute("INSERT INTO docs(type,nguoi,note,nhan) "
                     "VALUES('nhap','Anh Tuấn','Tồn đầu kỳ','Nhập kho')").lastrowid
     c.executemany("INSERT INTO moves(doc_id,item,qty) VALUES(?,?,?)",
@@ -249,6 +288,8 @@ def nap_demo(c):
             A.che(A.Che(ma=ma, sl=sl, khach=khach, don_hang=dh, nguoi=nguoi, note=note))
         else:
             A.nhap(A.Nhap(item=ma, sl=sl, nguoi=nguoi, note=note))
+    # rải lịch sử demo về các ngày trước cho biểu đồ tổng quan có số liệu
+    c.execute("UPDATE docs SET ts=datetime(ts, '-' || ((SELECT MAX(id) FROM docs) - id) || ' day')")
 
 
 if __name__ == "__main__":

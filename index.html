@@ -219,6 +219,98 @@
   #doc-out select {width:140px;height:30px;font-size:13px}
   @media(max-width:650px){nav button{padding:0 9px}.row input,.row select{max-width:100%}.row>select,.row>input{flex:1 1 100%}
     .brand{width:100%}.brand h1{max-width:70vw}}
+
+  /* ---------- nền động + hiệu ứng */
+  html { background:var(--bg) }
+  body { background:transparent; min-height:100vh }
+  body::before { content:""; position:fixed; inset:-25%; z-index:-2; pointer-events:none;
+    background:radial-gradient(38% 32% at 18% 22%,rgba(23,102,63,.17),transparent 70%),
+               radial-gradient(34% 30% at 82% 14%,rgba(246,209,103,.26),transparent 70%),
+               radial-gradient(42% 38% at 72% 82%,rgba(13,116,144,.12),transparent 70%),
+               radial-gradient(30% 30% at 12% 88%,rgba(27,94,59,.13),transparent 70%);
+    animation:troi 26s ease-in-out infinite alternate; will-change:transform }
+  body::after { content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.5;
+    background-image:radial-gradient(rgba(16,68,44,.10) 1px,transparent 1.2px); background-size:22px 22px;
+    -webkit-mask-image:linear-gradient(180deg,#000,transparent 85%); mask-image:linear-gradient(180deg,#000,transparent 85%) }
+  @keyframes troi { 0%{transform:translate3d(0,0,0) rotate(0)} 50%{transform:translate3d(5%,-4%,0) rotate(7deg)}
+                    100%{transform:translate3d(-4%,5%,0) rotate(-5deg)} }
+  .card, .tile, .io { background:rgba(255,255,255,.9); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px) }
+  section.on { animation:hien .35s ease both }
+  section.on > * { animation:len .5s cubic-bezier(.2,.8,.2,1) both }
+  section.on > *:nth-child(2){animation-delay:.05s} section.on > *:nth-child(3){animation-delay:.1s}
+  section.on > *:nth-child(4){animation-delay:.15s} section.on > *:nth-child(n+5){animation-delay:.2s}
+  @keyframes hien { from{opacity:0} to{opacity:1} }
+  @keyframes len { from{opacity:0; transform:translateY(14px)} to{opacity:1; transform:none} }
+  @keyframes noi { from{opacity:0; transform:scale(.97)} to{opacity:1; transform:none} }
+  .msg { animation:noi .25s ease both }
+  tbody tr { animation:hien .3s ease both }
+  .tile, .pa, .qa { transition:transform .2s ease, box-shadow .2s ease, border-color .2s }
+  .tile:hover, .pa:hover, .qa:hover { transform:translateY(-3px); box-shadow:0 10px 26px rgba(16,68,44,.12) }
+  .b { position:relative; overflow:hidden; transition:transform .12s ease, filter .15s, background .15s }
+  .b:active:not(:disabled) { transform:scale(.97) }
+  .rip { position:absolute; border-radius:50%; transform:scale(0); background:currentColor; opacity:.28;
+         pointer-events:none; animation:rip .6s ease-out forwards }
+  @keyframes rip { to{transform:scale(2.6); opacity:0} }
+  nav button { position:relative; border-bottom:0 }
+  nav button::after { content:""; position:absolute; left:14px; right:14px; bottom:0; height:3px; border-radius:3px 3px 0 0;
+                      background:var(--gold); transform:scaleX(0); transition:transform .25s ease }
+  nav button:hover::after { transform:scaleX(.5) } nav button.on::after { transform:scaleX(1) }
+  tr.pick td { transition:background .15s }
+  /* toast */
+  #toasts { position:fixed; right:18px; bottom:18px; z-index:50; display:flex; flex-direction:column; gap:8px; pointer-events:none }
+  .toast { pointer-events:auto; min-width:240px; max-width:380px; background:var(--navy); color:#fff; border-radius:10px;
+           padding:11px 16px; box-shadow:0 10px 30px rgba(0,0,0,.2); font-weight:500; border-left:4px solid var(--gold);
+           animation:toastVao .35s cubic-bezier(.2,.8,.2,1) both }
+  .toast.e { background:var(--bad); border-left-color:#ffd2cc } .toast.ra { animation:toastRa .3s ease forwards }
+  @keyframes toastVao { from{opacity:0; transform:translateX(40px)} to{opacity:1; transform:none} }
+  @keyframes toastRa { to{opacity:0; transform:translateX(40px)} }
+  /* tổng quan */
+  .tile small { display:block; font-size:12px; color:var(--mut); margin-top:2px }
+  .tile .ico { position:absolute; right:14px; top:12px; font-size:22px; opacity:.85 }
+  .tile.t::after { background:var(--teal) } .tile.t b { color:var(--teal) }
+  .qas { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:18px }
+  .qa { display:flex; align-items:center; gap:12px; padding:14px 16px; border-radius:var(--r); border:1px solid var(--line);
+        background:rgba(255,255,255,.9); cursor:pointer; font:inherit; font-weight:600; color:var(--ink); text-align:left }
+  .qa i { font-style:normal; width:38px; height:38px; border-radius:10px; display:grid; place-items:center; font-size:18px; color:#fff; flex:none }
+  .qa small { display:block; font-weight:400; color:var(--mut); font-size:12px }
+  .chart { display:flex; align-items:flex-end; gap:6px; height:200px; padding:8px 4px 0; border-bottom:1px solid var(--line) }
+  .chart .ngay { flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; height:100%; justify-content:flex-end; min-width:0 }
+  .chart .cot { display:flex; gap:3px; align-items:flex-end; height:100%; width:100% ; justify-content:center }
+  .chart .cot span { width:42%; max-width:16px; border-radius:4px 4px 0 0; transform-origin:bottom;
+                     animation:moc .7s cubic-bezier(.2,.8,.2,1) both; min-height:2px }
+  .chart .n1 { background:var(--ok) } .chart .n2 { background:var(--bad) }
+  .chart-x { display:flex; gap:6px; padding:4px 4px 0 } .chart-x span { flex:1; text-align:center; font-size:10.5px; color:var(--mut); min-width:0; overflow:hidden }
+  @keyframes moc { from{transform:scaleY(0)} to{transform:scaleY(1)} }
+  .legend { display:flex; gap:14px; font-size:12.5px; color:var(--mut) } .legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px }
+  .cb { display:grid; grid-template-columns:minmax(0,1fr) 120px auto; gap:10px; align-items:center; padding:9px 0; border-bottom:1px dashed var(--line) }
+  .cb:last-child { border-bottom:0 } .cb .c { display:block; font-size:11px; color:var(--mut) }
+  .bar { height:8px; border-radius:99px; background:var(--slate-bg); overflow:hidden }
+  .bar span { display:block; height:100%; border-radius:99px; background:var(--warn); animation:day .9s cubic-bezier(.2,.8,.2,1) both; transform-origin:left }
+  .bar.d span { background:var(--bad) }
+  @keyframes day { from{transform:scaleX(0)} to{transform:scaleX(1)} }
+  .cb .b { height:30px; padding:0 12px }
+  .tl { list-style:none; margin:0; padding:0 0 0 6px }
+  .tl li { position:relative; padding:0 0 14px 22px; border-left:2px solid var(--line) }
+  .tl li:last-child { border-left-color:transparent }
+  .tl li::before { content:""; position:absolute; left:-7px; top:3px; width:12px; height:12px; border-radius:50%;
+                   background:#fff; border:3px solid var(--acc) }
+  .tl li:first-child::before { animation:nhay 1.8s ease-out infinite }
+  @keyframes nhay { 0%{box-shadow:0 0 0 0 rgba(23,102,63,.45)} 100%{box-shadow:0 0 0 10px rgba(23,102,63,0)} }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--bad); margin-right:6px; animation:nhayDo 1.6s ease-out infinite }
+  @keyframes nhayDo { 0%{box-shadow:0 0 0 0 rgba(194,55,44,.5)} 100%{box-shadow:0 0 0 8px rgba(194,55,44,0)} }
+  /* chi tiết mã */
+  .ct-big { font-size:26px; font-weight:700; font-variant-numeric:tabular-nums; color:var(--navy); line-height:1.1 }
+  .ct-info { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) auto; gap:8px; align-items:end; margin:0 0 12px }
+  .ct-info input { width:100%; margin-top:4px; height:34px } .ct-info .b { height:34px }
+  .ct-tabs { margin:6px 0 10px }
+  kbd { font:11px ui-monospace,monospace; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 5px; background:#fff; color:var(--mut) }
+  @media(max-width:650px){ .ct-info { grid-template-columns:1fr 1fr } .cb { grid-template-columns:1fr auto }
+    .cb > div:nth-child(2) { grid-column:1/-1; order:3 }
+    .tiles { grid-template-columns:1fr 1fr; gap:10px } .tile { padding:12px 14px } .tile b { font-size:22px }
+    .tile:nth-child(2) { grid-column:span 2; order:-1 } .tile .ico { font-size:18px } .chart { height:160px } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation:none !important; transition:none !important }
+  }
 </style>
 </head>
 <body>
@@ -228,6 +320,25 @@
   <nav id="nav"></nav>
 </header>
 <main>
+
+<section id="s-tq">
+  <div class="tiles" id="tq-tiles"></div>
+  <div class="qas">
+    <button class="qa" onclick="moPhieu('nhap')"><i style="background:var(--ok)">↓</i><span>Nhập kho<small>Ghi phiếu nhập</small></span></button>
+    <button class="qa" onclick="moPhieu('xuat')"><i style="background:var(--bad)">↑</i><span>Xuất kho<small>Trừ theo định mức</small></span></button>
+    <button class="qa" onclick="go('che')"><i style="background:var(--warn)">⇄</i><span>Bảng chế<small>Tháo 1 mã, chế ra mã khác</small></span></button>
+    <button class="qa" onclick="go('xl')"><i style="background:var(--violet)">✓</i><span>Kiểm kê<small>Đếm thực tế, chốt sổ</small></span></button>
+  </div>
+  <div class="grid2">
+    <div class="card"><div class="card-h"><h2>Phiếu nhập / xuất 14 ngày</h2>
+      <div class="legend"><span><i style="background:var(--ok)"></i>Nhập</span><span><i style="background:var(--bad)"></i>Xuất / chế</span></div></div>
+      <div id="tq-chart"></div></div>
+    <div class="card"><div class="card-h"><h2>Cảnh báo tồn kho</h2><span class="mut" id="tq-cb-n"></span></div>
+      <div id="tq-cb" style="max-height:290px;overflow:auto"></div></div>
+  </div>
+  <div class="card"><div class="card-h"><h2>Hoạt động gần đây</h2><button class="b g" onclick="go('kho')">Xem tất cả phiếu</button></div>
+    <ul class="tl" id="tq-moi"></ul></div>
+</section>
 
 
 <section id="s-che">
@@ -281,7 +392,7 @@
 
 
 
-<section id="s-kho" class="on">
+<section id="s-kho">
   <div class="io2">
     <div class="io nhap"><div class="io-h">↓ Nhập kho</div>
       <div class="form">
@@ -314,9 +425,10 @@
   <div class="card">
     <div class="card-h"><h2>Tồn kho</h2><a class="b g" href="/bao-cao/excel">⬇ Excel</a></div>
     <div class="row">
-      <input type="search" id="tk-q" placeholder="Tìm mã hoặc tên…" aria-label="Tìm" oninput="tkDraw(0)" style="flex:1;max-width:360px">
+      <input type="search" id="tk-q" placeholder="Tìm mã, tên hoặc vị trí…  (phím /)" aria-label="Tìm" oninput="tkDraw(0)" style="flex:1;max-width:360px">
       <select id="tk-loai" aria-label="Loại" onchange="tkDraw(0)">
-        <option value="">Tất cả</option><option value="ma">Thành phẩm</option><option value="vattu">Nguyên liệu</option></select>
+        <option value="">Tất cả</option><option value="ma">Thành phẩm</option><option value="vattu">Nguyên liệu</option>
+        <option value="canh">⚠ Sắp hết / hết</option></select>
     </div>
     <div class="split"><div><div id="tk-table"></div><div id="tk-pages"></div></div>
       <div class="ct"><div id="ma-ct"></div></div></div>
@@ -396,6 +508,7 @@
 </section>
 
 </main>
+<div id="toasts" aria-live="polite"></div>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -461,7 +574,7 @@ function tblVT(rows, showTon = true) {
 
 
 // ---------- tabs
-const TABS = [['kho','Nhập xuất & tồn kho'],['che','Bảng chế'],['dm','Định mức'],['xl','Excel & kiểm kê']];
+const TABS = [['tq','Tổng quan'],['kho','Nhập xuất & tồn kho'],['che','Bảng chế'],['dm','Định mức'],['xl','Excel & kiểm kê']];
 $('#nav').innerHTML = TABS.map(([k,t],i) =>
   `<button data-k="${k}" class="${i?'':'on'}" onclick="go('${k}')">${t}</button>`).join('');
 function go(k) {
@@ -470,6 +583,8 @@ function go(k) {
   if (k === 'dm') load().then(dmLoad);
   if (k === 'kho') { khoLoad(); xtLoad(); docLoad(); }
   if (k === 'che') load().then(() => cheDoi());
+  if (k === 'tq') tqLoad();
+  scrollTo({top: 0, behavior: 'smooth'});
 }
 
 // ---------- danh mục
@@ -679,19 +794,19 @@ let tkPage = 0, maChon = '', ctReq = 0;
 function tkDraw(page) {
   if (page !== undefined) tkPage = page;
   const q = $('#tk-q').value.trim().toLowerCase(), loai = $('#tk-loai').value;
-  const rows = ITEMS.filter(i => (!loai || i.kind === loai) &&
-      (i.code.toLowerCase().includes(q) || i.name.toLowerCase().includes(q)))
+  const rows = ITEMS.filter(i => (!loai || (loai === 'canh' ? canhBao(i) : i.kind === loai)) &&
+      [i.code, i.name, i.vi_tri].join(' ').toLowerCase().includes(q))
     .sort((a, b) => (a.kind === 'ma' ? 0 : 1) - (b.kind === 'ma' ? 0 : 1));
   const group = paginate(rows, tkPage, $('#tk-pages'), n => tkDraw(n));
   const t = $('#tk-table');
   t.innerHTML = !ITEMS.length ? '<p>Kho trống. <button class="b g" onclick="go(\'xl\')">Nạp Excel</button> hoặc mở mục Thêm mã mới bên dưới.</p>' : !group.length ? '<p class="mut">Không tìm thấy mã.</p>' :
-    `<table><thead><tr><th>Mã</th><th>Tên</th><th>ĐVT</th><th class="n">Tồn</th></tr></thead><tbody>` +
-    group.map(r => `<tr ${r.kind === 'ma' ? `data-code="${esc(r.code)}" class="pick"` : ''}>
-      <td class="c">${esc(r.code)}</td><td>${esc(r.name)}</td><td class="mut">${esc(r.uom)}</td>
-      <td class="n">${r.kind === 'vattu' && r.ton <= 0 ? '<span class="pill e">hết</span> ' : ''}<b>${num(r.ton)}</b></td></tr>`).join('') +
+    `<table><thead><tr><th>Mã</th><th>Tên</th><th>Vị trí</th><th>ĐVT</th><th class="n">Tồn</th></tr></thead><tbody>` +
+    group.map(r => `<tr data-code="${esc(r.code)}" class="pick">
+      <td class="c">${esc(r.code)}</td><td>${esc(r.name)}</td><td class="mut">${esc(r.vi_tri || '')}</td><td class="mut">${esc(r.uom)}</td>
+      <td class="n">${pillTon(r)} <b>${num(r.ton)}</b></td></tr>`).join('') +
     '</tbody></table>';
   t.onclick = e => { const tr = e.target.closest('tr[data-code]'); if (tr) maCt(tr.dataset.code); };
-  if (!ITEMS.some(i => i.code === maChon && i.kind === 'ma')) maChon = group.find(i => i.kind === 'ma')?.code || '';
+  if (!ITEMS.some(i => i.code === maChon)) maChon = group[0]?.code || '';
   maCt(maChon);
 }
 async function ghiPhieu(k) {
@@ -710,29 +825,62 @@ async function ghiPhieu(k) {
     v('out').innerHTML = `<div class="msg k">Đã ghi phiếu ${k === 'nhap' ? 'nhập' : 'xuất'} #${d.doc_id}. ` +
       (theoDM ? `Đã trừ ${d.da_tru.length} vật tư theo định mức.` : `Tồn <b>${esc(item)}</b>: ${num(truoc)} → <b>${num(sau)}</b>`) + '</div>';
     v('sl').value = 1; v('note').value = '';
+    toast(`Đã ghi phiếu ${k === 'nhap' ? 'nhập' : 'xuất'} #${d.doc_id}`);
     docLoad(); xtLoad(); load();
   } catch (e) { v('out').innerHTML = errHtml(e); }
 }
-// bấm vào một thành phẩm -> hiện linh kiện của nó
-async function maCt(code, sl) {
+// bấm vào một mã -> thông tin, linh kiện (nếu có định mức) và thẻ kho
+const canhBao = i => (i.min_ton > 0 && i.ton < i.min_ton) || (i.kind === 'vattu' && i.ton <= 0);
+const pillTon = i => i.kind === 'vattu' && i.ton <= 0 ? '<span class="pill e">hết</span>'
+  : i.min_ton > 0 && i.ton < i.min_ton ? '<span class="pill w">sắp hết</span>' : '';
+const dong = v => v == null ? '' : Math.round(v).toLocaleString('vi-VN') + ' đ';
+async function maCt(code) {
   maChon = code;
   document.querySelectorAll('#tk-table tr[data-code]').forEach(tr => tr.classList.toggle('on', tr.dataset.code === code));
   const out = $('#ma-ct'), id = ++ctReq, item = ITEMS.find(i => i.code === code);
-  if (!item) { out.innerHTML = '<p class="mut">Bấm vào một thành phẩm để xem linh kiện.</p>'; return; }
-  sl = sl ?? (+$('#ct-sl')?.value || 1);
-  const head = `<div class="ct-h"><div><b>${esc(item.name)}</b><span class="c">${esc(item.code)}</span></div>
-    <label>Số bộ<input id="ct-sl" type="number" value="${sl}" min="0.0001" step="any"></label></div>`;
-  if (!item.co_bom) { out.innerHTML = head + '<p class="mut">Mã này chưa có danh sách linh kiện.</p>'; bindSl(); return; }
+  if (!item) { out.innerHTML = '<p class="mut">Bấm vào một mã để xem chi tiết.</p>'; return; }
+  let tk;
+  try { tk = await api('/the-kho/' + encodeURIComponent(code) + '?limit=15'); }
+  catch (e) { if (id === ctReq) out.innerHTML = errHtml(e); return; }
+  if (id !== ctReq) return;
+  out.innerHTML = `<div class="ct-h"><div><b>${esc(item.name)}</b><span class="c">${esc(item.code)}</span>
+      <div style="margin-top:6px">${chip(item.co_bom, item.duoc_dung)} ${pillTon(item)}</div></div>
+      <div style="text-align:right"><div class="ct-big">${num(item.ton)}</div><span class="mut">${esc(item.uom)}
+      ${item.gia ? ' · ' + dong(item.ton * item.gia) : ''}</span></div></div>
+    <div class="ct-info">
+      <label>Tồn tối thiểu<input id="ct-min" type="number" min="0" step="any" value="${item.min_ton ?? ''}" placeholder="—"></label>
+      <label>Đơn giá (đ)<input id="ct-gia" type="number" min="0" step="any" value="${item.gia ?? ''}" placeholder="—"></label>
+      <label>Vị trí<input id="ct-vt" maxlength="60" value="${esc(item.vi_tri ?? '')}" placeholder="Kệ A-01"></label>
+      <button class="b g" onclick="luuInfo('${esc(code)}')">Lưu</button></div>
+    ${item.co_bom ? `<div class="ct-h" style="margin-top:4px"><h3 style="margin:0">Linh kiện</h3>
+      <label>Số bộ<input id="ct-sl" type="number" value="1" min="0.0001" step="any"></label></div><div id="ct-bom"></div>` : ''}
+    <h3>Thẻ kho <span class="mut" style="font-weight:400">· 15 lần gần nhất</span></h3>
+    ${tk.dong.length ? `<table><thead><tr><th>Ngày</th><th>Phiếu</th><th class="n">Nhập</th><th class="n">Xuất</th><th class="n">Tồn</th></tr></thead><tbody>` +
+      tk.dong.map(r => `<tr><td class="mut gio">${gio(r.ts)}</td>
+        <td><span class="pill ${MAU_PHIEU[r.nhan] ?? ''}">${esc(r.nhan)}</span> <span class="c">#${r.doc_id}</span></td>
+        <td class="n up">${r.qty > 0 ? num(r.qty) : ''}</td><td class="n dn">${r.qty < 0 ? num(-r.qty) : ''}</td>
+        <td class="n"><b>${num(r.ton_sau)}</b></td></tr>`).join('') + '</tbody></table>' : '<p class="mut">Chưa có phát sinh.</p>'}`;
+  if (item.co_bom) { const i = $('#ct-sl'); i.oninput = () => +i.value > 0 && ctBom(code, +i.value); ctBom(code, 1); }
+}
+async function ctBom(code, sl) {
+  const id = ctReq;
   try {
     const d = await api('/bom/' + encodeURIComponent(code) + '?sl=' + sl);
-    if (id !== ctReq) return;
+    if (id !== ctReq || !$('#ct-bom')) return;
     const rows = d.mot_cap.map(r => ({...r, can_dung: r.qty * sl, ton: ITEMS.find(i => i.code === r.code)?.ton ?? 0}));
     const thieu = rows.filter(r => r.ton + 1e-9 < r.can_dung).length;
-    out.innerHTML = head + `<div class="stats"><div class="stat"><b>${rows.length}</b>linh kiện</div>
+    $('#ct-bom').innerHTML = `<div class="stats"><div class="stat"><b>${rows.length}</b>linh kiện</div>
       <div class="stat ${thieu ? 'dn' : 'up'}"><b>${thieu}</b>thiếu</div></div>` + tblVT(rows);
-    bindSl();
-  } catch (e) { if (id === ctReq) out.innerHTML = head + errHtml(e); }
-  function bindSl() { const i = $('#ct-sl'); i.oninput = () => +i.value > 0 && maCt(code, +i.value); }
+  } catch (e) { if ($('#ct-bom')) $('#ct-bom').innerHTML = errHtml(e); }
+}
+async function luuInfo(code) {
+  const so = v => v === '' ? null : +v;
+  try {
+    await api('/items/' + encodeURIComponent(code), {method: 'PUT', body: JSON.stringify(
+      {min_ton: so($('#ct-min').value), gia: so($('#ct-gia').value), vi_tri: $('#ct-vt').value.trim() || null})});
+    toast('Đã lưu thông tin ' + code);
+    await khoLoad();
+  } catch (e) { toast(typeof e === 'string' ? e : 'Không lưu được', 'e'); }
 }
 let XT = [];
 async function xtLoad() {
@@ -805,7 +953,8 @@ function drawDocs(page=0) {
 }
 async function docCt(id) {
   const d = await api('/phieu/' + id);
-  $('#doc-ct').innerHTML = `<h3>Chi tiết phiếu #${id}</h3>
+  $('#doc-ct').innerHTML = `<div class="card-h" style="margin:18px 0 6px"><h3 style="margin:0">Chi tiết phiếu #${id}</h3>
+      <button class="b g" onclick="inPhieu(${id})">🖨 In phiếu</button></div>
     <table><thead><tr><th>Vật tư</th><th>Tên</th><th>ĐVT</th><th class="n">Phát sinh</th></tr></thead><tbody>` +
     d.dong.map(r => `<tr><td class="c">${esc(r.code)}</td><td>${esc(r.name)}</td><td class="mut">${esc(r.uom)}</td>
       <td class="n ${r.qty < 0 ? 'dn' : 'up'}">${r.qty > 0 ? '+' : ''}${num(r.qty)}</td></tr>`).join('') +
@@ -938,8 +1087,101 @@ async function itAdd() {
   } catch (e) { $('#it-msg').innerHTML = errHtml(e); }
 }
 
+// ---------- tổng quan
+function countUp(el, v, fmt = num) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = fmt(v); return; }
+  const t0 = performance.now(), T = 800;
+  const buoc = t => { const p = Math.min(1, (t - t0) / T), e = 1 - (1 - p) ** 3;
+    el.textContent = fmt(p < 1 ? Math.round(v * e) : v); if (p < 1) requestAnimationFrame(buoc); };
+  requestAnimationFrame(buoc);
+}
+async function tqLoad() {
+  let d;
+  try { d = await api('/tong-quan'); } catch (e) { $('#tq-tiles').innerHTML = errHtml(e); return; }
+  const k = d.chi_so;
+  const tiles = [['', '📦', k.so_ma, 'Mặt hàng', `${k.so_vattu} vật tư · ${k.so_tp} thành phẩm`],
+    ['g', '💰', k.gia_tri, 'Giá trị tồn kho', 'theo đơn giá đã khai', v => Math.round(v).toLocaleString('vi-VN') + ' đ'],
+    ['w', '⚠️', k.sap_het, 'Sắp hết', 'dưới mức tồn tối thiểu'],
+    ['d', '⛔', k.het, 'Hết hàng', 'vật tư tồn bằng 0'],
+    ['t', '🧾', k.phieu_hom_nay, 'Phiếu hôm nay', new Date().toLocaleDateString('vi-VN')]];
+  $('#tq-tiles').innerHTML = tiles.map(([c, i, , t, sub], n) =>
+    `<div class="tile ${c}"><span class="ico">${i}</span><span>${t}</span><b data-n="${n}">0</b><small>${sub}</small></div>`).join('');
+  tiles.forEach((x, n) => countUp($(`#tq-tiles b[data-n="${n}"]`), x[2] || 0, x[5]));
+
+  const max = Math.max(1, ...d.bieu_do.flatMap(r => [r.nhap, r.xuat]));
+  $('#tq-chart').innerHTML = `<div class="chart">${d.bieu_do.map((r, n) => `<div class="ngay" title="${r.d.slice(8)}/${r.d.slice(5, 7)}: ${r.nhap} nhập, ${r.xuat} xuất">
+      <div class="cot"><span class="n1" style="height:${r.nhap / max * 100}%;animation-delay:${n * 30}ms"></span>
+      <span class="n2" style="height:${r.xuat / max * 100}%;animation-delay:${n * 30 + 15}ms"></span></div></div>`).join('')}</div>
+    <div class="chart-x">${d.bieu_do.map((r, n) => `<span>${r.d.slice(8)}${n && r.d.slice(8) !== '01' ? '' : '/' + r.d.slice(5, 7)}</span>`).join('')}</div>`;
+
+  $('#tq-cb-n').innerHTML = d.canh_bao.length ? `<span class="dot"></span>${d.canh_bao.length} mã cần nhập` : '';
+  $('#tq-cb').innerHTML = !d.canh_bao.length ? '<div class="msg k">Không có mã nào dưới mức tối thiểu.</div>' :
+    d.canh_bao.map((r, n) => { const p = r.min_ton ? Math.min(100, r.ton / r.min_ton * 100) : 0;
+      return `<div class="cb"><div><b>${esc(r.name)}</b><span class="c">${esc(r.code)}${r.vi_tri ? ' · ' + esc(r.vi_tri) : ''}</span></div>
+        <div><div class="bar ${r.ton <= 0 ? 'd' : ''}"><span style="width:${Math.max(p, 3)}%;animation-delay:${n * 40}ms"></span></div>
+          <span class="mut" style="font-size:12px">${num(r.ton)}${r.min_ton ? ' / ' + num(r.min_ton) : ''} ${esc(r.uom)}</span></div>
+        <button class="b g" data-code="${esc(r.code)}" onclick="moPhieu('nhap', this.dataset.code)">+ Nhập</button></div>`; }).join('');
+
+  $('#tq-moi').innerHTML = !d.moi.length ? '<li class="mut">Chưa có phiếu.</li>' : d.moi.map(r => `<li>
+      <span class="pill ${MAU_PHIEU[r.nhan] ?? ''}">${esc(r.nhan)}</span> <span class="c">#${r.id}</span>
+      ${r.item ? `<b>${esc(r.item_name || r.item)}</b>` : ''} ${r.qty != null ? '× ' + num(r.qty) : ''}
+      ${r.khach ? `<span class="mut">· ${esc(r.khach)}</span>` : ''} ${r.huy_boi ? '<span class="pill">đã hoàn</span>' : ''}
+      <div class="mut" style="font-size:12px">${gio(r.ts)}</div></li>`).join('');
+}
+async function moPhieu(k, code) {
+  go('kho');
+  await load();
+  if (code) $(`#${k}-item`).value = code;
+  const i = $(`#${k}-sl`); i.scrollIntoView({behavior: 'smooth', block: 'center'}); i.focus(); i.select();
+}
+
+// ---------- in phiếu
+async function inPhieu(id) {
+  const w = open('', '_blank');
+  if (!w) return toast('Trình duyệt chặn cửa sổ in', 'e');
+  const d = await api('/phieu/' + id);
+  const ten = {'Nhập kho': 'PHIẾU NHẬP KHO', 'Xuất kho': 'PHIẾU XUẤT KHO', 'Chế mã': 'PHIẾU XUẤT KHO (CHẾ MÃ)',
+               'Chế đổi': 'PHIẾU CHẾ ĐỔI', 'Hoàn phiếu': 'PHIẾU HOÀN'}[d.nhan] || 'PHIẾU KHO';
+  const ben = d.nhan === 'Nhập kho' ? 'Bên giao' : 'Bên nhận';
+  w.document.write(`<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>${ten} #${id}</title><style>
+    body{font:13px/1.45 Roboto,Arial,sans-serif;color:#111;margin:28px 34px} h1{font-size:20px;text-align:center;margin:6px 0 2px}
+    .top{display:flex;justify-content:space-between;align-items:center} .top img{height:54px}
+    .c{text-align:center;color:#555;margin:0 0 16px} table{width:100%;border-collapse:collapse;margin-top:12px}
+    th,td{border:1px solid #444;padding:5px 7px} th{background:#eef3ef} .n{text-align:right} .k{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px}
+    .ky{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin-top:34px} .ky i{display:block;color:#666;font-size:12px;margin-bottom:60px}
+    @media print{body{margin:10mm}}</style></head><body>
+    <div class="top"><img src="${location.origin}/img/logo.png" alt=""><div style="text-align:right">Số: <b>${id}</b><br>Ngày: ${gio(d.ts)}</div></div>
+    <h1>${ten}</h1><p class="c">${esc($('#warehouse').textContent)}</p>
+    <div class="k"><div>${ben}: <b>${esc(d.khach || '')}</b></div><div>Mã đơn hàng: <b>${esc(d.don_hang || '')}</b></div>
+      <div>Người lập: ${esc(d.nguoi || '')}</div><div>Ghi chú: ${esc(d.note || '')}</div></div>
+    <table><thead><tr><th>STT</th><th>Mã</th><th>Tên vật tư, hàng hoá</th><th>ĐVT</th><th class="n">Nhập</th><th class="n">Xuất</th></tr></thead><tbody>
+    ${d.dong.map((r, n) => `<tr><td class="n">${n + 1}</td><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td>${esc(r.uom)}</td>
+      <td class="n">${r.qty > 0 ? num(r.qty) : ''}</td><td class="n">${r.qty < 0 ? num(-r.qty) : ''}</td></tr>`).join('')}</tbody></table>
+    <div class="ky"><div><b>Người lập phiếu</b><i>(ký, ghi rõ họ tên)</i></div><div><b>${ben}</b><i>(ký, ghi rõ họ tên)</i></div>
+      <div><b>Thủ kho</b><i>(ký, ghi rõ họ tên)</i></div></div>
+    <script>onload=()=>print()<\/script></body></html>`);
+  w.document.close();
+}
+
+// ---------- tiện ích giao diện
+function toast(msg, kind = 'k') {
+  const t = document.createElement('div');
+  t.className = 'toast ' + kind; t.textContent = msg; $('#toasts').append(t);
+  setTimeout(() => { t.classList.add('ra'); setTimeout(() => t.remove(), 300); }, 3200);
+}
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest('.b, .qa'); if (!b || b.disabled) return;
+  const r = b.getBoundingClientRect(), d = Math.max(r.width, r.height), s = document.createElement('span');
+  s.className = 'rip'; s.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
+  b.style.position ||= 'relative'; b.style.overflow = 'hidden'; b.append(s); setTimeout(() => s.remove(), 650);
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== '/' || e.target.closest('input,textarea,select')) return;
+  e.preventDefault(); go('kho'); $('#tk-q').focus();
+});
+
 load();
-go('kho');
+go('tq');
 </script>
 </body>
 </html>

@@ -358,5 +358,19 @@ for pa in A.che_goi_y(A.GoiY(goc=MSB, sl_goc=1, dich=DS))["phuong_an"]:
     assert all(r["xuat"] <= r["ton"] + 1e-6 for r in rows)      # phương án nào cũng đủ kho
     assert pa["lay"] == sum(1 for r in rows if r["xuat"])
 fails(lambda: A.che_goi_y(A.GoiY(goc=GOC, sl_goc=1, dich=[GOC])), 400)
+
+# 30. Tổng quan, thẻ kho, sửa thông tin mã
+A.sua_item(VT, A.SuaItem(min_ton=10**6, gia=1000, vi_tri="Kệ Z-01"))
+tq = A.tong_quan()
+assert any(r["code"] == VT for r in tq["canh_bao"]) and len(tq["bieu_do"]) == 14
+assert tq["chi_so"]["gia_tri"] >= ton(c, VT) * 1000 and tq["chi_so"]["sap_het"] >= 1
+A.sua_item(VT, A.SuaItem(min_ton=None))                     # null = bỏ mức tối thiểu
+assert c.execute("SELECT min_ton, gia, vi_tri FROM items WHERE code=?", (VT,)).fetchone()[:] == (None, 1000, "Kệ Z-01")
+fails(lambda: A.sua_item("KHONG-CO", A.SuaItem(gia=1)), 404)
+truoc = ton(c, VT)
+d1 = A.nhap(A.Nhap(item=VT, sl=5))["doc_id"]
+tk = A.the_kho(VT)["dong"]
+assert tk[0]["doc_id"] == d1 and tk[0]["qty"] == 5 and tk[0]["ton_sau"] == truoc + 5 == ton(c, VT)
+assert all(round(a["ton_sau"] - a["qty"] - b["ton_sau"], 6) == 0 for a, b in zip(tk, tk[1:]))   # cộng dồn khớp
 c.close()
-print("OK — 29/29 nhóm kiểm thử đạt")
+print("OK — 30/30 nhóm kiểm thử đạt")
