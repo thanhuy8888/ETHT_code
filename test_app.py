@@ -396,5 +396,32 @@ assert [p["id"] for d in A.chuyen(cid)["don"] for p in d["phieu"]] == [x1]
 A.trang_thai_chuyen(cid, "Đã giao")
 assert next(d for d in A.don_hang() if d["don_hang"] == "ĐH-VC")["trang_thai"] == "Đã giao"
 fails(lambda: A.trang_thai_chuyen(cid, "Đã hủy"), 409)
+
+# 32. Đơn hàng: phiếu ghi cùng mã đơn được tính vào tiến độ
+A.nhap(A.Nhap(item=MA_OK, sl=10)); A.nhap(A.Nhap(item=MA_LA, sl=1))
+did = A.tao_don(A.Don(ma="ĐH-T1", doi_tac="Khách T", han="2000-01-01",
+                      dong=[A.DongDon(ma=MA_OK, sl=2), A.DongDon(ma=MA_LA, sl=1), A.DongDon(ma=MA_OK, sl=1)]))["id"]
+fails(lambda: A.tao_don(A.Don(ma="ĐH-T1", dong=[A.DongDon(ma=MA_OK, sl=1)])), 409)
+fails(lambda: A.tao_don(A.Don(ma="ĐH-T2", dong=[A.DongDon(ma="KHONG-CO", sl=1)])), 404)
+d = A.don(did)
+assert [(x["code"], x["sl"]) for x in d["dong"]] == [(MA_OK, 3), (MA_LA, 1)]       # cùng mã thì cộng dồn
+assert d["trang_thai"] == "Chưa thực hiện" and d["tre_han"] and d["tien_do"] == 0
+x1 = A.xuat(A.Xuat(ma=MA_OK, sl=2, don_hang="ĐH-T1"))["doc_id"]
+d = A.don(did)
+assert d["trang_thai"] == "Đang thực hiện" and d["dong"][0]["con"] == 1 and d["tien_do"] == 50
+assert d["so_phieu"] == 1 and d["phieu"][0]["id"] == x1 and d["giao"] == "Chưa xếp chuyến"
+A.huy(x1)
+assert A.don(did)["dong"][0]["da"] == 0                                             # phiếu hoàn không tính
+A.xuat(A.Xuat(ma=MA_OK, sl=3, don_hang="ĐH-T1")); A.xuat(A.Xuat(ma=MA_LA, sl=1, don_hang="ĐH-T1"))
+d = A.don(did)
+assert d["trang_thai"] == "Hoàn thành" and d["tien_do"] == 100 and not d["tre_han"]
+mid = A.tao_don(A.Don(ma="MH-T1", loai="mua", dong=[A.DongDon(ma=VT, sl=5)]))["id"]
+A.nhap(A.Nhap(item=VT, sl=5, don_hang="MH-T1"))
+assert A.don(mid)["trang_thai"] == "Hoàn thành"
+A.huy_don(mid)
+assert A.don(mid)["trang_thai"] == "Đã hủy"
+A.huy_don(mid, huy=False)
+assert [x["ma"] for x in A.ds_don()][:2] == ["MH-T1", "ĐH-T1"]
+fails(lambda: A.huy_don(999), 404)
 c.close()
-print("OK — 31/31 nhóm kiểm thử đạt")
+print("OK — 32/32 nhóm kiểm thử đạt")

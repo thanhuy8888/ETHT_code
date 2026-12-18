@@ -76,6 +76,33 @@ with tempfile.TemporaryDirectory() as tmp:
     assert client.post("/login", json=credentials).is_success
     print("OK — người dùng, vai trò, chỉ xem, đổi mật khẩu, người lập phiếu")
 
+    # chuyển kho: kho A (1) -> kho B (2), hai phiếu đối ứng ghi cùng lúc
+    code = items[0]["code"]
+    ton = lambda w: next((i["ton"] for i in client.get(f"/w/{w}/items").json() if i["code"] == code), None)
+    t1 = ton(1)
+    kho = client.get(base+"cac-kho").json()
+    assert [(k["id"], k["hien_tai"]) for k in kho] == [(1, True), (2, False)] and "file" not in kho[0]
+    r = client.post(base+"dieu-chuyen", json=dict(den=2, item=code, sl=5, note="cấp công trình")).json()
+    assert ton(1) == t1 - 5 and ton(2) == 5
+    den = client.get("/w/2/phieu").json()[0]
+    assert (den["nhan"], den["khach"], den["ck_phieu"]) == ("Chuyển kho đến", "A", r["doc_id"])
+    assert client.get(base+"dieu-chuyen").json()[0]["ck_phieu"] == r["doc_den"]
+    assert client.post("/w/2/dieu-chuyen", json=dict(den=1, item=code, sl=2)).is_success   # chuyển ngược
+    assert ton(1) == t1 - 3 and ton(2) == 3
+    assert client.post(base+"dieu-chuyen", json=dict(den=2, item=code, sl=10**9)).status_code == 409
+    assert client.post(base+"dieu-chuyen", json=dict(den=1, item=code, sl=1)).status_code == 400
+    assert client.post(base+"dieu-chuyen", json=dict(den=99, item=code, sl=1)).status_code == 404
+    assert client.post(base+f"phieu/{r['doc_id']}/huy").status_code == 409                 # không hoàn một phía
+    assert [(k["id"], k["ton"]) for k in client.get(base+f"ton-cac-kho/{code}").json()] == [(1, t1 - 3), (2, 3)]
+    assert client.post("/login", json=dict(username="nv1", password="nv1-pass2")).is_success
+    assert client.post(base+"dieu-chuyen", json=dict(den=2, item=code, sl=1)).status_code == 404  # không vào được kho B
+    assert client.post("/login", json=credentials).is_success
+    assert client.post("/warehouses/2/members", json=dict(username="nv1", role="xem")).is_success
+    assert client.post("/login", json=dict(username="nv1", password="nv1-pass2")).is_success
+    assert client.post(base+"dieu-chuyen", json=dict(den=2, item=code, sl=1)).status_code == 403  # chỉ xem kho B
+    assert client.post("/login", json=credentials).is_success
+    print("OK — chuyển kho giữa hai kho, tồn các kho, phân quyền kho nhận")
+
     from fastapi import FastAPI
     from accounts import portal
 
@@ -85,6 +112,8 @@ with tempfile.TemporaryDirectory() as tmp:
         @stock.get("/items")
         def items():
             return app.items()
+        stock.get("/don")(app.ds_don)
+        stock.get("/dieu-chuyen")(app.ds_dieu_chuyen)
 
         return TestClient(portal(stock, path, app.init, app.db, demo=True),
                           base_url="https://testserver")
@@ -98,7 +127,8 @@ with tempfile.TemporaryDirectory() as tmp:
         assert guest.post("/login", json=credentials).status_code == 401
         assert guest.post("/login", json=login).is_success
         stores = guest.get("/warehouses").json()["list"]
-        assert len(stores) == 1 and stores[0]["name"] == "Kho mẫu ETHT"
+        assert [(w["id"], w["name"]) for w in stores] == [(2, "Kho công trình Quang Minh"), (1, "Kho mẫu ETHT")]
+        assert len(guest.get("/w/1/don").json()) == 11 and len(guest.get("/w/2/dieu-chuyen").json()) == 3
         assert len(guest.get("/w/1/items").json()) == len(items)
         assert guest.post("/logout").is_success
         assert guest.get("/w/1/items").status_code == 401

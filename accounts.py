@@ -97,6 +97,11 @@ def portal(stock, db_path, init, db, *, demo=False):
                     seed.nap_demo(stock_db)
                 c.execute("INSERT INTO warehouses(owner,name,file) VALUES('demo',?,?)",
                           ("Kho mẫu ETHT", path.name))
+                phu = root / (secrets.token_hex(16) + ".db")
+                init(str(phu))
+                seed.nap_kho_phu(str(phu))
+                c.execute("INSERT INTO warehouses(owner,name,file) VALUES('demo',?,?)",
+                          ("Kho công trình Quang Minh", phu.name))
             finally:
                 current_db.reset(token)
         c.execute("COMMIT")
@@ -131,6 +136,22 @@ def portal(stock, db_path, init, db, *, demo=False):
                              WHERE w.id=? AND (w.owner=? OR m.user IS NOT NULL)""",
                          (user, user, wid, user)).fetchone()
 
+    da_init = set()
+
+    def dam_bao(file):
+        """Kho tạo từ bản cũ chưa có bảng/cột mới: nâng cấp một lần khi mở."""
+        if file not in da_init:
+            init(file)
+            da_init.add(file)
+        return file
+
+    def ds_kho(user):
+        with connect() as c:
+            return c.execute("""SELECT w.id, w.name, w.file, CASE WHEN w.owner=? THEN 'chu' ELSE m.role END, w.owner
+                                  FROM warehouses w LEFT JOIN members m ON m.wid=w.id AND m.user=?
+                                 WHERE w.owner=? OR m.user IS NOT NULL ORDER BY w.name""",
+                             (user, user, user)).fetchall()
+
     @stock.middleware("http")
     async def select_warehouse(request: Request, call_next):
         wid = request.path_params["wid"]
@@ -138,7 +159,11 @@ def portal(stock, db_path, init, db, *, demo=False):
             row = role_of(c, wid, request.state.user)
         if not row:
             return JSONResponse({"detail":"Không tìm thấy kho"}, 404)
+        dam_bao(str(root / row[0]))
         request.state.role = row[1]
+        user = request.state.user
+        request.state.cac_kho = lambda: [dict(id=i, name=n, file=dam_bao(str(root / f)), role=r, hien_tai=i == wid)
+                                         for i, n, f, r, _ in ds_kho(user)]
         sub = request.url.path[len(f"/w/{wid}"):] or "/"
         if row[1] == "xem" and request.method not in ("GET", "HEAD") and not (
                 sub in CHI_DOC or (sub in XEM_TRUOC and request.query_params.get("ap_dung") != "true")):
@@ -202,10 +227,7 @@ def portal(stock, db_path, init, db, *, demo=False):
     def warehouses(request: Request):
         u = request.state.user
         with connect() as c:
-            rows = c.execute("""SELECT w.id, w.name, CASE WHEN w.owner=? THEN 'chu' ELSE m.role END, w.owner
-                                  FROM warehouses w LEFT JOIN members m ON m.wid=w.id AND m.user=?
-                                 WHERE w.owner=? OR m.user IS NOT NULL ORDER BY w.name""",
-                             (u, u, u)).fetchall()
+            rows = [(i, n, r, o) for i, n, _, r, o in ds_kho(u)]
         return {"username": u, "temporary": bool(os.getenv("VERCEL")), "demo": demo,
                 "list": [dict(id=i, name=n, role=r, ten_vai_tro=VAI_TRO[r], owner=o) for i, n, r, o in rows]}
 
