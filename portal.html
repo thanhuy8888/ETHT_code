@@ -97,6 +97,12 @@ async function start(){
     link.href='/w/'+w.id+'/'
     const name=document.createElement('span')
     name.textContent=w.name
+    if(w.role&&w.role!=='chu'){
+      const role=document.createElement('em')
+      role.textContent=` · ${w.ten_vai_tro} (kho của ${w.owner})`
+      role.style.cssText='font-style:normal;font-size:12px;opacity:.7'
+      name.append(role)
+    }
     link.append(name)
     const action=document.createElement('small')
     action.textContent='Mở kho ›'

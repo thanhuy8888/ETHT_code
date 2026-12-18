@@ -372,5 +372,29 @@ d1 = A.nhap(A.Nhap(item=VT, sl=5))["doc_id"]
 tk = A.the_kho(VT)["dong"]
 assert tk[0]["doc_id"] == d1 and tk[0]["qty"] == 5 and tk[0]["ton_sau"] == truoc + 5 == ton(c, VT)
 assert all(round(a["ton_sau"] - a["qty"] - b["ton_sau"], 6) == 0 for a, b in zip(tk, tk[1:]))   # cộng dồn khớp
+
+# 31. Vận chuyển: gom phiếu xuất theo đơn thành chuyến
+A.nhap(A.Nhap(item=MA_OK, sl=10))
+x1 = A.xuat(A.Xuat(ma=MA_OK, sl=2, ben="Khách A", don_hang="ĐH-VC"))["doc_id"]
+x2 = A.xuat(A.Xuat(ma=MA_OK, sl=1, ben="Khách A", don_hang="ĐH-VC"))["doc_id"]
+nh = A.nhap(A.Nhap(item=VT, sl=1))["doc_id"]
+don = next(d for d in A.cho_giao() if d["don_hang"] == "ĐH-VC")
+assert {p["id"] for p in don["phieu"]} == {x1, x2} and don["mat_hang"][0]["qty"] == 3
+fails(lambda: A.tao_chuyen(A.Chuyen(doc_ids=[x1, nh])), 400)      # phiếu nhập không đi giao
+cid = A.tao_chuyen(A.Chuyen(doc_ids=[x1, x2], xe="29C-1"))["id"]
+fails(lambda: A.tao_chuyen(A.Chuyen(doc_ids=[x1])), 409)          # 1 phiếu chỉ 1 chuyến
+assert not any(d["don_hang"] == "ĐH-VC" for d in A.cho_giao())
+A.trang_thai_chuyen(cid, "Đang giao")
+assert c.execute("SELECT delivery FROM docs WHERE id=?", (x1,)).fetchone()[0] == "Đang giao"
+fails(lambda: A.huy(x1), 409)                                      # đang đi giao thì không hoàn
+A.trang_thai_chuyen(cid, "Đã hủy")                                 # hủy chuyến -> phiếu về hàng chờ
+assert any(d["don_hang"] == "ĐH-VC" for d in A.cho_giao())
+fails(lambda: A.trang_thai_chuyen(cid, "Đang giao"), 409)
+cid = A.tao_chuyen(A.Chuyen(doc_ids=[x1, x2]))["id"]
+A.huy(x2)                                                          # còn chờ giao thì hoàn được, tự rời chuyến
+assert [p["id"] for d in A.chuyen(cid)["don"] for p in d["phieu"]] == [x1]
+A.trang_thai_chuyen(cid, "Đã giao")
+assert next(d for d in A.don_hang() if d["don_hang"] == "ĐH-VC")["trang_thai"] == "Đã giao"
+fails(lambda: A.trang_thai_chuyen(cid, "Đã hủy"), 409)
 c.close()
-print("OK — 30/30 nhóm kiểm thử đạt")
+print("OK — 31/31 nhóm kiểm thử đạt")

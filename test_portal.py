@@ -45,6 +45,37 @@ with tempfile.TemporaryDirectory() as tmp:
     assert client.get(base+"items").json() == before
     print("OK — tài khoản, phân quyền, giao hàng, chế 3 mã và hoàn phiếu")
 
+    # người dùng & vai trò: chủ kho thêm nhân viên, nhân viên chỉ xem không ghi được
+    m = "/warehouses/1/members"
+    assert client.post(m, json=dict(username="nv1", role="xem")).status_code == 400   # chưa có tài khoản, thiếu mật khẩu
+    assert client.post(m, json=dict(username="nv1", password="nv1-pass1", role="xem")).is_success
+    assert client.post(m, json=dict(username="other", role="thu_kho")).is_success     # tài khoản đã có
+    assert [x["user"] for x in client.get(m).json()] == ["staff", "nv1", "other"]
+    assert client.post("/login", json=dict(username="nv1", password="nv1-pass1")).is_success
+    w = client.get("/warehouses").json()["list"]
+    assert [(x["id"], x["role"]) for x in w] == [(1, "xem")]
+    assert client.get(base+"toi").json()["role"] == "xem"
+    assert client.get(base+"items").json() == before
+    assert client.post(base+"nhap", json=dict(item=items[0]["code"], sl=1)).status_code == 403
+    assert client.post(base+"che-doi", json=payload).is_success                    # tính thử vẫn được
+    assert client.post(base+"che-doi?ap_dung=true", json=payload).status_code == 403
+    r = client.post(m, json=dict(username="xx1", password="12345678", role="xem")); assert r.status_code == 403, r.text
+    assert client.get("/w/2/items").status_code == 404                              # kho B không được mời
+    assert client.post("/password", json=dict(old="sai-mat-khau", new="nv1-pass2")).status_code == 400
+    assert client.post("/password", json=dict(old="nv1-pass1", new="nv1-pass2")).is_success
+    assert client.post("/login", json=dict(username="nv1", password="nv1-pass2")).is_success
+    assert client.post("/login", json={**credentials, "username": "other"}).is_success
+    d = client.post(base+"nhap", json=dict(item=items[0]["code"], sl=1)).json()["doc_id"]
+    assert client.get(base+f"phieu/{d}").json()["nguoi"] == "other"                 # người lập = tài khoản
+    assert client.put(m+"/nv1", json=dict(role="thu_kho")).status_code == 403       # thủ kho không quản lý người
+    assert client.post("/login", json=credentials).is_success
+    assert client.put(m+"/nv1", json=dict(role="quan_ly")).is_success
+    assert client.delete(m+"/other").is_success
+    assert client.post("/login", json={**credentials, "username": "other"}).is_success
+    assert client.get(base+"items").status_code == 404
+    assert client.post("/login", json=credentials).is_success
+    print("OK — người dùng, vai trò, chỉ xem, đổi mật khẩu, người lập phiếu")
+
     from fastapi import FastAPI
     from accounts import portal
 
