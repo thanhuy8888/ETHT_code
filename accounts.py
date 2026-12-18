@@ -6,6 +6,7 @@ import time
 from contextlib import closing
 from contextvars import ContextVar
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
@@ -13,12 +14,33 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 current_db = ContextVar("current_db", default=None)
+current_user = ContextVar("current_user", default=None)
 TTL = 43200
+# chu = người tạo kho; quan_ly thêm/bớt được người; thu_kho ghi phiếu; xem chỉ đọc
+VAI_TRO = {"chu": "Chủ kho", "quan_ly": "Quản lý", "thu_kho": "Thủ kho", "xem": "Chỉ xem"}
+# POST chỉ để tính thử / tải file, người "Chỉ xem" vẫn được gọi
+CHI_DOC = {"/explode", "/che-goi-y", "/che-doi/excel", "/ke-hoach/excel"}
+XEM_TRUOC = {"/che-doi", "/excel", "/kiem-ke"}       # đọc được khi ap_dung khác true
 
 
 class Credentials(BaseModel):
     username: str = Field(pattern=r'^[a-zA-Z0-9_.@-]{3,80}$')
     password: str = Field(min_length=8, max_length=128)
+
+
+class Member(BaseModel):
+    username: str = Field(pattern=r'^[a-zA-Z0-9_.@-]{3,80}$')
+    password: str | None = Field(None, min_length=8, max_length=128)
+    role: Literal["quan_ly", "thu_kho", "xem"] = "thu_kho"
+
+
+class Role(BaseModel):
+    role: Literal["quan_ly", "thu_kho", "xem"]
+
+
+class NewPassword(BaseModel):
+    old: str = Field(max_length=128)
+    new: str = Field(min_length=8, max_length=128)
 
 
 class Warehouse(BaseModel):
@@ -49,6 +71,9 @@ def portal(stock, db_path, init, db, *, demo=False):
         CREATE TABLE IF NOT EXISTS sessions(key TEXT PRIMARY KEY, owner TEXT, expires INTEGER);
         CREATE TABLE IF NOT EXISTS warehouses(
             id INTEGER PRIMARY KEY, owner TEXT, name TEXT, file TEXT UNIQUE, UNIQUE(owner,name));
+        CREATE TABLE IF NOT EXISTS members(
+            wid INTEGER NOT NULL, user TEXT NOT NULL, role TEXT NOT NULL,
+            added TEXT DEFAULT (datetime('now','localtime')), PRIMARY KEY(wid, user));
         """)
 
         if demo and not c.execute("SELECT 1 FROM users WHERE name='demo'").fetchone():
@@ -99,18 +124,37 @@ def portal(stock, db_path, init, db, *, demo=False):
         response.headers["Cache-Control"] = "no-store"
         return response
 
+    def role_of(c, wid, user):
+        """(file, vai trò) của user trong kho wid, None nếu không có quyền."""
+        return c.execute("""SELECT w.file, CASE WHEN w.owner=? THEN 'chu' ELSE m.role END
+                              FROM warehouses w LEFT JOIN members m ON m.wid=w.id AND m.user=?
+                             WHERE w.id=? AND (w.owner=? OR m.user IS NOT NULL)""",
+                         (user, user, wid, user)).fetchone()
+
     @stock.middleware("http")
     async def select_warehouse(request: Request, call_next):
+        wid = request.path_params["wid"]
         with connect() as c:
-            row = c.execute("SELECT file FROM warehouses WHERE id=? AND owner=?",
-                            (request.path_params["wid"], request.state.user)).fetchone()
+            row = role_of(c, wid, request.state.user)
         if not row:
             return JSONResponse({"detail":"Không tìm thấy kho"}, 404)
+        request.state.role = row[1]
+        sub = request.url.path[len(f"/w/{wid}"):] or "/"
+        if row[1] == "xem" and request.method not in ("GET", "HEAD") and not (
+                sub in CHI_DOC or (sub in XEM_TRUOC and request.query_params.get("ap_dung") != "true")):
+            return JSONResponse({"detail": "Bạn chỉ có quyền xem kho này"}, 403)
         token = current_db.set(str(root / row[0]))
+        who = current_user.set(request.state.user)
         try:
             return await call_next(request)
         finally:
             current_db.reset(token)
+            current_user.reset(who)
+
+    @stock.get("/toi")
+    def toi(request: Request):
+        return {"user": request.state.user, "role": request.state.role,
+                "ten_vai_tro": VAI_TRO[request.state.role], "demo": demo}
 
     @app.get("/")
     @app.get("/login")
@@ -156,11 +200,90 @@ def portal(stock, db_path, init, db, *, demo=False):
 
     @app.get("/warehouses")
     def warehouses(request: Request):
+        u = request.state.user
         with connect() as c:
-            rows = c.execute("SELECT id,name FROM warehouses WHERE owner=? ORDER BY name",
-                             (request.state.user,)).fetchall()
-        return {"username": request.state.user, "list": [dict(id=i,name=n) for i,n in rows],
-                "temporary": bool(os.getenv("VERCEL")), "demo": demo}
+            rows = c.execute("""SELECT w.id, w.name, CASE WHEN w.owner=? THEN 'chu' ELSE m.role END, w.owner
+                                  FROM warehouses w LEFT JOIN members m ON m.wid=w.id AND m.user=?
+                                 WHERE w.owner=? OR m.user IS NOT NULL ORDER BY w.name""",
+                             (u, u, u)).fetchall()
+        return {"username": u, "temporary": bool(os.getenv("VERCEL")), "demo": demo,
+                "list": [dict(id=i, name=n, role=r, ten_vai_tro=VAI_TRO[r], owner=o) for i, n, r, o in rows]}
+
+    def can_manage(c, wid, user):
+        row = role_of(c, wid, user)
+        if not row:
+            raise HTTPException(404, "Không tìm thấy kho")
+        if row[1] not in ("chu", "quan_ly"):
+            raise HTTPException(403, "Chỉ chủ kho hoặc quản lý được quản lý người dùng")
+
+    @app.get("/warehouses/{wid}/members")
+    def members(wid: int, request: Request):
+        with connect() as c:
+            if not role_of(c, wid, request.state.user):
+                raise HTTPException(404, "Không tìm thấy kho")
+            owner = c.execute("SELECT owner FROM warehouses WHERE id=?", (wid,)).fetchone()[0]
+            rows = c.execute("SELECT user, role, added FROM members WHERE wid=? ORDER BY user", (wid,)).fetchall()
+        return [dict(user=owner, role="chu", ten_vai_tro=VAI_TRO["chu"], added=None)] + [
+            dict(user=u, role=r, ten_vai_tro=VAI_TRO[r], added=a) for u, r, a in rows]
+
+    @app.post("/warehouses/{wid}/members")
+    def add_member(wid: int, data: Member, request: Request):
+        if demo:
+            raise HTTPException(403, "Bản demo dùng chung một tài khoản, không thêm được người dùng")
+        name = data.username.lower()
+        with connect() as c:
+            can_manage(c, wid, request.state.user)
+            c.execute("BEGIN IMMEDIATE")
+            try:
+                if not c.execute("SELECT 1 FROM users WHERE name=?", (name,)).fetchone():
+                    if not data.password:
+                        raise HTTPException(400, f"Chưa có tài khoản '{name}': nhập mật khẩu để tạo mới")
+                    salt = secrets.token_bytes(16)
+                    c.execute("INSERT INTO users VALUES(?,?,?)", (name, salt,
+                              hashlib.pbkdf2_hmac("sha256", data.password.encode(), salt, 600000)))
+                if c.execute("SELECT 1 FROM warehouses WHERE id=? AND owner=?", (wid, name)).fetchone():
+                    raise HTTPException(409, "Người này là chủ kho")
+                c.execute("INSERT INTO members(wid,user,role) VALUES(?,?,?) "
+                          "ON CONFLICT(wid,user) DO UPDATE SET role=excluded.role", (wid, name, data.role))
+                c.execute("COMMIT")
+            except BaseException:
+                c.execute("ROLLBACK")
+                raise
+        return {"ok": True}
+
+    @app.put("/warehouses/{wid}/members/{user}")
+    def set_role(wid: int, user: str, data: Role, request: Request):
+        with connect() as c:
+            can_manage(c, wid, request.state.user)
+            if not c.execute("UPDATE members SET role=? WHERE wid=? AND user=?",
+                             (data.role, wid, user)).rowcount:
+                raise HTTPException(404, "Không có người dùng này trong kho")
+        return {"ok": True}
+
+    @app.delete("/warehouses/{wid}/members/{user}")
+    def remove_member(wid: int, user: str, request: Request):
+        with connect() as c:
+            if user != request.state.user:          # tự rời kho thì không cần quyền quản lý
+                can_manage(c, wid, request.state.user)
+            if not c.execute("DELETE FROM members WHERE wid=? AND user=?", (wid, user)).rowcount:
+                raise HTTPException(404, "Không có người dùng này trong kho")
+        return {"ok": True}
+
+    @app.post("/password")
+    def change_password(data: NewPassword, request: Request):
+        if demo:
+            raise HTTPException(403, "Không đổi mật khẩu tài khoản demo")
+        with connect() as c:
+            salt, old = c.execute("SELECT salt,password FROM users WHERE name=?",
+                                  (request.state.user,)).fetchone()
+            if not secrets.compare_digest(hashlib.pbkdf2_hmac("sha256", data.old.encode(), salt, 600000), old):
+                raise HTTPException(400, "Mật khẩu hiện tại không đúng")
+            salt = secrets.token_bytes(16)
+            c.execute("UPDATE users SET salt=?, password=? WHERE name=?", (salt,
+                      hashlib.pbkdf2_hmac("sha256", data.new.encode(), salt, 600000), request.state.user))
+            c.execute("DELETE FROM sessions WHERE owner=? AND key<>?",
+                      (request.state.user, digest(request.cookies.get("session", ""))))
+        return {"ok": True}
 
     @app.post("/warehouses")
     def create(data: Warehouse, request: Request):

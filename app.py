@@ -1,5 +1,5 @@
 """Quản lý vật tư / chế mã — ETHT.  Chạy: uvicorn app:app --reload"""
-from accounts import current_db, portal
+from accounts import current_db, current_user, portal
 import os
 import sqlite3
 from contextlib import closing
@@ -55,6 +55,17 @@ CREATE TABLE IF NOT EXISTS moves (
   qty    REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_moves_item ON moves(item);
+CREATE TABLE IF NOT EXISTS chuyen (
+  id     INTEGER PRIMARY KEY,
+  ts     TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  ngay   TEXT, xe TEXT, tai_xe TEXT, sdt TEXT, tuyen TEXT, note TEXT, nguoi TEXT,
+  trang_thai TEXT NOT NULL DEFAULT 'Chờ giao'
+         CHECK(trang_thai IN ('Chờ giao','Đang giao','Đã giao','Đã hủy'))
+);
+CREATE TABLE IF NOT EXISTS chuyen_phieu (
+  chuyen_id INTEGER NOT NULL REFERENCES chuyen(id),
+  doc_id    INTEGER NOT NULL UNIQUE REFERENCES docs(id)
+);
 CREATE VIEW IF NOT EXISTS ton AS SELECT item, SUM(qty) AS ton FROM moves GROUP BY item;
 """
 
@@ -126,6 +137,11 @@ def check_ma(c, ma):
         raise HTTPException(404, f"Không có mã '{ma}'")
     if not c.execute("SELECT 1 FROM bom WHERE parent=?", (ma,)).fetchone():
         raise HTTPException(400, f"Mã '{ma}' chưa có định mức vật tư")
+
+
+def nguoi_lap(ten):
+    """Người lập phiếu: tên gõ tay, không có thì lấy tài khoản đang đăng nhập."""
+    return (ten or "").strip() or current_user.get()
 
 
 def thieu_hang(need):
@@ -278,7 +294,7 @@ def che(r: Che):
             did = c.execute(
                 "INSERT INTO docs(type,item,qty,khach,don_hang,nguoi,note,nhan) "
                 "VALUES('che',?,?,?,?,?,?,'Chế mã')",
-                (r.ma, r.sl, r.khach, r.don_hang, r.nguoi, r.note)).lastrowid
+                (r.ma, r.sl, r.khach, r.don_hang, nguoi_lap(r.nguoi), r.note)).lastrowid
             c.executemany("INSERT INTO moves(doc_id,item,qty) VALUES(?,?,?)",
                           [(did, x["code"], -x["can_dung"]) for x in need])
             c.execute("COMMIT")
@@ -302,7 +318,7 @@ def thao(r: Che):
             tra = explode(c, [(r.ma, r.sl)])
             did = c.execute("INSERT INTO docs(type,item,qty,khach,don_hang,nguoi,note,nhan) "
                             "VALUES('dieuchinh',?,?,?,?,?,?,'Tháo mã')",
-                            (r.ma, r.sl, r.khach, r.don_hang, r.nguoi, r.note)).lastrowid
+                            (r.ma, r.sl, r.khach, r.don_hang, nguoi_lap(r.nguoi), r.note)).lastrowid
             c.executemany("INSERT INTO moves(doc_id,item,qty) VALUES(?,?,?)",
                           [(did, x["code"], x["can_dung"]) for x in tra])
             c.execute("COMMIT")
@@ -323,7 +339,7 @@ def nhap(r: Nhap):
         c.execute("BEGIN IMMEDIATE")
         did = c.execute("INSERT INTO docs(type,item,qty,khach,don_hang,nguoi,note,nhan) "
                         "VALUES('nhap',?,?,?,?,?,?,'Nhập kho')",
-                        (r.item, r.sl, r.ben, r.don_hang, r.nguoi, r.note)).lastrowid
+                        (r.item, r.sl, r.ben, r.don_hang, nguoi_lap(r.nguoi), r.note)).lastrowid
         c.execute("INSERT INTO moves(doc_id,item,qty) VALUES(?,?,?)", (did, r.item, r.sl))
         c.execute("COMMIT")
         return {"doc_id": did}
@@ -360,7 +376,7 @@ def xuat(r: Xuat):
                 raise HTTPException(409, {"loi": "Không đủ hàng trong kho", "thieu": thieu})
             did = c.execute("INSERT INTO docs(type,item,qty,khach,don_hang,nguoi,note,nhan) "
                             "VALUES('che',?,?,?,?,?,?,'Xuất kho')",
-                            (r.ma, r.sl, r.ben, r.don_hang, r.nguoi, r.note)).lastrowid
+                            (r.ma, r.sl, r.ben, r.don_hang, nguoi_lap(r.nguoi), r.note)).lastrowid
             c.executemany("INSERT INTO moves(doc_id,item,qty) VALUES(?,?,?)",
                           [(did, x["code"], -x["can_dung"]) for x in tru])
             c.execute("COMMIT")
@@ -440,7 +456,7 @@ def che_doi(r: CheDoi, ap_dung: bool = False):
             note = f"Chế từ {r.sl_goc:g} {r.goc}" + (f" — {r.note}" if r.note else "")
             did = c.execute("INSERT INTO docs(type,item,qty,khach,nguoi,note,nhan) "
                             "VALUES('dieuchinh',?,?,?,?,?,'Chế đổi')",
-                            (r.dich, r.sl_dich, r.ben, r.nguoi, note)).lastrowid
+                            (r.dich, r.sl_dich, r.ben, nguoi_lap(r.nguoi), note)).lastrowid
             mv = [(did, r.goc, -r.sl_goc), (did, r.dich, r.sl_dich)]
             if r.them:
                 more = ", ".join(f"{x.sl:g} {x.ma}" for x in r.them)
@@ -545,6 +561,11 @@ def huy(doc_id: int, nguoi: Optional[str] = None):
                 raise HTTPException(409, f"Phiếu #{doc_id} đã hoàn bằng phiếu #{d['huy_boi']}")
             if d["type"] == "huy":
                 raise HTTPException(409, "Không hoàn phiếu hoàn")
+            cp = c.execute("SELECT c.id, c.trang_thai FROM chuyen_phieu p JOIN chuyen c ON c.id=p.chuyen_id "
+                           "WHERE p.doc_id=?", (doc_id,)).fetchone()
+            if cp and cp["trang_thai"] != "Chờ giao":
+                raise HTTPException(409, f"Phiếu #{doc_id} đang ở chuyến #{cp['id']} ({cp['trang_thai']})")
+            c.execute("DELETE FROM chuyen_phieu WHERE doc_id=?", (doc_id,))
             mv = c.execute("SELECT item, qty FROM moves WHERE doc_id=?", (doc_id,)).fetchall()
             # hoàn phiếu nhập = rút hàng ra, phải kiểm tra không âm tồn
             am = []
@@ -557,7 +578,7 @@ def huy(doc_id: int, nguoi: Optional[str] = None):
                 raise HTTPException(409, {"loi": "Hoàn phiếu sẽ làm tồn âm", "thieu": am})
             nid = c.execute("INSERT INTO docs(type,item,qty,khach,don_hang,nguoi,note,goc,nhan) "
                             "VALUES('huy',?,?,?,?,?,?,?,'Hoàn phiếu')",
-                            (d["item"], d["qty"], d["khach"], d["don_hang"], nguoi,
+                            (d["item"], d["qty"], d["khach"], d["don_hang"], nguoi_lap(nguoi),
                              f"Hoàn phiếu #{doc_id}", doc_id)).lastrowid
             c.executemany("INSERT INTO moves(doc_id,item,qty) VALUES(?,?,?)",
                           [(nid, m["item"], -m["qty"]) for m in mv])
@@ -671,6 +692,14 @@ def tong_quan(ngay: int = 14):
                    SUM(i.kind='vattu' AND COALESCE(t.ton,0) <= 0) AS het,
                    SUM(i.min_ton > 0 AND COALESCE(t.ton,0) > 0 AND COALESCE(t.ton,0) < i.min_ton) AS sap_het
               FROM items i LEFT JOIN ton t ON t.item=i.code WHERE i.active=1""").fetchone())
+        k.update(c.execute("""SELECT (SELECT COUNT(DISTINCT parent) FROM bom) AS so_dinh_muc,
+                (SELECT COUNT(*) FROM docs WHERE nhan='Nhập kho') AS so_nhap,
+                (SELECT COUNT(*) FROM docs WHERE nhan IN ('Xuất kho','Chế mã','Chế đổi')) AS so_xuat,
+                (SELECT COUNT(*) FROM chuyen) AS so_chuyen,
+                (SELECT COUNT(*) FROM chuyen WHERE trang_thai IN ('Chờ giao','Đang giao')) AS chuyen_mo,
+                (SELECT COUNT(*) FROM docs d WHERE d.huy_boi IS NULL AND d.nhan IN ('Xuất kho','Chế mã')
+                   AND COALESCE(d.delivery,'') <> 'Đã giao'
+                   AND NOT EXISTS(SELECT 1 FROM chuyen_phieu p WHERE p.doc_id=d.id)) AS cho_xep""").fetchone())
         k["phieu_hom_nay"] = c.execute(
             "SELECT COUNT(*) FROM docs WHERE date(ts)=date('now','localtime')").fetchone()[0]
         # đếm phiếu theo ngày (cộng số lượng khác ĐVT thì vô nghĩa); bỏ cặp phiếu đã hoàn
@@ -927,7 +956,7 @@ async def kiem_ke_nap(file: UploadFile = File(...), ap_dung: bool = False,
             if lech:
                 did = c.execute("INSERT INTO docs(type,nguoi,note,nhan) VALUES"
                                 "('dieuchinh',?,?,'Kiểm kê')",
-                                (nguoi, f"Kiểm kê {len(lech)} vật tư lệch")).lastrowid
+                                (nguoi_lap(nguoi), f"Kiểm kê {len(lech)} vật tư lệch")).lastrowid
                 c.executemany("INSERT INTO moves(doc_id,item,qty) VALUES(?,?,?)",
                               [(did, x["code"], x["chenh"]) for x in lech])
             if not ap_dung:
@@ -944,6 +973,137 @@ async def kiem_ke_nap(file: UploadFile = File(...), ap_dung: bool = False,
 
 
 init()
+
+
+# ------------------------------------------------- vận chuyển: gom phiếu xuất theo đơn thành chuyến
+
+GIAO = ("Xuất kho", "Chế mã")           # loại phiếu có hàng đi giao cho khách
+BUOC = ["Chưa xếp chuyến", "Chờ giao", "Đang giao", "Đã giao"]
+
+
+class Chuyen(BaseModel):
+    doc_ids: List[int] = Field(min_length=1, max_length=500)
+    ngay: Optional[str] = Field(None, max_length=20)
+    xe: Optional[str] = Field(None, max_length=40)
+    tai_xe: Optional[str] = Field(None, max_length=80)
+    sdt: Optional[str] = Field(None, max_length=30)
+    tuyen: Optional[str] = Field(None, max_length=300)
+    note: Optional[str] = Field(None, max_length=500)
+
+
+def phieu_giao(c, where="1=1", params=()):
+    return [dict(r) for r in c.execute(f"""
+        SELECT d.id, d.ts, d.nhan, d.item, i.name, i.uom, d.qty, d.khach, d.don_hang, d.note,
+               COALESCE(d.delivery,'Chưa cập nhật') AS delivery, p.chuyen_id, ch.trang_thai AS tt_chuyen
+          FROM docs d JOIN items i ON i.code=d.item
+          LEFT JOIN chuyen_phieu p ON p.doc_id=d.id LEFT JOIN chuyen ch ON ch.id=p.chuyen_id
+         WHERE d.huy_boi IS NULL AND d.nhan IN {GIAO} AND {where}
+         ORDER BY d.id DESC""", params)]
+
+
+def gom_don(rows):
+    """Gom phiếu theo (mã đơn, khách). Trạng thái đơn = bước chậm nhất trong các phiếu."""
+    don = {}
+    for r in rows:
+        k = ((r["don_hang"] or "").strip(), (r["khach"] or "").strip())
+        d = don.setdefault(k, {"don_hang": k[0], "khach": k[1], "phieu": [], "mat_hang": {}})
+        d["phieu"].append(r)
+        m = d["mat_hang"].setdefault(r["item"], {"code": r["item"], "name": r["name"], "uom": r["uom"], "qty": 0})
+        m["qty"] += r["qty"]
+    out = []
+    for d in don.values():
+        buoc = [r["tt_chuyen"] if r["chuyen_id"] else
+                (r["delivery"] if r["delivery"] in BUOC[2:] else BUOC[0]) for r in d["phieu"]]
+        d["trang_thai"] = min(buoc, key=BUOC.index)
+        d["mat_hang"] = list(d["mat_hang"].values())
+        d["ts"] = max(r["ts"] for r in d["phieu"])
+        out.append(d)
+    return sorted(out, key=lambda d: d["ts"], reverse=True)
+
+
+@app.get("/don-hang")
+def don_hang():
+    """Tổng hợp hàng đi giao theo đơn hàng, kèm trạng thái vận chuyển."""
+    with closing(db()) as c:
+        return gom_don(phieu_giao(c))
+
+
+@app.get("/cho-giao")
+def cho_giao():
+    """Phiếu xuất chưa xếp chuyến và chưa giao xong, gom theo đơn."""
+    with closing(db()) as c:
+        return gom_don(phieu_giao(c, "p.chuyen_id IS NULL AND COALESCE(d.delivery,'') <> 'Đã giao'"))
+
+
+@app.post("/chuyen")
+def tao_chuyen(r: Chuyen):
+    ids = sorted(set(r.doc_ids))
+    with closing(db()) as c:
+        c.execute("BEGIN IMMEDIATE")
+        try:
+            ok = {x["id"]: x for x in phieu_giao(c, f"d.id IN ({','.join('?' * len(ids))})", ids)}
+            sai = [i for i in ids if i not in ok]
+            if sai:
+                raise HTTPException(400, f"Phiếu không xếp chuyến được (không phải phiếu xuất hoặc đã hoàn): "
+                                         + ", ".join(f"#{i}" for i in sai))
+            da = [i for i in ids if ok[i]["chuyen_id"]]
+            if da:
+                raise HTTPException(409, "Phiếu đã có chuyến: " + ", ".join(
+                    f"#{i} (chuyến #{ok[i]['chuyen_id']})" for i in da))
+            cid = c.execute("INSERT INTO chuyen(ngay,xe,tai_xe,sdt,tuyen,note,nguoi) VALUES(?,?,?,?,?,?,?)",
+                            (r.ngay, r.xe, r.tai_xe, r.sdt, r.tuyen, r.note, nguoi_lap(None))).lastrowid
+            c.executemany("INSERT INTO chuyen_phieu(chuyen_id,doc_id) VALUES(?,?)", [(cid, i) for i in ids])
+            c.executemany("UPDATE docs SET delivery='Chờ giao' WHERE id=?", [(i,) for i in ids])
+            c.execute("COMMIT")
+        except BaseException:
+            c.execute("ROLLBACK")
+            raise
+    return {"id": cid, "so_phieu": len(ids)}
+
+
+@app.get("/chuyen")
+def ds_chuyen():
+    with closing(db()) as c:
+        rows = [dict(r) for r in c.execute("SELECT * FROM chuyen ORDER BY id DESC")]
+        for r in rows:
+            r["don"] = gom_don(phieu_giao(c, "p.chuyen_id=?", (r["id"],)))
+            r["so_phieu"] = sum(len(d["phieu"]) for d in r["don"])
+        return rows
+
+
+@app.get("/chuyen/{cid}")
+def chuyen(cid: int):
+    with closing(db()) as c:
+        r = c.execute("SELECT * FROM chuyen WHERE id=?", (cid,)).fetchone()
+        if not r:
+            raise HTTPException(404, f"Không có chuyến #{cid}")
+        return {**dict(r), "don": gom_don(phieu_giao(c, "p.chuyen_id=?", (cid,)))}
+
+
+@app.put("/chuyen/{cid}/trang-thai")
+def trang_thai_chuyen(cid: int, status: Literal["Chờ giao", "Đang giao", "Đã giao", "Đã hủy"]):
+    """Đổi trạng thái chuyến, các phiếu trong chuyến đổi theo. Hủy chuyến thì trả phiếu về hàng chờ."""
+    with closing(db()) as c:
+        c.execute("BEGIN IMMEDIATE")
+        try:
+            r = c.execute("SELECT trang_thai FROM chuyen WHERE id=?", (cid,)).fetchone()
+            if not r:
+                raise HTTPException(404, f"Không có chuyến #{cid}")
+            if r["trang_thai"] == "Đã hủy":
+                raise HTTPException(409, "Chuyến đã hủy")
+            if status == "Đã hủy" and r["trang_thai"] == "Đã giao":
+                raise HTTPException(409, "Chuyến đã giao xong, không hủy được")
+            c.execute("UPDATE chuyen SET trang_thai=? WHERE id=?", (status, cid))
+            moi = "Chưa cập nhật" if status == "Đã hủy" else status
+            c.execute("UPDATE docs SET delivery=? WHERE id IN (SELECT doc_id FROM chuyen_phieu WHERE chuyen_id=?)",
+                      (moi, cid))
+            if status == "Đã hủy":
+                c.execute("DELETE FROM chuyen_phieu WHERE chuyen_id=?", (cid,))
+            c.execute("COMMIT")
+        except BaseException:
+            c.execute("ROLLBACK")
+            raise
+    return {"ok": True}
 
 
 @app.put("/phieu/{doc_id}/delivery")

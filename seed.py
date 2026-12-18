@@ -1,3 +1,4 @@
+from datetime import date, timedelta
 """Dữ liệu demo — xưởng lắp ráp tủ điện.
 
 Ba tầng, đúng cách xưởng tủ điện vẫn nghĩ:
@@ -290,6 +291,14 @@ def nap_demo(c):
             A.nhap(A.Nhap(item=ma, sl=sl, nguoi=nguoi, note=note))
     # rải lịch sử demo về các ngày trước cho biểu đồ tổng quan có số liệu
     c.execute("UPDATE docs SET ts=datetime(ts, '-' || ((SELECT MAX(id) FROM docs) - id) || ' day')")
+    # hai chuyến giao mẫu: một chuyến đã giao, một chuyến đang chạy
+    giao = [r[0] for r in c.execute("SELECT id FROM docs WHERE nhan IN ('Chế mã','Xuất kho') ORDER BY id")]
+    c1 = A.tao_chuyen(A.Chuyen(doc_ids=giao[:2], ngay=str(date.today() - timedelta(days=2)), xe="29C-562.18", tai_xe="Anh Nam", sdt="0912 345 678",
+                               tuyen="Minh Khai → Yên Sở", note="Giao trong giờ hành chính"))["id"]
+    A.trang_thai_chuyen(c1, "Đã giao")
+    c2 = A.tao_chuyen(A.Chuyen(doc_ids=giao[2:4], ngay=str(date.today()), xe="29H-208.66", tai_xe="Anh Bình", sdt="0988 111 222",
+                               tuyen="KCN Quang Minh → Long Biên"))["id"]
+    A.trang_thai_chuyen(c2, "Đang giao")
 
 
 if __name__ == "__main__":
