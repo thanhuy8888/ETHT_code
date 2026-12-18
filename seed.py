@@ -258,6 +258,30 @@ LICH_SU = [
 ]
 
 
+# đơn bán / đơn mua mẫu: (mã, loại, đối tác, ngày đặt, hạn — tính theo ngày so với hôm nay, dòng hàng)
+DON = [
+    ("ĐH-2412-07", "ban", "CT CP Xây lắp Minh Khai", -14, -9, [("TU-DB-12", 2)]),
+    ("ĐH-2412-09", "ban", "BQL Trạm bơm Yên Sở", -13, -7, [("TU-BOM-2X7R5", 1)]),
+    ("ĐH-2412-11", "ban", "KCN Quang Minh", -12, -5, [("CHE-DB-NGOAITROI", 3)]),
+    ("ĐH-2412-14", "ban", "Công ty Điện Sông Hồng", -10, 3, [("CUM-LORA-100A", 6)]),
+    ("ĐH-2412-17", "ban", "Trường THCS Ngọc Lâm", -6, -1, [("TU-DB-12", 1), ("CUM-LORA-100A", 2)]),
+    ("ĐH-2412-19", "ban", "KCN Quang Minh", -3, 4, [("CUM-LORA-100A", 2)]),
+    ("ĐH-2412-22", "ban", "Công ty CP Cơ điện Hà Nội", -4, -1, [("TU-DB-12", 2), ("TU-BOM-2X7R5", 1)]),
+    ("ĐH-2412-25", "ban", "BQL dự án Long Biên", -1, 10, [("CHE-DB-NGOAITROI", 2)]),
+    ("MH-2412-31", "mua", "Công ty TNHH Thiết bị điện Phú Thịnh", -15, -12, [("VT-MCB-C16", 60)]),
+    ("MH-2412-44", "mua", "Đại lý cáp điện Trần Phú", -8, -2, [("VT-MANGGEN", 100)]),
+    ("MH-2412-50", "mua", "Công ty TNHH Thiết bị điện Phú Thịnh", -2, 5, [("VT-CONT-25", 40), ("VT-RCBO-C20", 20)]),
+]
+
+
+def nap_kho_phu(den_file):
+    """Kho thứ hai của bản demo: nhận vài mã chuyển từ kho đang mở (current_db)."""
+    for ma, sl, note in (("VT-MCB-C16", 12, "Cấp cho đội thi công KCN Quang Minh"),
+                         ("VT-DAY-2R5", 100, "Cấp cho đội thi công KCN Quang Minh"),
+                         ("VT-CONT-25", 4, "Dự phòng tại công trình")):
+        A.chuyen_kho(den_file, "Kho mẫu ETHT", "Kho công trình Quang Minh", ma, sl, note, "Anh Tuấn")
+
+
 def seed(c):
     for t in ("moves", "docs", "bom", "items"):
         c.execute(f"DELETE FROM {t}")
@@ -288,7 +312,12 @@ def nap_demo(c):
         if kieu == "che":
             A.che(A.Che(ma=ma, sl=sl, khach=khach, don_hang=dh, nguoi=nguoi, note=note))
         else:
-            A.nhap(A.Nhap(item=ma, sl=sl, nguoi=nguoi, note=note))
+            A.nhap(A.Nhap(item=ma, sl=sl, nguoi=nguoi, note=note, don_hang="MH-" + note.split()[-1]))
+    hom_nay = date.today()
+    ngay = lambda d: str(hom_nay + timedelta(days=d))
+    for ma, loai, ben, dat, han, dong in DON:
+        A.tao_don(A.Don(ma=ma, loai=loai, doi_tac=ben, ngay=ngay(dat), han=ngay(han),
+                        dong=[A.DongDon(ma=m, sl=sl) for m, sl in dong]))
     # rải lịch sử demo về các ngày trước cho biểu đồ tổng quan có số liệu
     c.execute("UPDATE docs SET ts=datetime(ts, '-' || ((SELECT MAX(id) FROM docs) - id) || ' day')")
     # hai chuyến giao mẫu: một chuyến đã giao, một chuyến đang chạy

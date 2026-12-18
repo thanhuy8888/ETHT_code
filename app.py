@@ -5,7 +5,9 @@ import sqlite3
 from contextlib import closing
 from typing import List, Optional, Literal
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from datetime import date
+
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 
 import excel_io
@@ -66,6 +68,20 @@ CREATE TABLE IF NOT EXISTS chuyen_phieu (
   chuyen_id INTEGER NOT NULL REFERENCES chuyen(id),
   doc_id    INTEGER NOT NULL UNIQUE REFERENCES docs(id)
 );
+CREATE TABLE IF NOT EXISTS don (
+  id      INTEGER PRIMARY KEY,
+  ts      TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  ma      TEXT NOT NULL UNIQUE,
+  loai    TEXT NOT NULL DEFAULT 'ban' CHECK(loai IN ('ban','mua')),
+  doi_tac TEXT, ngay TEXT, han TEXT, note TEXT, nguoi TEXT,
+  huy     INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS don_dong (
+  don_id INTEGER NOT NULL REFERENCES don(id),
+  item   TEXT NOT NULL REFERENCES items(code),
+  sl     REAL NOT NULL CHECK(sl > 0),
+  PRIMARY KEY (don_id, item)
+);
 CREATE VIEW IF NOT EXISTS ton AS SELECT item, SUM(qty) AS ton FROM moves GROUP BY item;
 """
 
@@ -91,6 +107,8 @@ def init(path: str = None) -> None:
                       "ELSE 'Điều chỉnh' END WHERE nhan IS NULL")
         if "ben" not in {r[1] for r in c.execute("PRAGMA table_info(mua_ngoai)")}:
             c.execute("ALTER TABLE mua_ngoai ADD COLUMN ben TEXT")
+        if "ck_phieu" not in cot:                   # phiếu đối ứng ở kho bên kia khi chuyển kho
+            c.execute("ALTER TABLE docs ADD COLUMN ck_phieu INTEGER")
         if "delivery" not in cot:
             c.execute("ALTER TABLE docs ADD COLUMN delivery TEXT")
         cot_i = {r[1] for r in c.execute("PRAGMA table_info(items)")}
@@ -561,6 +579,8 @@ def huy(doc_id: int, nguoi: Optional[str] = None):
                 raise HTTPException(409, f"Phiếu #{doc_id} đã hoàn bằng phiếu #{d['huy_boi']}")
             if d["type"] == "huy":
                 raise HTTPException(409, "Không hoàn phiếu hoàn")
+            if d["nhan"] in CHUYEN_KHO:
+                raise HTTPException(409, "Phiếu chuyển kho không hoàn được: hãy chuyển ngược lại từ kho nhận")
             cp = c.execute("SELECT c.id, c.trang_thai FROM chuyen_phieu p JOIN chuyen c ON c.id=p.chuyen_id "
                            "WHERE p.doc_id=?", (doc_id,)).fetchone()
             if cp and cp["trang_thai"] != "Chờ giao":
@@ -1113,6 +1133,193 @@ def delivery(doc_id: int, status: Literal["Chưa cập nhật", "Chờ giao", "�
                             AND nhan IN ('Nhập kho','Xuất kho')""", (status, doc_id)).rowcount:
             raise HTTPException(409, "Phiếu không hợp lệ hoặc đã hoàn")
     return {"ok": True}
+
+
+# ---------------------------------------------------------------- đơn hàng
+# Đơn bán / đơn mua khai số lượng đặt; phiếu nhập xuất ghi cùng mã đơn được tính vào tiến độ.
+NHAN_DON = {"ban": ("Xuất kho", "Chế mã"), "mua": ("Nhập kho",)}
+
+
+class DongDon(BaseModel):
+    ma: str
+    sl: float = Field(gt=0)
+
+
+class Don(BaseModel):
+    ma: str = Field(min_length=1, max_length=100)
+    loai: Literal["ban", "mua"] = "ban"
+    doi_tac: Optional[str] = Field(None, max_length=200)
+    ngay: Optional[str] = Field(None, max_length=20)
+    han: Optional[str] = Field(None, max_length=20)
+    note: Optional[str] = Field(None, max_length=500)
+    dong: List[DongDon] = Field(min_length=1, max_length=200)
+
+
+def chi_tiet_don(c, d):
+    d = dict(d)
+    nh = NHAN_DON[d["loai"]]
+    d["dong"] = [dict(r) for r in c.execute(f"""
+        SELECT dd.item AS code, i.name, i.uom, dd.sl, COALESCE(t.ton, 0) AS ton,
+               COALESCE((SELECT SUM(x.qty) FROM docs x WHERE x.don_hang=? AND x.item=dd.item
+                          AND x.huy_boi IS NULL AND x.nhan IN ({",".join("?" * len(nh))})), 0) AS da
+          FROM don_dong dd JOIN items i ON i.code=dd.item LEFT JOIN ton t ON t.item=dd.item
+         WHERE dd.don_id=? ORDER BY dd.rowid""", (d["ma"], *nh, d["id"]))]
+    for x in d["dong"]:
+        x["con"] = max(0, round(x["sl"] - x["da"], 6))
+    tong = sum(x["sl"] for x in d["dong"])
+    d["tien_do"] = round(sum(min(x["da"], x["sl"]) for x in d["dong"]) / tong * 100, 1) if tong else 0
+    d["trang_thai"] = ("Đã hủy" if d["huy"] else "Hoàn thành" if all(x["con"] <= EPS for x in d["dong"])
+                       else "Đang thực hiện" if any(x["da"] > EPS for x in d["dong"]) else "Chưa thực hiện")
+    d["tre_han"] = bool(d["han"] and d["han"] < str(date.today())
+                        and d["trang_thai"] in ("Chưa thực hiện", "Đang thực hiện"))
+    d["so_phieu"] = c.execute("SELECT COUNT(*) FROM docs WHERE don_hang=? AND huy_boi IS NULL AND type<>'huy'",
+                              (d["ma"],)).fetchone()[0]
+    giao = gom_don(phieu_giao(c, "d.don_hang=?", (d["ma"],))) if d["loai"] == "ban" else []
+    d["giao"] = min((g["trang_thai"] for g in giao), key=BUOC.index) if giao else None
+    return d
+
+
+@app.get("/don")
+def ds_don():
+    with closing(db()) as c:
+        return [chi_tiet_don(c, d) for d in c.execute("SELECT * FROM don ORDER BY id DESC").fetchall()]
+
+
+@app.post("/don")
+def tao_don(r: Don):
+    ma = r.ma.strip()
+    gop = {}
+    for x in r.dong:                                 # cùng mã khai 2 dòng thì cộng dồn
+        gop[x.ma] = gop.get(x.ma, 0) + x.sl
+    with closing(db()) as c:
+        sai = [m for m in gop if not c.execute("SELECT 1 FROM items WHERE code=?", (m,)).fetchone()]
+        if sai:
+            raise HTTPException(404, "Không có mã: " + ", ".join(sai))
+        c.execute("BEGIN IMMEDIATE")
+        try:
+            if c.execute("SELECT 1 FROM don WHERE ma=?", (ma,)).fetchone():
+                raise HTTPException(409, f"Mã đơn '{ma}' đã có")
+            did = c.execute("INSERT INTO don(ma,loai,doi_tac,ngay,han,note,nguoi) VALUES(?,?,?,?,?,?,?)",
+                            (ma, r.loai, r.doi_tac, r.ngay, r.han, r.note, nguoi_lap(None))).lastrowid
+            c.executemany("INSERT INTO don_dong(don_id,item,sl) VALUES(?,?,?)",
+                          [(did, m, sl) for m, sl in gop.items()])
+            c.execute("COMMIT")
+        except BaseException:
+            c.execute("ROLLBACK")
+            raise
+    return {"id": did}
+
+
+@app.get("/don/{did}")
+def don(did: int):
+    with closing(db()) as c:
+        d = c.execute("SELECT * FROM don WHERE id=?", (did,)).fetchone()
+        if not d:
+            raise HTTPException(404, f"Không có đơn #{did}")
+        d = chi_tiet_don(c, d)
+        d["phieu"] = [dict(r) for r in c.execute("""
+            SELECT d.id, d.ts, d.nhan, d.item, i.name AS item_name, d.qty, d.nguoi, d.note, d.huy_boi, d.delivery
+              FROM docs d LEFT JOIN items i ON i.code=d.item
+             WHERE d.don_hang=? AND d.type<>'huy' ORDER BY d.id DESC""", (d["ma"],))]
+        return d
+
+
+@app.put("/don/{did}/huy")
+def huy_don(did: int, huy: bool = True):
+    """Hủy (hoặc mở lại) đơn. Phiếu đã ghi giữ nguyên; muốn trả hàng thì hoàn từng phiếu."""
+    with closing(db()) as c:
+        if not c.execute("UPDATE don SET huy=? WHERE id=?", (int(huy), did)).rowcount:
+            raise HTTPException(404, f"Không có đơn #{did}")
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- chuyển kho
+# Mỗi kho là một file SQLite; chuyển kho ATTACH file kho nhận để ghi 2 phiếu trong 1 transaction.
+CHUYEN_KHO = ("Chuyển kho đi", "Chuyển kho đến")
+
+
+class DieuChuyen(BaseModel):
+    den: int
+    item: str
+    sl: float = Field(gt=0)
+    note: Optional[str] = Field(None, max_length=500)
+
+
+def chuyen_kho(den_file, ten_di, ten_den, item, sl, note=None, nguoi=None):
+    """Xuất khỏi kho hiện tại và nhập vào kho den_file. Kho nhận chưa có mã thì tạo mã giống hệt."""
+    with closing(db()) as c:
+        c.execute("ATTACH DATABASE ? AS den", (den_file,))
+        c.execute("BEGIN IMMEDIATE")
+        try:
+            it = c.execute("SELECT * FROM main.items WHERE code=?", (item,)).fetchone()
+            if not it:
+                raise HTTPException(404, f"Không có mã '{item}'")
+            ton = c.execute("SELECT COALESCE(SUM(qty),0) FROM main.moves WHERE item=?", (item,)).fetchone()[0]
+            if ton + EPS < sl:
+                raise HTTPException(409, {"loi": "Không đủ hàng để chuyển", "thieu": [
+                    {"code": item, "name": it["name"], "uom": it["uom"], "can_dung": sl, "ton": ton}]})
+            co = c.execute("SELECT uom FROM den.items WHERE code=?", (item,)).fetchone()
+            if co and co["uom"] != it["uom"]:
+                raise HTTPException(409, f"Mã '{item}' ở kho nhận dùng ĐVT '{co['uom']}', khác '{it['uom']}'")
+            if not co:
+                c.execute("INSERT INTO den.items(code,name,uom,kind,category,gia,min_ton) VALUES(?,?,?,?,?,?,?)",
+                          (it["code"], it["name"], it["uom"], it["kind"], it["category"], it["gia"], it["min_ton"]))
+            ai = nguoi_lap(nguoi)
+            di = c.execute("INSERT INTO main.docs(type,item,qty,khach,nguoi,note,nhan) "
+                           "VALUES('dieuchinh',?,?,?,?,?,'Chuyển kho đi')", (item, sl, ten_den, ai, note)).lastrowid
+            c.execute("INSERT INTO main.moves(doc_id,item,qty) VALUES(?,?,?)", (di, item, -sl))
+            den = c.execute("INSERT INTO den.docs(type,item,qty,khach,nguoi,note,nhan,ck_phieu) "
+                            "VALUES('nhap',?,?,?,?,?,'Chuyển kho đến',?)", (item, sl, ten_di, ai, note, di)).lastrowid
+            c.execute("INSERT INTO den.moves(doc_id,item,qty) VALUES(?,?,?)", (den, item, sl))
+            c.execute("UPDATE main.docs SET ck_phieu=? WHERE id=?", (den, di))
+            c.execute("COMMIT")
+        except BaseException:
+            c.execute("ROLLBACK")
+            raise
+        finally:
+            c.execute("DETACH DATABASE den")
+    return {"doc_id": di, "doc_den": den}
+
+
+@app.get("/cac-kho")
+def cac_kho(request: Request):
+    """Các kho người dùng vào được (để chọn kho nhận), không lộ tên file."""
+    return [{k: v for k, v in x.items() if k != "file"} for x in request.state.cac_kho()]
+
+
+@app.post("/dieu-chuyen")
+def dieu_chuyen(r: DieuChuyen, request: Request):
+    ds = request.state.cac_kho()
+    di = next(k for k in ds if k["hien_tai"])
+    den = next((k for k in ds if k["id"] == r.den), None)
+    if not den:
+        raise HTTPException(404, "Không tìm thấy kho nhận")
+    if den["hien_tai"]:
+        raise HTTPException(400, "Kho nhận phải khác kho hiện tại")
+    if den["role"] == "xem":
+        raise HTTPException(403, f"Bạn chỉ có quyền xem kho '{den['name']}'")
+    return chuyen_kho(den["file"], di["name"], den["name"], r.item, r.sl, r.note)
+
+
+@app.get("/dieu-chuyen")
+def ds_dieu_chuyen():
+    with closing(db()) as c:
+        return [dict(r) for r in c.execute(f"""
+            SELECT d.id, d.ts, d.nhan, d.item, i.name, i.uom, d.qty, d.khach AS kho, d.nguoi, d.note, d.ck_phieu
+              FROM docs d JOIN items i ON i.code=d.item WHERE d.nhan IN {CHUYEN_KHO} ORDER BY d.id DESC""")]
+
+
+@app.get("/ton-cac-kho/{code}")
+def ton_cac_kho(code: str, request: Request):
+    """Tồn của một mã ở mọi kho người dùng vào được."""
+    out = []
+    for k in request.state.cac_kho():
+        with closing(db(k["file"])) as c:
+            r = c.execute("SELECT i.uom, COALESCE(t.ton,0) AS ton FROM items i LEFT JOIN ton t ON t.item=i.code "
+                          "WHERE i.code=?", (code,)).fetchone()
+        if r:
+            out.append({"id": k["id"], "name": k["name"], "hien_tai": k["hien_tai"], **dict(r)})
+    return out
 
 
 app = portal(app, DB, init, db, demo=TREN_VERCEL and not os.getenv("KHO_DB"))

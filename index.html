@@ -33,6 +33,7 @@
   nav button { border:0; background:none; padding:0 16px; font:inherit; font-weight:500; color:#fff; text-transform:uppercase;
                font-size:14px; letter-spacing:.02em; cursor:pointer; height:100%; border-bottom:3px solid transparent; white-space:nowrap }
   nav button:hover { color:var(--gold) }
+  @media(min-width:901px) and (max-width:1500px){ nav { padding:0 32px 0 36px } nav button { padding:0 9px; font-size:13px; letter-spacing:0 } }
   nav button.on { color:var(--gold); border-bottom-color:var(--gold); font-weight:700 }
 
   main { padding:24px 28px 60px; max-width:1440px; margin:auto }
@@ -463,7 +464,7 @@
 <div class="card-h"><h2>Phiếu nhập / xuất</h2></div>
 <div class="row">
 <input type="search" id="doc-q" style="flex:1;min-width:210px" placeholder="Khách hàng, mã đơn, mặt hàng, ghi chú…" aria-label="Tìm phiếu" oninput="drawDocs()">
-<select id="doc-kind" aria-label="Loại phiếu" onchange="drawDocs()"><option value="">Tất cả loại phiếu</option><option>Nhập kho</option><option>Xuất kho</option></select>
+<select id="doc-kind" aria-label="Loại phiếu" onchange="drawDocs()"><option value="">Tất cả loại phiếu</option><option>Nhập kho</option><option>Xuất kho</option><option>Chuyển kho đi</option><option>Chuyển kho đến</option></select>
 <select id="doc-state" aria-label="Trạng thái" onchange="drawDocs()"><option value="">Tất cả trạng thái</option><option>Chưa cập nhật</option><option>Chờ giao</option><option>Đang giao</option><option>Đã giao</option><option>Đã hoàn</option></select>
 </div><p class="mut" id="doc-count"></p><div id="doc-out"></div><div id="doc-pages"></div><div id="doc-ct"></div>
 </div>
@@ -582,6 +583,38 @@
     <div id="dh-out"></div></div>
 </section>
 
+<section id="s-don">
+  <div class="tiles" id="don-tiles"></div>
+  <details class="card ghi" id="don-form"><summary>+ Tạo đơn hàng</summary>
+    <div class="form" style="margin-top:14px">
+      <label>Loại đơn<select id="don-loai"><option value="ban">Đơn bán — xuất kho</option><option value="mua">Đơn mua — nhập kho</option></select></label>
+      <label>Mã đơn<input id="don-ma" maxlength="100" placeholder="ĐH-2501-01"></label>
+      <label class="w2">Khách hàng / nhà cung cấp<input id="don-dt" maxlength="200"></label>
+      <label>Ngày đặt<input id="don-ngay" type="date"></label>
+      <label>Hạn giao / nhận<input id="don-han" type="date"></label>
+      <label class="w2">Ghi chú<input id="don-note" maxlength="500"></label>
+    </div>
+    <table style="margin-top:14px"><thead><tr><th>Mặt hàng</th><th class="n">Số lượng</th><th></th></tr></thead><tbody id="don-dong"></tbody></table>
+    <div class="row" style="margin-top:10px"><button class="b g" onclick="donDong()">+ Thêm dòng</button>
+      <button class="b" id="don-btn" onclick="donTao()">Lưu đơn hàng</button></div>
+    <div id="don-out"></div></details>
+  <div class="card"><div class="card-h"><h2>Đơn hàng</h2><span class="mut">Phiếu nhập / xuất ghi cùng mã đơn sẽ tự cộng vào tiến độ</span></div>
+    <div class="row"><input type="search" id="don-q" style="flex:1;min-width:210px" placeholder="Mã đơn, khách, mặt hàng…" aria-label="Tìm đơn" oninput="donDraw()">
+      <select id="don-fl" aria-label="Loại đơn" onchange="donDraw()"><option value="">Bán và mua</option><option value="ban">Đơn bán</option><option value="mua">Đơn mua</option></select>
+      <select id="don-tt" aria-label="Trạng thái đơn" onchange="donDraw()"><option value="">Tất cả trạng thái</option><option value="mo">Đang mở</option>
+        <option value="tre">Trễ hạn</option><option>Chưa thực hiện</option><option>Đang thực hiện</option><option>Hoàn thành</option><option>Đã hủy</option></select></div>
+    <div id="don-list"></div><div id="don-pages"></div><div id="don-ct"></div></div>
+</section>
+
+<section id="s-ck">
+  <div class="vc2">
+    <div class="card ghi"><h2>Chuyển hàng sang kho khác</h2>
+      <div id="ck-form"></div><div id="ck-out"></div></div>
+    <div class="card"><div class="card-h"><h2>Tồn theo kho</h2><span class="mut" id="ck-ma"></span></div><div id="ck-ton"></div></div>
+  </div>
+  <div class="card"><div class="card-h"><h2>Lịch sử chuyển kho</h2></div><div id="ck-ls"></div><div id="ck-pages"></div></div>
+</section>
+
 <section id="s-nd">
   <div class="grid2">
     <div class="card"><h2>Tài khoản của bạn</h2><div id="nd-toi"></div>
@@ -670,7 +703,7 @@ function tblVT(rows, showTon = true) {
 
 
 // ---------- tabs
-const TABS = [['tq','Tổng quan'],['kho','Nhập xuất & tồn kho'],['che','Bảng chế'],['dm','Định mức'],['xl','Excel & kiểm kê'],['vc','Vận chuyển'],['nd','Người dùng']];
+const TABS = [['tq','Tổng quan'],['don','Đơn hàng'],['kho','Nhập xuất & tồn kho'],['che','Bảng chế'],['dm','Định mức'],['xl','Excel & kiểm kê'],['vc','Vận chuyển'],['ck','Chuyển kho'],['nd','Người dùng']];
 $('#nav').innerHTML = TABS.map(([k,t],i) =>
   `<button data-k="${k}" class="${i?'':'on'}" onclick="go('${k}')">${t}</button>`).join('');
 function go(k, tuTour) {
@@ -678,10 +711,12 @@ function go(k, tuTour) {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
   document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 's-' + k));
   if (k === 'dm') load().then(dmLoad);
-  if (k === 'kho') { khoLoad(); xtLoad(); docLoad(); }
+  if (k === 'kho') { khoLoad(); xtLoad(); docLoad(); donNap(); }
   if (k === 'che') load().then(() => cheDoi());
   if (k === 'tq') tqLoad();
   if (k === 'vc') vcLoad();
+  if (k === 'don') donLoad();
+  if (k === 'ck') ckLoad();
   if (k === 'nd') ndLoad();
   scrollTo({top: 0, behavior: 'smooth'});
 }
@@ -1005,7 +1040,7 @@ function xtDraw() {
     '</tbody></table>';
 }
 const MAU_PHIEU = {'Chế mã': 'b', 'Xuất kho': 'b', 'Chế đổi': 'w', 'Tháo mã': 'w', 'Nhập kho': 'o',
-                   'Kiểm kê': 'v', 'Nạp Excel': 't', 'Hoàn phiếu': ''};
+                   'Kiểm kê': 'v', 'Nạp Excel': 't', 'Hoàn phiếu': '', 'Chuyển kho đi': 't', 'Chuyển kho đến': 'v'};
 
 let documents = [];
 const deliveryStates = ['Chưa cập nhật','Chờ giao','Đang giao','Đã giao'];
@@ -1046,7 +1081,7 @@ function drawDocs(page=0) {
       <td><span class="pill ${MAU_PHIEU[d.nhan] ?? ''}">${esc(d.nhan || d.type)}</span></td>
       <td class="c">${esc(d.item || '')}</td><td class="n">${d.qty != null ? num(d.qty) : ''}</td>
       <td>${esc(d.khach || '')}</td><td>${esc(d.don_hang)}</td><td>${deliveryCell(d)}</td><td class="mut">${esc(d.nguoi || '')}</td><td class="mut">${esc(d.note || '')}</td>
-      <td>${d.huy_boi ? `<span class="pill">đã hoàn</span>` : d.type === 'huy' ? ''
+      <td>${d.huy_boi ? `<span class="pill">đã hoàn</span>` : d.type === 'huy' || d.nhan?.startsWith('Chuyển kho') ? ''
           : `<button class="x" onclick="event.stopPropagation();docHuy(${d.id})">Hoàn</button>`}</td></tr>`).join('') +
     '</tbody></table>';
 }
@@ -1229,10 +1264,12 @@ async function tqLoad() {
       ${r.khach ? `<span class="mut">· ${esc(r.khach)}</span>` : ''} ${r.huy_boi ? '<span class="pill">đã hoàn</span>' : ''}
       <div class="mut" style="font-size:12px">${gio(r.ts)}</div></li>`).join('');
 }
-async function moPhieu(k, code) {
+async function moPhieu(k, code, o = {}) {
   go('kho');
   await load();
   if (code) $(`#${k}-item`).value = code;
+  if (o.sl) $(`#${k}-sl`).value = o.sl;
+  if (o.don) { $(`#${k}-order`).value = o.don; $(`#${k}-ben`).value = o.ben || ''; }
   const i = $(`#${k}-sl`); i.scrollIntoView({behavior: 'smooth', block: 'center'}); i.focus(); i.select();
 }
 
@@ -1242,8 +1279,9 @@ async function inPhieu(id) {
   if (!w) return toast('Trình duyệt chặn cửa sổ in', 'e');
   const d = await api('/phieu/' + id);
   const ten = {'Nhập kho': 'PHIẾU NHẬP KHO', 'Xuất kho': 'PHIẾU XUẤT KHO', 'Chế mã': 'PHIẾU XUẤT KHO (CHẾ MÃ)',
-               'Chế đổi': 'PHIẾU CHẾ ĐỔI', 'Hoàn phiếu': 'PHIẾU HOÀN'}[d.nhan] || 'PHIẾU KHO';
-  const ben = d.nhan === 'Nhập kho' ? 'Bên giao' : 'Bên nhận';
+               'Chế đổi': 'PHIẾU CHẾ ĐỔI', 'Hoàn phiếu': 'PHIẾU HOÀN',
+               'Chuyển kho đi': 'PHIẾU XUẤT CHUYỂN KHO', 'Chuyển kho đến': 'PHIẾU NHẬP CHUYỂN KHO'}[d.nhan] || 'PHIẾU KHO';
+  const ben = {'Nhập kho': 'Bên giao', 'Chuyển kho đi': 'Kho nhận', 'Chuyển kho đến': 'Kho xuất'}[d.nhan] || 'Bên nhận';
   w.document.write(`<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>${ten} #${id}</title><style>
     body{font:13px/1.45 Roboto,Arial,sans-serif;color:#111;margin:28px 34px} h1{font-size:20px;text-align:center;margin:6px 0 2px}
     .top{display:flex;justify-content:space-between;align-items:center} .top img{height:54px}
@@ -1291,6 +1329,157 @@ const toiSan = api('/toi').then(d => {
   if (d.role === 'xem') $('#ro-banner').innerHTML = `<div class="banner">👁 Bạn đang dùng kho với vai trò <b>Chỉ xem</b>: xem và tính thử được, không ghi phiếu.</div>`;
   return d;
 }).catch(() => TOI);
+
+// ---------- đơn hàng (đơn bán / đơn mua) — tiến độ tính từ phiếu cùng mã đơn
+const MAU_DON = {'Chưa thực hiện': 'w', 'Đang thực hiện': 'b', 'Hoàn thành': 'o', 'Đã hủy': 'e'};
+const ngayVN = s => s ? s.split('-').reverse().join('/') : '';
+const moDon = d => ['Chưa thực hiện', 'Đang thực hiện'].includes(d.trang_thai);
+let DONS = [];
+async function donNap() {
+  DONS = await api('/don');
+  for (const [k, loai] of [['nhap', 'mua'], ['xuat', 'ban']]) {
+    const inp = $(`#${k}-order`);
+    inp.setAttribute('list', 'dl-' + k);
+    let dl = $('#dl-' + k);
+    if (!dl) { dl = document.createElement('datalist'); dl.id = 'dl-' + k; inp.after(dl);
+      inp.onchange = () => { const d = DONS.find(x => x.ma === inp.value.trim()); if (d && !$(`#${k}-ben`).value) $(`#${k}-ben`).value = d.doi_tac || ''; }; }
+    dl.innerHTML = DONS.filter(d => d.loai === loai && moDon(d)).map(d => `<option value="${esc(d.ma)}">${esc(d.doi_tac || '')}</option>`).join('');
+  }
+  return DONS;
+}
+async function donLoad() {
+  try { await Promise.all([donNap(), load()]); } catch (e) { $('#don-list').innerHTML = errHtml(e); return; }
+  const mo = DONS.filter(moDon), tre = DONS.filter(d => d.tre_han);
+  const tiles = [['t', '📑', mo.length, 'Đơn đang mở', `${mo.filter(d => d.loai === 'ban').length} bán · ${mo.filter(d => d.loai === 'mua').length} mua`],
+    ['d', '⏰', tre.length, 'Trễ hạn', 'quá hạn mà chưa xong'],
+    ['g', '✅', DONS.filter(d => d.trang_thai === 'Hoàn thành').length, 'Hoàn thành', `trên ${DONS.length} đơn`]];
+  $('#don-tiles').innerHTML = tiles.map(([c, i, v, t, sub]) =>
+    `<div class="tile ${c}"><span class="ico">${i}</span><span>${t}</span><b>${v}</b><small>${sub}</small></div>`).join('');
+  if (!$('#don-ngay').value) $('#don-ngay').value = new Date().toLocaleDateString('sv');
+  if (!$('#don-dong').children.length) donDong();
+  donDraw();
+}
+function donDong() {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td><select style="width:100%" aria-label="Mặt hàng">${opts(ITEMS)}</select></td>
+    <td class="n"><input type="number" value="1" min="0.0001" step="any" style="width:100px" aria-label="Số lượng"></td>
+    <td><button class="x" onclick="this.closest('tr').remove()">✕</button></td>`;
+  $('#don-dong').append(tr);
+}
+async function donTao() {
+  const v = id => $(id).value.trim() || null;
+  const dong = [...$('#don-dong').children].map(tr => ({ma: tr.querySelector('select').value, sl: +tr.querySelector('input').value}));
+  try {
+    const d = await api('/don', {method: 'POST', body: JSON.stringify({ma: v('#don-ma') || '', loai: $('#don-loai').value,
+      doi_tac: v('#don-dt'), ngay: v('#don-ngay'), han: v('#don-han'), note: v('#don-note'), dong})});
+    ['#don-ma', '#don-dt', '#don-han', '#don-note'].forEach(i => $(i).value = '');
+    $('#don-dong').innerHTML = ''; $('#don-out').innerHTML = ''; $('#don-form').open = false;
+    toast('Đã tạo đơn ' + d.ma);
+    await donLoad(); donCt(d.id);
+  } catch (e) { $('#don-out').innerHTML = errHtml(e); }
+}
+function donDraw(page = 0) {
+  const q = $('#don-q').value.trim().toLowerCase(), fl = $('#don-fl').value, tt = $('#don-tt').value;
+  const rows = DONS.filter(d => (!fl || d.loai === fl) &&
+    (!tt || (tt === 'mo' ? moDon(d) : tt === 'tre' ? d.tre_han : d.trang_thai === tt)) &&
+    [d.ma, d.doi_tac, d.note, ...d.dong.flatMap(x => [x.code, x.name])].join(' ').toLowerCase().includes(q));
+  const ds = paginate(rows, page, $('#don-pages'), donDraw);
+  $('#don-list').innerHTML = !ds.length ? '<p class="mut">Chưa có đơn hàng.</p>' :
+    `<table><thead><tr><th>Mã đơn</th><th>Loại</th><th>Khách / NCC</th><th>Ngày đặt</th><th>Hạn</th><th style="min-width:140px">Tiến độ</th>
+      <th>Trạng thái</th><th>Giao hàng</th><th class="n">Phiếu</th></tr></thead><tbody>` +
+    ds.map(d => `<tr class="pick" data-id="${d.id}" onclick="donCt(${d.id})"><td class="c"><b>${esc(d.ma)}</b></td>
+      <td><span class="pill ${d.loai === 'ban' ? 'b' : 'o'}">${d.loai === 'ban' ? 'Bán' : 'Mua'}</span></td>
+      <td>${esc(d.doi_tac || '')}</td><td class="mut">${ngayVN(d.ngay)}</td>
+      <td class="${d.tre_han ? 'dn' : 'mut'}">${ngayVN(d.han)}${d.tre_han ? ' <span class="pill e">trễ</span>' : ''}</td>
+      <td><div class="bar"><span style="width:${Math.max(d.tien_do, 2)}%;background:var(--${d.tien_do >= 100 ? 'ok' : 'warn'})"></span></div>
+        <span class="mut" style="font-size:12px">${num(d.tien_do)}%</span></td>
+      <td><span class="pill ${MAU_DON[d.trang_thai]}">${d.trang_thai}</span></td>
+      <td>${d.giao ? `<span class="pill ${MAU_TT[d.giao] ?? ''}">${esc(d.giao)}</span>` : '<span class="mut">—</span>'}</td>
+      <td class="n">${d.so_phieu}</td></tr>`).join('') + '</tbody></table>';
+}
+async function donCt(id) {
+  document.querySelectorAll('#don-list tr[data-id]').forEach(tr => tr.classList.toggle('on', +tr.dataset.id === id));
+  let d;
+  try { d = await api('/don/' + id); } catch (e) { $('#don-ct').innerHTML = errHtml(e); return; }
+  const k = d.loai === 'ban' ? 'xuat' : 'nhap', lam = d.loai === 'ban' ? 'Xuất' : 'Nhập';
+  $('#don-ct').innerHTML = `<div class="card-h" style="margin:18px 0 6px"><div><h3 style="margin:0">Đơn ${esc(d.ma)}
+      <span class="pill ${MAU_DON[d.trang_thai]}">${d.trang_thai}</span></h3>
+      <span class="mut">${d.loai === 'ban' ? 'Đơn bán' : 'Đơn mua'} · ${esc(d.doi_tac || 'chưa ghi đối tác')} · đặt ${ngayVN(d.ngay)}${d.han ? ' · hạn ' + ngayVN(d.han) : ''}${d.nguoi ? ' · lập bởi ' + esc(d.nguoi) : ''}${d.note ? ' · ' + esc(d.note) : ''}</span></div>
+      <button class="b g ghi" onclick="donHuy(${id}, ${!d.huy})">${d.huy ? '↺ Mở lại đơn' : 'Hủy đơn'}</button></div>
+    <table><thead><tr><th>Mã</th><th>Tên</th><th>ĐVT</th><th class="n">Đặt</th><th class="n">Đã ${lam.toLowerCase()}</th><th class="n">Còn</th><th class="n">Tồn kho</th><th></th></tr></thead><tbody>` +
+    d.dong.map(r => `<tr><td class="c">${esc(r.code)}</td><td>${esc(r.name)}</td><td class="mut">${esc(r.uom)}</td>
+      <td class="n">${num(r.sl)}</td><td class="n up">${num(r.da)}</td><td class="n ${r.con ? 'dn' : ''}"><b>${num(r.con)}</b></td>
+      <td class="n ${k === 'xuat' && r.ton < r.con ? 'dn' : 'mut'}">${num(r.ton)}</td>
+      <td>${r.con && !d.huy ? `<button class="b ${k === 'xuat' ? 'r' : ''} ghi" style="height:30px;padding:0 12px" data-code="${esc(r.code)}"
+        onclick="moPhieu('${k}', this.dataset.code, {sl: ${r.con}, don: ${esc(JSON.stringify(d.ma))}, ben: ${esc(JSON.stringify(d.doi_tac || ''))}})">${lam} ${num(r.con)}</button>` : ''}</td></tr>`).join('') +
+    `</tbody></table><h3>Phiếu kho của đơn <span class="mut" style="font-weight:400">· ${d.phieu.length}</span></h3>` +
+    (!d.phieu.length ? `<p class="mut">Chưa có phiếu nào ghi mã đơn này.</p>` :
+    `<table><thead><tr><th>#</th><th>Thời gian</th><th>Loại</th><th>Mặt hàng</th><th class="n">SL</th><th>Giao hàng</th><th>Người lập</th><th></th></tr></thead><tbody>` +
+    d.phieu.map(p => `<tr><td class="c">${p.id}</td><td class="mut gio">${gio(p.ts)}</td>
+      <td><span class="pill ${MAU_PHIEU[p.nhan] ?? ''}">${esc(p.nhan)}</span>${p.huy_boi ? ' <span class="pill">đã hoàn</span>' : ''}</td>
+      <td>${esc(p.item_name || p.item || '')}</td><td class="n">${p.qty != null ? num(Math.abs(p.qty)) : ''}</td>
+      <td class="mut">${esc(p.delivery || '')}</td><td class="mut">${esc(p.nguoi || '')}</td>
+      <td><button class="b g" style="height:30px;padding:0 10px" onclick="inPhieu(${p.id})">🖨</button></td></tr>`).join('') + '</tbody></table>');
+}
+async function donHuy(id, huy) {
+  if (huy && !confirm('Hủy đơn này? Phiếu kho đã ghi vẫn giữ nguyên.')) return;
+  try { await api(`/don/${id}/huy?huy=${huy}`, {method: 'PUT'}); toast(huy ? 'Đã hủy đơn' : 'Đã mở lại đơn'); await donLoad(); donCt(id); }
+  catch (e) { toast(typeof e === 'string' ? e : 'Không đổi được', 'e'); }
+}
+
+// ---------- chuyển kho giữa các kho của người dùng
+let CAC_KHO = [], CK = [];
+async function ckLoad() {
+  try { [CAC_KHO, CK] = await Promise.all([api('/cac-kho'), api('/dieu-chuyen'), load()]); }
+  catch (e) { $('#ck-form').innerHTML = errHtml(e); return; }
+  const den = CAC_KHO.filter(k => !k.hien_tai && k.role !== 'xem');
+  const cu = $('#ck-item')?.value;
+  $('#ck-form').innerHTML = !den.length ? `<div class="msg">Bạn chưa có kho thứ hai để chuyển sang. <a href="/">Tạo hoặc tham gia kho khác</a> ở trang chọn kho.</div>` :
+    `<div class="form"><label class="full">Kho nhận<select id="ck-den">${den.map(k => `<option value="${k.id}">${esc(k.name)}</option>`).join('')}</select></label>
+      <label class="full">Hàng<select id="ck-item" onchange="ckTon()">${ITEMS.map(i => `<option value="${esc(i.code)}">${esc(i.code)} — ${esc(i.name)} (tồn ${num(i.ton)} ${esc(i.uom)})</option>`).join('')}</select></label>
+      <label>Số lượng<input id="ck-sl" type="number" value="1" min="0.0001" step="any"></label>
+      <label>Ghi chú<input id="ck-note" maxlength="500"></label>
+      <button class="b full" id="ck-btn" onclick="ckChuyen()">⇄ Chuyển kho</button></div>`;
+  if (cu && $('#ck-item') && ITEMS.some(i => i.code === cu)) $('#ck-item').value = cu;
+  ckTon(); ckDraw();
+}
+async function ckTon() {
+  const code = $('#ck-item')?.value || ITEMS[0]?.code;
+  if (!code) { $('#ck-ton').innerHTML = '<p class="mut">Kho chưa có mặt hàng.</p>'; return; }
+  $('#ck-ma').textContent = code;
+  try {
+    const ds = await api('/ton-cac-kho/' + encodeURIComponent(code));
+    $('#ck-ton').innerHTML = `<table><thead><tr><th>Kho</th><th class="n">Tồn</th></tr></thead><tbody>` +
+      ds.map(k => `<tr class="${k.hien_tai ? 'on' : ''}"><td>${esc(k.name)}${k.hien_tai ? ' <span class="pill t">kho này</span>' : ''}</td>
+        <td class="n"><b>${num(k.ton)}</b> <span class="mut">${esc(k.uom)}</span></td></tr>`).join('') +
+      `<tr class="grp"><td>Tổng</td><td class="n">${num(ds.reduce((s, k) => s + k.ton, 0))}</td></tr></tbody></table>` +
+      (ds.length < CAC_KHO.length ? `<p class="mut">${CAC_KHO.length - ds.length} kho khác chưa có mã này (chuyển sang sẽ tự tạo mã).</p>` : '');
+  } catch (e) { $('#ck-ton').innerHTML = errHtml(e); }
+}
+async function ckChuyen() {
+  const b = $('#ck-btn'), item = $('#ck-item').value, den = +$('#ck-den').value, sl = +$('#ck-sl').value;
+  b.disabled = true;
+  try {
+    const r = await api('/dieu-chuyen', {method: 'POST', body: JSON.stringify({den, item, sl, note: $('#ck-note').value.trim() || null})});
+    const ten = CAC_KHO.find(k => k.id === den)?.name;
+    $('#ck-out').innerHTML = `<div class="msg k">Đã chuyển ${num(sl)} <b>${esc(item)}</b> sang ${esc(ten)} — phiếu #${r.doc_id} (bên nhận #${r.doc_den}).</div>`;
+    $('#ck-sl').value = 1; $('#ck-note').value = '';
+    toast(`Đã chuyển kho, phiếu #${r.doc_id}`);
+    await ckLoad();
+  } catch (e) { $('#ck-out').innerHTML = errHtml(e); }
+  if ($('#ck-btn')) $('#ck-btn').disabled = false;
+}
+function ckDraw(page = 0) {
+  const ds = paginate(CK, page, $('#ck-pages'), ckDraw);
+  $('#ck-ls').innerHTML = !ds.length ? '<p class="mut">Chưa chuyển kho lần nào.</p>' :
+    `<table><thead><tr><th>#</th><th>Thời gian</th><th>Hướng</th><th>Mã</th><th>Tên</th><th class="n">SL</th><th>Người</th><th>Ghi chú</th><th></th></tr></thead><tbody>` +
+    ds.map(d => { const di = d.nhan === 'Chuyển kho đi';
+      return `<tr><td class="c">${d.id}</td><td class="mut gio">${gio(d.ts)}</td>
+      <td><span class="pill ${MAU_PHIEU[d.nhan]}">${di ? '→ đi' : '← đến'}</span> ${esc(d.kho || '')}${d.ck_phieu ? ` <span class="mut">#${d.ck_phieu}</span>` : ''}</td>
+      <td class="c">${esc(d.item)}</td><td>${esc(d.name)}</td><td class="n ${di ? 'dn' : 'up'}">${di ? '−' : '+'}${num(Math.abs(d.qty))} <span class="mut">${esc(d.uom)}</span></td>
+      <td class="mut">${esc(d.nguoi || '')}</td><td class="mut">${esc(d.note || '')}</td>
+      <td><button class="b g" style="height:30px;padding:0 10px" onclick="inPhieu(${d.id})">🖨</button></td></tr>`; }).join('') + '</tbody></table>';
+}
 
 // ---------- vận chuyển
 const MAU_TT = {'Chưa xếp chuyến': '', 'Chờ giao': 'w', 'Đang giao': 't', 'Đã giao': 'o', 'Đã hủy': 'e'};
