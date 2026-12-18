@@ -423,5 +423,20 @@ assert A.don(mid)["trang_thai"] == "Đã hủy"
 A.huy_don(mid, huy=False)
 assert [x["ma"] for x in A.ds_don()][:2] == ["MH-T1", "ĐH-T1"]
 fails(lambda: A.huy_don(999), 404)
+
+# 33. Nhu cầu vật tư: thành phẩm có sẵn dùng trước, phần còn lại bóc định mức; đơn mua tính là hàng đang về
+can = lambda: {x["code"]: x for x in A.nhu_cau()["dong"]}
+truoc = can()
+co_san = max(0, next(i["ton"] for i in A.items() if i["code"] == MA_LA))
+A.tao_don(A.Don(ma="ĐH-NC", dong=[A.DongDon(ma=MA_LA, sl=co_san + 3)]))
+sau, vt = can(), {v["code"]: v["can_dung"] for v in A.explode(c, [(MA_LA, 3)])}
+for k, q in vt.items():
+    assert abs(sau[k]["can"] - truoc.get(k, {}).get("can", 0) - q) < 1e-6, k
+    assert "ĐH-NC" in sau[k]["don"]
+k0 = next(iter(vt))
+A.tao_don(A.Don(ma="MH-NC", loai="mua", dong=[A.DongDon(ma=k0, sl=7)]))
+assert abs(can()[k0]["dang_ve"] - sau[k0]["dang_ve"] - 7) < 1e-6
+x = can()[k0]
+assert x["thieu"] == max(0, round(x["can"] - x["ton"] - x["dang_ve"], 6))
 c.close()
-print("OK — 32/32 nhóm kiểm thử đạt")
+print("OK — 33/33 nhóm kiểm thử đạt")

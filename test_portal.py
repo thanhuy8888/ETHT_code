@@ -1,6 +1,7 @@
 """Kiểm thử độc lập với dữ liệu tạm. Chạy python test_portal.py."""
 import os
 import tempfile
+from pathlib import Path
 from fastapi.testclient import TestClient
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -68,6 +69,11 @@ with tempfile.TemporaryDirectory() as tmp:
     d = client.post(base+"nhap", json=dict(item=items[0]["code"], sl=1)).json()["doc_id"]
     assert client.get(base+f"phieu/{d}").json()["nguoi"] == "other"                 # người lập = tài khoản
     assert client.put(m+"/nv1", json=dict(role="thu_kho")).status_code == 403       # thủ kho không quản lý người
+    assert client.post(base+f"phieu/{d}/huy").status_code == 403                    # hoàn phiếu: cần quản lý
+    assert client.put(base+"items/"+items[0]["code"], json=dict(min_ton=1)).status_code == 403
+    assert client.post(base+"kiem-ke?ap_dung=true", json=[]).status_code == 403
+    assert client.put("/warehouses/1", json=dict(name="X")).status_code == 403
+    assert client.delete("/warehouses/1").status_code == 403
     assert client.post("/login", json=credentials).is_success
     assert client.put(m+"/nv1", json=dict(role="quan_ly")).is_success
     assert client.delete(m+"/other").is_success
@@ -101,7 +107,23 @@ with tempfile.TemporaryDirectory() as tmp:
     assert client.post("/login", json=dict(username="nv1", password="nv1-pass2")).is_success
     assert client.post(base+"dieu-chuyen", json=dict(den=2, item=code, sl=1)).status_code == 403  # chỉ xem kho B
     assert client.post("/login", json=credentials).is_success
-    print("OK — chuyển kho giữa hai kho, tồn các kho, phân quyền kho nhận")
+    # đổi tên / xóa kho
+    assert client.put("/warehouses/1", json=dict(name="B")).status_code == 409          # trùng tên kho khác
+    assert client.put("/warehouses/1", json=dict(name="A mới")).is_success
+    assert client.get("/warehouses").json()["list"][0]["name"] == "A mới"
+    assert client.put("/warehouses/1", json=dict(name="A")).is_success
+    wc = client.post("/warehouses", json=dict(name="C")).json()["id"]
+    assert client.post("/warehouses/%d/members" % wc, json=dict(username="nv1", role="quan_ly")).is_success
+    assert client.post("/login", json=dict(username="nv1", password="nv1-pass2")).is_success
+    assert client.put("/warehouses/%d" % wc, json=dict(name="C2")).is_success         # quản lý đổi tên được
+    assert client.delete("/warehouses/%d" % wc).status_code == 403                    # nhưng không xóa được
+    assert client.post("/login", json=credentials).is_success
+    n_file = len(list(Path(tmp).glob("*.db")))
+    assert client.delete("/warehouses/%d" % wc).is_success
+    assert len(list(Path(tmp).glob("*.db"))) == n_file - 1
+    assert client.get("/w/%d/items" % wc).status_code == 404
+    assert [w["name"] for w in client.get("/warehouses").json()["list"]] == ["A", "B"]
+    print("OK — chuyển kho giữa hai kho, tồn các kho, phân quyền kho nhận, đổi tên / xóa kho")
 
     from fastapi import FastAPI
     from accounts import portal
