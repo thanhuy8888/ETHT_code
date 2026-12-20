@@ -189,23 +189,23 @@ TON = {
 # ------------------------------------------- bộ trung thế (file bảng chế C56)
 # Tháo bộ VN-6B 240 để chế sang VN-5B 400: đúng file "C56_vn5b-400" kho gửi.
 TT_VT = [
-    ("TT-SCOTCH13",  "Băng bán dẫn Scotch 13 19 x 4,5mm",       "cuộn", 70,  9, 7),
-    ("TT-SCOTCH130C", "Băng cao áp Scotch 130C",                "cuộn", 120, 23, 18),
-    ("TT-SCOTCH24",  "Băng lưới đồng Scotch 24",                "cuộn", 40,  8, 6),
-    ("TT-BANG-CL",   "Băng chịu lực",                           "cuộn", 30,  2, 2),
-    ("TT-P3F",       "Băng lưới độn P-3F",                      "cuộn", 60, 17, 12),
-    ("TT-TD-25",     "Dây tiếp đất đồng bện 25mm2 x 1,333",     "cái",  10,  3, 0),
-    ("TT-TD-35",     "Dây tiếp đất đồng bện 35mm2 x 1,333",     "cái",  30,  0, 3),
-    ("TT-CC2",       "Gói chùi cáp CC2",                        "cái",  20,  1, 1),
-    ("TT-LX4",       "Lò xo vòng ép loại số 4",                 "cái",  40,  6, 6),
-    ("TT-LX6",       "Lò xo vòng ép loại số 6",                 "cái",  20,  2, 2),
+    ("HT002000327",  "Băng bán dẫn Scotch 13 19 x 4,5mm",       "cuộn", 70,  9, 7),
+    ("80610833404", "Băng cao áp Scotch 130C",                "cuộn", 120, 23, 18),
+    ("80012024016",  "Băng lưới đồng Scotch 24",                "cuộn", 40,  8, 6),
+    ("XA010904531",   "Băng chịu lực",                           "cuộn", 30,  2, 2),
+    ("FE510085288",       "Băng lưới độn P-3F",                      "cuộn", 60, 17, 12),
+    ("XA004498078",     "Dây tiếp đất đồng bện 25mm2 x 1,333",     "cái",  10,  3, 0),
+    ("XA004498086",     "Dây tiếp đất đồng bện 35mm2 x 1,333",     "cái",  30,  0, 3),
+    ("80610592992",       "Gói chùi cáp CC2",                        "cái",  20,  1, 1),
+    ("78801899465",       "CFS - 4 (small)",                         "cái",  40,  6, 6),
+    ("78801899838",       "CFS - 6 (large)",                         "cái",  20,  2, 2),
     ("TT-VAN-IF",    "Van bơm IF",                              "cái",  10,  2, 2),
-    ("TT-RESIN40",   "Nhựa resin PU cách điện 40",              "bịch", 80, 20, 14),
-    ("TT-PVC764",    "Băng PVC trong 764",                      "cuộn", 30,  3, 3),
-    ("TT-TEMFLEX-R", "Temflexplus PVC 18mm x 5m, đỏ",           "cuộn", 10,  1, 1),
-    ("TT-TEMFLEX-Y", "Temflexplus PVC 18mm x 5m, vàng",         "cuộn", 10,  1, 1),
-    ("TT-TEMFLEX-B", "Temflexplus PVC 18mm x 5m, xanh",         "cuộn", 10,  1, 1),
-    ("TT-GANGTAY",   "Găng tay đa dụng 3M",                     "đôi",  10,  1, 1),
+    ("KE235117683",   "Nhựa resin PU cách điện 40",              "bịch", 80, 20, 14),
+    ("XA010900505",    "Băng PVC trong 764",                      "cuộn", 30,  3, 3),
+    ("1010214684", "Temflexplus PVC 18mm x 5m, đỏ",           "cuộn", 10,  1, 1),
+    ("7012764606", "Temflexplus PVC 18mm x 5m, vàng",         "cuộn", 10,  1, 1),
+    ("1010214683", "Temflexplus PVC 18mm x 5m, xanh",         "cuộn", 10,  1, 1),
+    ("XA010908037",   "Găng tay đa dụng 3M",                     "đôi",  10,  1, 1),
     ("TT-2220",      "Băng keo điện điều áp 2220 19mm x 4,5m",  "cuộn", 0,   3, 0),
 ]
 VAT_TU += [(k, n, u) for k, n, u, *_ in TT_VT]
@@ -215,6 +215,62 @@ BOM += [("VN-6B-240-CU3", k, a) for k, _, _, _, a, _ in TT_VT if a]
 BOM += [("VN-5B-400-CU3", k, b) for k, _, _, _, _, b in TT_VT if b]
 TON.update({k: t for k, _, _, t, *_ in TT_VT if t})
 TON["VN-6B-240-CU3"] = 6
+
+# ---------------------------- phiếu chế hàng đầu cáp 3M: đúng 6 file kho gửi (5/2026)
+# Mỗi phiếu: (bên, file, hàng xuất chế, hàng cần xuất, hàng nhập lại); dòng = (tên, SKU, ĐVT, SL).
+# SKU trống thì hệ thống khớp theo tên (CFS - 4 trong file J4S).
+TF = [("Temflexplus PVC 18MM x 5M x 0.13MM* x 500Rolls/Ctn, " + m, s, "cuộn")
+      for m, s in (("RED", "XA010908284"), ("YELLOW", "XA010908292"), ("BLUE", "XA010908276"))]
+NBR = ("3M NBR Coating Gloves - Orange (Size L)", "XA010906106", "đôi")
+DB1 = ("3M Glove (DB1PU) level 1 - Grey - (Size L) 100 PR/CS", "XA010908672", "đôi")
+CSBB_240 = ("24kV CSBB, 1.5m Sil Slv 3Cx240 -300", "XA010913185", "hộp")
+CSBB_50 = ("24KV CSBB, 1.5M SILICONE 3CX50-95", "XA010913441", "hộp")
+CFS4, CFS5, CFS6 = (("CFS - 4 (small)", "78801899465", "cái"), ("CFS - 5 (large)", "78801899820", "cái"),
+                    ("CFS - 6 (large)", "78801899838", "cái"))
+sl = lambda n, *dong: [(*d, n) for d in dong]
+CHE_HANG = [
+    ("C50 (n.anh)", "C50_n.anh  M8s-33 -22-5-26.xlsx",
+     [("36KV OD 3C-QTII(M)8S-13-300/500", "XA004464732", "đầu đơn", 6), (*CSBB_240, 2), *sl(2, NBR, *TF)],
+     [("36KV OD 3C-QTII(M)8S-33-300/400", "XA004487303", "bộ", 2)],
+     [(*CFS5, 6), (*NBR, 2), ("Băng keo điện Temflex 150 PVC 19mm x 18m", "TT-TEMFLEX150", "cuộn", 6)]),
+    ("C50 (n.anh)", "C50_n.anh J4S-12  22-5-26.xlsx",
+     [("24KVID3C-QTII(J)4S-32-25/50/70", "XA004464559", "hộp", 2), ("CFS - 4 (small)", None, "cái", 6),
+      *sl(2, DB1, *TF)],
+     [("24KV ID 1C-QTII(J)4S-12-25/50/70", "XA004464450", "đầu đơn", 6)],
+     [(*CSBB_50, 2)]),
+    ("X6", "X6 M6S-12  25-5-26.xlsx",
+     [("24KV ID 3C-QTII(M)6S-33-300/400", "XA010916436", "hộp", 24), *sl(72, CFS5, NBR, *TF)],
+     [("24KV ID1C-QTII(M)6S-12-400/630", "XA004464542", "đầu đơn", 24)],
+     [(*CSBB_240, 24)]),
+    ("X6", "X6  K4s-120-185  27 -5-26.xlsx",
+     [("24KV ID 3C-QTII(K)4S-32-70/95", "XA004464567", "hộp", 1), (*CFS4, 3), (*CFS6, 1),
+      ("Break out 8564 CSBB", "TT-BO-8564", "cái", 1),
+      ("REJACKETING TUBING SIL (RJS-4)", "80000236176", "m", 1.5),
+      ("REJACKETING BRAID 1.25 ID", "26101712052", "m", 2.1), *sl(2, NBR, *TF)],
+     [("24KV ID 3C-QTII(K)4S-32-120/185", "XA004464575", "hộp", 1)],
+     [(*CSBB_50, 1)]),
+    ("ETRC", "ETRC L4s-12  29-5-26.xlsx",
+     [("24KV ID 3C-QTII(L)4S-32-240/300", "XA004464583", "hộp", 1), (*CFS5, 2), *sl(1, DB1, *TF)],
+     [("24KV ID 1C-QTII(L)4S-12-240/300", "XA004464484", "đầu đơn", 2)],
+     [(*CSBB_240, 8), ("24KV ID 1C-QTII(L)4S-12-240/300", "XA004464484", "đầu đơn", 1)]),
+    ("ETRC", "ETRC L6s-12  29-5-26.xlsx",
+     [("36KV ID 3C-QTII(L)6S-33-120/240", "XA004464765", "hộp", 1), (*CFS5, 2), *sl(1, DB1, *TF)],
+     [("24KV OD 1C-QTII(L)6S-12-240/300", "XA004464534", "đầu đơn", 1)],
+     [(*CSBB_240, 1), ("24KV OD 1C-QTII(L)6S-12-240/300", "XA004464534", "đầu đơn", 1)]),
+]
+# danh mục + tồn đầu kỳ đủ làm cả 6 phiếu, dư thêm 6 mỗi mã cho tồn kho có số
+_co = {k for k, *_ in VAT_TU}
+KHO_TT = {k for k, *_ in TT_VT}                # vị trí "Kho cáp TT"
+for _, _, xuat, ra, nhap in CHE_HANG:
+    for ten, sku, dvt, n in xuat + ra + nhap:
+        if sku and sku not in _co:
+            _co.add(sku)
+            KHO_TT.add(sku)
+            VAT_TU.append((sku, ten, dvt))
+    for _, sku, _, n in xuat:
+        if sku:
+            TON[sku] = TON.get(sku, 6) + n
+TON["78801899465"] += 6                 # dòng CFS - 4 không SKU trong file J4S
 
 # đơn giá tham khảo (đ) + tồn tối thiểu cho demo cảnh báo; vị trí kệ chia theo nhóm mã
 GIA = {
@@ -230,7 +286,7 @@ GIA = {
     "VT-RAY-DIN": 25_000, "VT-QUAT": 280_000, "VT-KHOA": 65_000, "VT-TEM": 40_000, "VT-OCVIT": 30_000,
 }
 MIN_TON = {"VT-MCCB-250": 4, "VT-MCB-C32": 30, "VT-PLC-14": 8, "VT-NGUON-24": 10, "VT-CT-300": 24,
-           "VT-DHDN": 6, "VT-TU-25KVAR": 6, "VT-VO-2000": 3, "VT-DENBAO": 60, "TT-TD-35": 40}
+           "VT-DHDN": 6, "VT-TU-25KVAR": 6, "VT-VO-2000": 3, "VT-DENBAO": 60, "XA004498086": 40}
 KE = {"MCCB": "A", "MCB": "A", "RCBO": "A", "CONT": "B", "OLR": "B", "RLTG": "B", "TIMER": "B",
       "PLC": "B", "NGUON": "B", "BIENTAN": "B", "ATS": "B", "CT": "C", "DHDN": "C", "VOLT": "C",
       "DENBAO": "C", "NUTNHAN": "C", "CHUYENMACH": "C", "TU": "D", "BDK": "D", "TC": "E",
@@ -293,10 +349,10 @@ def seed(c):
     c.executemany("UPDATE items SET min_ton=? WHERE code=?", [(v, k) for k, v in MIN_TON.items()])
     dem = {}
     for code, *_ in VAT_TU:
-        ke = KE.get(code.split("-")[1], "G")
+        ke = KE.get((code.split("-") + [""])[1], "G")
         dem[ke] = dem.get(ke, 0) + 1
         c.execute("UPDATE items SET vi_tri=? WHERE code=?", (f"Kệ {ke}-{dem[ke]:02d}", code))
-    c.execute("UPDATE items SET vi_tri='Kho cáp TT' WHERE code LIKE 'TT-%'")
+    c.executemany("UPDATE items SET vi_tri='Kho cáp TT' WHERE code=?", [(k,) for k in KHO_TT])
     did = c.execute("INSERT INTO docs(type,nguoi,note,nhan) "
                     "VALUES('nhap','Anh Tuấn','Tồn đầu kỳ','Nhập kho')").lastrowid
     c.executemany("INSERT INTO moves(doc_id,item,qty) VALUES(?,?,?)",
@@ -313,6 +369,12 @@ def nap_demo(c):
             A.che(A.Che(ma=ma, sl=sl, khach=khach, don_hang=dh, nguoi=nguoi, note=note))
         else:
             A.nhap(A.Nhap(item=ma, sl=sl, nguoi=nguoi, note=note, don_hang="MH-" + note.split()[-1]))
+    for ben, ten, xuat, ra, nhap in CHE_HANG:              # đúng đường nạp file Excel
+        phieu = {k: [{"name": t, "sku": s, "uom": u, "sl": n} for t, s, u, n in v]
+                 for k, v in (("xuat", xuat), ("ra", ra), ("nhap", nhap))}
+        c.execute("BEGIN IMMEDIATE")
+        assert not A.ghi_che_hang(c, phieu, ten, ben, nguoi="Anh Hùng")["thieu"], ten
+        c.execute("COMMIT")
     hom_nay = date.today()
     ngay = lambda d: str(hom_nay + timedelta(days=d))
     for ma, loai, ben, dat, han, dong in DON:

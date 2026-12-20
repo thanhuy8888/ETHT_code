@@ -411,6 +411,18 @@
     </div>
     <div id="cd-msg"></div>
   </div>
+  <div class="card ghi">
+    <div class="card-h"><h2>Nạp phiếu chế hàng từ Excel</h2></div>
+    <p class="note">Đúng mẫu file kho đang gửi: <b>Hàng xuất chế</b> trừ khỏi kho, <b>Hàng cần xuất</b> giao cho bên nhận,
+      <b>Hàng nhập lại</b> cộng vào kho. Dòng khớp mã theo SKU; không có SKU thì khớp theo tên; chưa có thì tạo mã mới.</p>
+    <div class="row">
+      <input id="chh-file" type="file" accept=".xlsx">
+      <label>Bên<input id="chh-ben" maxlength="200" placeholder="C50, X6, ETRC…"></label>
+      <label>Đơn hàng<input id="chh-don" maxlength="100" placeholder="ĐH-…"></label>
+      <button class="b g" onclick="cheHang(false)">Kiểm tra</button>
+    </div>
+    <div id="chh-out" aria-live="polite"></div>
+  </div>
   <div class="grid2">
   <div class="card">
     <h2>Vật tư mua ngoài theo đơn hàng</h2>
@@ -1064,7 +1076,7 @@ function xtDraw() {
         <td class="n">${num(r.so_bo)} ${esc(r.uom)}</td><td class="n">${r.so_phieu}</td></tr>`).join('') +
     '</tbody></table>';
 }
-const MAU_PHIEU = {'Chế mã': 'b', 'Xuất kho': 'b', 'Chế đổi': 'w', 'Tháo mã': 'w', 'Nhập kho': 'o',
+const MAU_PHIEU = {'Chế mã': 'b', 'Chế hàng': 'b', 'Xuất kho': 'b', 'Chế đổi': 'w', 'Tháo mã': 'w', 'Nhập kho': 'o',
                    'Kiểm kê': 'v', 'Nạp Excel': 't', 'Hoàn phiếu': '', 'Chuyển kho đi': 't', 'Chuyển kho đến': 'v'};
 
 let documents = [];
@@ -1237,6 +1249,37 @@ async function xlNap(apDung) {
   if (d.da_ap_dung) load();
 }
 
+async function cheHang(apDung) {
+  const f = $('#chh-file').files[0], out = $('#chh-out');
+  if (!f) { out.innerHTML = '<div class="msg e">Chưa chọn file.</div>'; return; }
+  const q = new URLSearchParams({ap_dung: !!apDung, khach: $('#chh-ben').value, don_hang: $('#chh-don').value});
+  const fd = new FormData(); fd.append('file', f);
+  let d;
+  try {
+    const r = await stockFetch('/che-hang/excel?' + q, {method: 'POST', body: fd});
+    d = await r.json();
+    if (!r.ok) throw d.detail ?? d;
+  } catch (e) { out.innerHTML = errHtml(e); return; }
+  if (d.loi.length) {
+    out.innerHTML = '<div class="msg e"><b>File có lỗi — chưa ghi gì.</b></div><ul class="mut">' +
+      d.loi.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>';
+    return;
+  }
+  const cot = [['SKU / mã', r => r.code + (r.moi ? ' (mã mới)' : '')], ['Mô tả', 'name'], ['ĐVT', 'uom'],
+               ['Số lượng', r => num(r.sl), 1], ['Tồn hiện tại', r => num(r.ton), 1]];
+  out.innerHTML =
+    (d.da_ap_dung ? `<div class="msg k">Đã ghi phiếu #${d.doc_id}.</div>`
+     : d.thieu.length ? '<div class="msg e"><b>Không đủ hàng để chế:</b> ' +
+         d.thieu.map(x => `${esc(x.code)} cần ${num(x.can_dung)}, tồn ${num(x.ton)}`).join('; ') + '</div>'
+     : `<div class="msg k">File hợp lệ — chưa ghi gì.${d.moi.length ? ` Sẽ tạo ${d.moi.length} mã mới.` : ''}</div>`) +
+    chg('Hàng xuất chế · trừ kho', d.dong.xuat, cot) +
+    chg('Hàng cần xuất · giao đi', d.dong.ra, cot) +
+    chg('Hàng nhập lại · cộng kho', d.dong.nhap, cot) +
+    (!d.da_ap_dung && d.ok ? `<div class="row" style="margin-top:14px">
+       <button class="b r" onclick="cheHang(true)">Ghi phiếu chế hàng</button></div>` : '');
+  if (d.da_ap_dung) { $('#chh-file').value = ''; load(); }
+}
+
 async function itAdd() {
   try {
     await api('/items', {method: 'POST', body: JSON.stringify(
@@ -1312,7 +1355,7 @@ async function inPhieu(id) {
   if (!w) return toast('Trình duyệt chặn cửa sổ in', 'e');
   const d = await api('/phieu/' + id);
   const ten = {'Nhập kho': 'PHIẾU NHẬP KHO', 'Xuất kho': 'PHIẾU XUẤT KHO', 'Chế mã': 'PHIẾU XUẤT KHO (CHẾ MÃ)',
-               'Chế đổi': 'PHIẾU CHẾ ĐỔI', 'Hoàn phiếu': 'PHIẾU HOÀN',
+               'Chế đổi': 'PHIẾU CHẾ ĐỔI', 'Chế hàng': 'PHIẾU CHẾ HÀNG', 'Hoàn phiếu': 'PHIẾU HOÀN',
                'Chuyển kho đi': 'PHIẾU XUẤT CHUYỂN KHO', 'Chuyển kho đến': 'PHIẾU NHẬP CHUYỂN KHO'}[d.nhan] || 'PHIẾU KHO';
   const ben = {'Nhập kho': 'Bên giao', 'Chuyển kho đi': 'Kho nhận', 'Chuyển kho đến': 'Kho xuất'}[d.nhan] || 'Bên nhận';
   w.document.write(`<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>${ten} #${id}</title><style>
