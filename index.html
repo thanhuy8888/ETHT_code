@@ -226,20 +226,23 @@
   body { background:transparent; min-height:100vh }
   /* nền: ảnh công trình thật của ETHT, phủ sáng để bảng biểu vẫn dễ đọc */
   body::before { content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
-    background:linear-gradient(180deg,rgba(244,246,242,.90),rgba(244,246,242,.97) 45%,var(--bg)),
+    background:linear-gradient(180deg,rgba(244,246,242,.84),rgba(244,246,242,.96) 45%,var(--bg)),
                url(/img/cong-trinh.jpg) center top/cover }
   /* ảnh đầu trang theo từng mục */
-  #hero { position:relative; height:150px; border-radius:var(--r); margin-bottom:20px; overflow:hidden; color:#fff;
+  /* ảnh chỉ chiếm nửa phải, không bao giờ bị phóng to quá cỡ gốc nên luôn nét */
+  #hero { position:relative; height:180px; border-radius:var(--r); margin-bottom:20px; overflow:hidden; color:#fff;
           display:flex; flex-direction:column; justify-content:center; padding:0 32px; box-shadow:var(--shadow);
-          background:linear-gradient(90deg,rgba(16,68,44,.94) 0,rgba(16,68,44,.80) 38%,rgba(16,68,44,.15) 75%),
-                     var(--anh) center/cover, var(--navy) }
-  #hero.nho { background:linear-gradient(90deg,var(--navy) 0,var(--navy) 42%,rgba(16,68,44,.55) 52%,rgba(16,68,44,0) 68%),
-                         var(--anh) right center/58% auto no-repeat, var(--navy) }
-  #hero h2 { margin:0; font-size:24px; font-weight:700; letter-spacing:.01em }
-  #hero h2::after { content:""; display:block; width:44px; height:3px; background:var(--gold); border-radius:2px; margin:8px 0 6px }
-  #hero p { margin:0; font-size:14px; opacity:.9 }
-  @media(max-width:650px){ #hero { height:104px; padding:0 18px; margin-bottom:14px }
-    #hero.nho { background-size:auto, 75% auto, auto } #hero h2 { font-size:19px } #hero p { font-size:12.5px; max-width:60% } }
+          background:var(--navy) }
+  #hero::before { content:""; position:absolute; inset:0 0 0 48%; background:var(--anh) center/cover }
+  #hero::after { content:""; position:absolute; inset:0 auto 0 48%; width:90px;
+                 background:linear-gradient(90deg,var(--navy),rgba(16,68,44,0)) }
+  #hero h2, #hero p { position:relative; z-index:1; max-width:44% }
+  #hero h2 { margin:0; font-size:26px; font-weight:700; letter-spacing:.01em }
+  #hero h2::after { content:""; display:block; width:44px; height:3px; background:var(--gold); border-radius:2px; margin:10px 0 8px }
+  #hero p { margin:0; font-size:15px; opacity:.92 }
+  @media(max-width:650px){ #hero { height:120px; padding:0 16px; margin-bottom:14px }
+    #hero::before, #hero::after { left:55% } #hero::after { width:40px }
+    #hero h2, #hero p { max-width:53% } #hero h2 { font-size:19px } #hero p { font-size:12.5px } }
   section.on { animation:hien .35s ease both }
   section.on > * { animation:len .5s cubic-bezier(.2,.8,.2,1) both }
   section.on > *:nth-child(2){animation-delay:.05s} section.on > *:nth-child(3){animation-delay:.1s}
@@ -737,21 +740,21 @@ function tblVT(rows, showTon = true) {
 const TABS = [['tq','Tổng quan'],['don','Đơn hàng'],['kho','Nhập xuất & tồn kho'],['che','Bảng chế'],['dm','Định mức'],['xl','Excel & kiểm kê'],['vc','Vận chuyển'],['ck','Chuyển kho'],['nd','Người dùng']];
 $('#nav').innerHTML = TABS.map(([k,t],i) =>
   `<button data-k="${k}" class="${i?'':'on'}" onclick="go('${k}')">${t}</button>`).join('');
-// ảnh đầu trang: ảnh thật trên dientht.vn; nho = ảnh khổ nhỏ, đặt bên phải thay vì phủ kín
+// ảnh đầu trang: ảnh thật trên dientht.vn
 const HERO = {
   tq: ['cong-trinh', 'Tổng quan kho', 'Tồn kho, phiếu và đơn hàng trong ngày'],
   don: ['lap-dat-solar', 'Đơn hàng', 'Đơn bán, đơn mua và nhu cầu vật tư'],
-  kho: ['nha-may', 'Nhập xuất & tồn kho', 'Ghi phiếu nhập, xuất và theo dõi tồn'],
-  che: ['dau-noi-3m', 'Bảng chế', 'Tháo bộ, chế mã và nạp phiếu chế hàng', 1],
-  dm: ['dau-cap-3m', 'Định mức', 'Mỗi thành phẩm gồm những vật tư nào', 1],
+  kho: ['tu-dien', 'Nhập xuất & tồn kho', 'Ghi phiếu nhập, xuất và theo dõi tồn'],
+  che: ['bang-cap-3m', 'Bảng chế', 'Tháo bộ, chế mã và nạp phiếu chế hàng'],
+  dm: ['tu-msb', 'Định mức', 'Mỗi thành phẩm gồm những vật tư nào'],
   xl: ['nang-luong', 'Excel & kiểm kê', 'Nạp định mức, tồn kho và chốt kiểm kê'],
-  vc: ['dien-mat-troi', 'Vận chuyển', 'Gom phiếu theo đơn, xếp chuyến giao'],
-  ck: ['tu-8djh', 'Chuyển kho', 'Điều chuyển hàng giữa các kho', 1],
-  nd: ['tu-trung-the', 'Người dùng', 'Thành viên kho và phân quyền', 1],
+  vc: ['tu-ats', 'Vận chuyển', 'Gom phiếu theo đơn, xếp chuyến giao'],
+  ck: ['tu-metalclad', 'Chuyển kho', 'Điều chuyển hàng giữa các kho'],
+  nd: ['tu-dieu-khien', 'Người dùng', 'Thành viên kho và phân quyền'],
 };
 function go(k, tuTour) {
-  const [anh, ten, mo_ta, nho] = HERO[k] || HERO.tq, h = $('#hero');
-  h.style.setProperty('--anh', `url(/img/${anh}.jpg)`); h.classList.toggle('nho', !!nho);
+  const [anh, ten, mo_ta] = HERO[k] || HERO.tq, h = $('#hero');
+  h.style.setProperty('--anh', `url(/img/${anh}.jpg)`);
   h.querySelector('h2').textContent = ten; h.querySelector('p').textContent = mo_ta;
   if (!tuTour && typeof tourI !== 'undefined' && tourI >= 0) tour(-1);
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
