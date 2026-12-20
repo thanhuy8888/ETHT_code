@@ -21,7 +21,7 @@ TTL = 43200
 VAI_TRO = {"chu": "Chủ kho", "quan_ly": "Quản lý", "thu_kho": "Thủ kho", "xem": "Chỉ xem"}
 # POST chỉ để tính thử / tải file, người "Chỉ xem" vẫn được gọi
 CHI_DOC = {"/explode", "/che-goi-y", "/che-doi/excel", "/ke-hoach/excel"}
-XEM_TRUOC = {"/che-doi", "/excel", "/kiem-ke"}       # đọc được khi ap_dung khác true
+XEM_TRUOC = {"/che-doi", "/excel", "/kiem-ke", "/che-hang/excel"}       # đọc được khi ap_dung khác true
 
 
 def chi_quan_ly(method, sub, ap_dung):

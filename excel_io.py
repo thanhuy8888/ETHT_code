@@ -323,3 +323,39 @@ def bang_che(ma, rows, ben=None, note=None) -> bytes:
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
+
+
+# ------------------------------------------------- phiếu chế hàng (mẫu kho gửi)
+# Sheet "chế hàng": STT | MÔ TẢ | SKU | ĐƠN VỊ | Tồn kho | Số lượng cần, chia 3 khúc
+# theo dòng tiêu đề: Hàng xuất chế (lấy ra khỏi kho) · Hàng cần xuất (giao đi) · Hàng nhập lại.
+KHUC_CHE = {"hàng xuất chế": "xuat", "hàng cần xuất": "ra", "hàng nhập lại": "nhap"}
+
+
+def parse_che_hang(data: bytes):
+    """-> ({xuat, ra, nhap: [{dong, name, sku, uom, sl}]}, loi)."""
+    try:
+        wb = load_workbook(io.BytesIO(data), data_only=True)
+    except Exception as e:
+        return {}, [f"Không đọc được file Excel: {e}"]
+    ws = wb.worksheets[0]
+    phieu, loi, khuc = {"xuat": [], "ra": [], "nhap": []}, [], None
+    for n, row in enumerate(ws.iter_rows(values_only=True), 1):
+        row = [_txt(v) for v in list(row) + [None] * 6][:6]
+        ten = " ".join(row[1].split()) if row[1] else None
+        if ten and ten.lower() in KHUC_CHE:
+            khuc = KHUC_CHE[ten.lower()]
+            continue
+        if not khuc or not ten:
+            continue
+        try:
+            sl = float(row[5].replace(",", "."))
+        except (AttributeError, ValueError):
+            loi.append(f"Dòng {n}: số lượng '{row[5] or ''}' của '{ten}' không phải số")
+            continue
+        if sl <= 0:
+            loi.append(f"Dòng {n}: số lượng của '{ten}' phải lớn hơn 0")
+            continue
+        phieu[khuc].append({"dong": n, "name": ten, "sku": row[2], "uom": row[3] or "cái", "sl": sl})
+    if not phieu["xuat"] and not loi:
+        loi.append("Không thấy khúc 'Hàng xuất chế' — file phải theo mẫu phiếu chế hàng")
+    return phieu, loi

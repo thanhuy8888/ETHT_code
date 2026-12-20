@@ -345,8 +345,8 @@ fails(lambda: A.che_doi(A.CheDoi(goc=GOC, sl_goc=1, dich=GOC, sl_dich=1)), 400)
 # 29. Bảng chế theo file C56 + gợi ý cách chia
 c6 = A.CheDoi(goc="VN-6B-240-CU3", sl_goc=6, dich="VN-5B-400-CU3", sl_dich=9)
 x = {row["code"]: row for row in A.che_doi(c6)["rows"]}
-assert x["TT-SCOTCH130C"]["xuat"] == 24 and x["TT-TD-25"]["nhap"] == 18 and x["TT-TD-35"]["xuat"] == 27
-assert x["TT-P3F"]["dm"] == [17, 12] and x["TT-P3F"]["ra"] == [108]
+assert x["80610833404"]["xuat"] == 24 and x["XA004498078"]["nhap"] == 18 and x["XA004498086"]["xuat"] == 27
+assert x["FE510085288"]["dm"] == [17, 12] and x["FE510085288"]["ra"] == [108]
 assert A.che_doi_excel(c6).body[:2] == b"PK"
 gy = A.che_goi_y(A.GoiY(goc="VN-6B-240-CU3", sl_goc=6, dich=["VN-5B-400-CU3"]))["phuong_an"]
 assert gy[0]["sl"] == [6] and gy[0]["lay"] == 1                 # 6 bộ, chỉ thiếu dây tiếp đất 35mm²
@@ -438,5 +438,51 @@ A.tao_don(A.Don(ma="MH-NC", loai="mua", dong=[A.DongDon(ma=k0, sl=7)]))
 assert abs(can()[k0]["dang_ve"] - sau[k0]["dang_ve"] - 7) < 1e-6
 x = can()[k0]
 assert x["thieu"] == max(0, round(x["can"] - x["ton"] - x["dang_ve"], 6))
+
+# 34. Phiếu chế hàng nạp từ file Excel kho gửi: khớp SKU, khớp tên, tạo mã mới, xem trước không ghi
+def file_che(xuat, ra, nhap):
+    wb = Workbook(); ws = wb.active; ws.title = "chế hàng"
+    ws.append([None, "Kế Hoạch"]); ws.append(["STT", "MÔ TẢ", "SKU", "ĐƠN VỊ", "Tồn kho", "Số lượng cần"])
+    for ten, dong in (("Hàng xuất chế ", xuat), ("Hàng cần xuất", ra), ("Hàng  nhập lại", nhap)):
+        ws.append([None, ten])
+        ws.append([None]) if not dong else None
+        for n, (mo_ta, sku, sl) in enumerate(dong, 1):
+            ws.append([n, mo_ta, sku, "cái", None, sl])
+    b = io.BytesIO(); wb.save(b); return b.getvalue()
+
+nap_che = lambda data, ap: asyncio.run(A.che_hang_excel(UploadFile(io.BytesIO(data), filename="t.xlsx"),
+                                                        ap_dung=ap, khach="ETRC"))
+assert X.parse_che_hang(file_che([("A", None, "1,5")], [], []))[0]["xuat"][0]["sl"] == 1.5
+assert X.parse_che_hang(file_che([("A", None, "x")], [], []))[1]
+assert X.parse_che_hang(b"rac")[1] and X.parse_che_hang(file_che([], [], [("A", None, 1)]))[1]
+ten_vt = next(i["name"] for i in A.items() if i["code"] == VT)
+f = file_che([(MA_OK, MA_OK, 1), ("  " + ten_vt.upper() + " ", None, 2)],
+             [("Đầu cáp thử 1C", "SKU-RA-1", 3)], [("Dây thừa   lạ", None, 4), (MA_OK, MA_OK, 0.5)])
+truoc = {k: ton(c, k) for k in (MA_OK, VT)}
+xem = nap_che(f, False)
+assert xem["ok"] and not xem["da_ap_dung"]
+assert [x["code"] for x in xem["dong"]["xuat"]] == [MA_OK, VT]                         # SKU rồi tên
+assert {m["code"] for m in xem["moi"]} == {"SKU-RA-1", xem["dong"]["nhap"][0]["code"]}
+assert xem["dong"]["nhap"][0]["code"].startswith("MOI-")
+assert ton(c, MA_OK) == truoc[MA_OK] and not any(i["code"] == "SKU-RA-1" for i in A.items())
+kq = nap_che(f, True)
+assert kq["da_ap_dung"] and kq["dong"]["nhap"][0]["code"] == xem["dong"]["nhap"][0]["code"]
+assert ton(c, MA_OK) == truoc[MA_OK] - 0.5 and ton(c, VT) == truoc[VT] - 2
+assert ton(c, kq["dong"]["nhap"][0]["code"]) == 4 and ton(c, "SKU-RA-1") == 0
+d = c.execute("SELECT * FROM docs WHERE id=?", (kq["doc_id"],)).fetchone()
+assert (d["type"], d["nhan"], d["item"], d["qty"], d["khach"]) == ("che", "Chế hàng", "SKU-RA-1", 3, "ETRC")
+assert nap_che(f, True)["dong"]["nhap"][0]["moi"] is False                              # lần 2 khớp tên mã đã tạo
+A.huy(kq["doc_id"])
+assert ton(c, MA_OK) == truoc[MA_OK] - 0.5                                             # còn phiếu thứ 2
+thieu = nap_che(file_che([(VT, VT, 10 ** 6)], [], []), True)
+assert not thieu["ok"] and thieu["thieu"][0]["code"] == VT and not thieu["da_ap_dung"]
+# demo: 6 phiếu đúng file thật, dòng CFS - 4 không SKU khớp theo tên, không sinh mã MOI-
 c.close()
-print("OK — 33/33 nhóm kiểm thử đạt")
+demo = os.path.join(tempfile.mkdtemp(), "demo.db")
+A.current_db.set(demo); A.init(demo); c = A.db()
+S.nap_demo(c)
+ch = c.execute("SELECT COUNT(*) FROM docs WHERE nhan='Chế hàng'").fetchone()[0]
+assert ch == 6 and not c.execute("SELECT 1 FROM items WHERE code LIKE 'MOI-%'").fetchone()
+assert ton(c, "XA010913185") == 6 - 2 + 2 + 24 + 8 + 1                                  # CSBB 240-300
+c.close()
+print("OK — 34/34 nhóm kiểm thử đạt")

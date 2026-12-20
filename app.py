@@ -1,5 +1,6 @@
 """Quản lý vật tư / chế mã — ETHT.  Chạy: uvicorn app:app --reload"""
 from accounts import current_db, current_user, portal
+import hashlib
 import os
 import sqlite3
 from contextlib import closing
@@ -714,10 +715,10 @@ def tong_quan(ngay: int = 14):
               FROM items i LEFT JOIN ton t ON t.item=i.code WHERE i.active=1""").fetchone())
         k.update(c.execute("""SELECT (SELECT COUNT(DISTINCT parent) FROM bom) AS so_dinh_muc,
                 (SELECT COUNT(*) FROM docs WHERE nhan='Nhập kho') AS so_nhap,
-                (SELECT COUNT(*) FROM docs WHERE nhan IN ('Xuất kho','Chế mã','Chế đổi')) AS so_xuat,
+                (SELECT COUNT(*) FROM docs WHERE nhan IN ('Xuất kho','Chế mã','Chế hàng','Chế đổi')) AS so_xuat,
                 (SELECT COUNT(*) FROM chuyen) AS so_chuyen,
                 (SELECT COUNT(*) FROM chuyen WHERE trang_thai IN ('Chờ giao','Đang giao')) AS chuyen_mo,
-                (SELECT COUNT(*) FROM docs d WHERE d.huy_boi IS NULL AND d.nhan IN ('Xuất kho','Chế mã')
+                (SELECT COUNT(*) FROM docs d WHERE d.huy_boi IS NULL AND d.nhan IN ('Xuất kho','Chế mã','Chế hàng')
                    AND COALESCE(d.delivery,'') <> 'Đã giao'
                    AND NOT EXISTS(SELECT 1 FROM chuyen_phieu p WHERE p.doc_id=d.id)) AS cho_xep""").fetchone())
         k["phieu_hom_nay"] = c.execute(
@@ -992,12 +993,85 @@ async def kiem_ke_nap(file: UploadFile = File(...), ap_dung: bool = False,
         c.close()
 
 
+
+# ------------------------------------------- phiếu chế hàng nạp từ file Excel kho gửi
+
+def _ten(s):
+    return " ".join(s.lower().split())
+
+
+def ghi_che_hang(c, phieu, ten=None, khach=None, don_hang=None, nguoi=None, note=None):
+    """Ghi 1 phiếu 'Chế hàng' trong transaction đang mở của c:
+    trừ hàng xuất chế, cộng hàng nhập lại; hàng cần xuất là thành phẩm giao đi.
+    Dòng khớp mã kho theo SKU, không có SKU thì theo tên; chưa có thì tạo mã mới."""
+    co = {r["code"]: dict(r) for r in c.execute(
+        "SELECT i.code, i.name, i.uom, COALESCE(t.ton,0) ton FROM items i LEFT JOIN ton t ON t.item=i.code")}
+    theo_ten = {_ten(r["name"]): k for k, r in co.items()}
+    moi = {}
+    for khuc in ("xuat", "ra", "nhap"):
+        for x in phieu[khuc]:
+            code = x["sku"] if x["sku"] in co else theo_ten.get(_ten(x["name"])) or x["sku"]
+            if not code:                    # không SKU, tên lạ: mã tạm theo tên
+                code = "MOI-" + hashlib.md5(_ten(x["name"]).encode()).hexdigest()[:6].upper()
+            x["code"] = code
+            if code not in co:
+                co[code] = moi[code] = {"code": code, "name": x["name"], "uom": x["uom"], "ton": 0}
+                theo_ten[_ten(x["name"])] = code
+    doi = {}
+    for khuc, dau in (("xuat", -1), ("nhap", 1)):
+        for x in phieu[khuc]:
+            doi[x["code"]] = doi.get(x["code"], 0) + dau * x["sl"]
+    dong = {k: [{**x, "ton": co[x["code"]]["ton"], "moi": x["code"] in moi} for x in v]
+            for k, v in phieu.items()}
+    thieu = [{**co[k], "can_dung": -q} for k, q in doi.items() if co[k]["ton"] + q < -EPS]
+    if thieu:
+        return {"dong": dong, "moi": list(moi.values()), "thieu": thieu}
+    c.executemany("INSERT INTO items(code,name,uom,kind) VALUES(?,?,?,'vattu')",
+                  [(m["code"], m["name"], m["uom"]) for m in moi.values()])
+    ra = phieu["ra"]
+    ghi = " · ".join(filter(None, [f"Theo file {ten}" if ten else None,
+                                    "Giao " + ", ".join(f"{x['sl']:g} {x['code']}" for x in ra) if len(ra) > 1 else None,
+                                    note]))
+    did = c.execute("INSERT INTO docs(type,item,qty,khach,don_hang,nguoi,note,nhan) "
+                    "VALUES('che',?,?,?,?,?,?,'Chế hàng')",
+                    (ra[0]["code"] if ra else None, ra[0]["sl"] if ra else None,
+                     khach, don_hang, nguoi_lap(nguoi), ghi or None)).lastrowid
+    c.executemany("INSERT INTO moves(doc_id,item,qty) VALUES(?,?,?)",
+                  [(did, k, q) for k, q in doi.items() if abs(q) > EPS])
+    return {"dong": dong, "moi": list(moi.values()), "thieu": [], "doc_id": did}
+
+
+@app.post("/che-hang/excel")
+async def che_hang_excel(file: UploadFile = File(...), ap_dung: bool = False,
+                         khach: Optional[str] = None, don_hang: Optional[str] = None,
+                         nguoi: Optional[str] = None, note: Optional[str] = None):
+    """Nạp file phiếu chế hàng. Xem trước chạy đúng code ghi rồi ROLLBACK."""
+    data = await file.read()
+    if len(data) > 20 * 1024 * 1024:
+        raise HTTPException(413, "File quá lớn (>20MB)")
+    phieu, loi = excel_io.parse_che_hang(data)
+    if loi:
+        return {"ok": False, "loi": loi}
+    with closing(db()) as c:
+        c.execute("BEGIN IMMEDIATE")
+        try:
+            kq = ghi_che_hang(c, phieu, file.filename, khach, don_hang, nguoi, note)
+            if kq["thieu"] or not ap_dung:
+                c.execute("ROLLBACK")
+                return {"ok": not kq["thieu"], "da_ap_dung": False, "loi": [], **kq}
+            c.execute("COMMIT")
+            return {"ok": True, "da_ap_dung": True, "loi": [], **kq}
+        except Exception:
+            c.execute("ROLLBACK")
+            raise
+
+
 init()
 
 
 # ------------------------------------------------- vận chuyển: gom phiếu xuất theo đơn thành chuyến
 
-GIAO = ("Xuất kho", "Chế mã")           # loại phiếu có hàng đi giao cho khách
+GIAO = ("Xuất kho", "Chế mã", "Chế hàng")          # loại phiếu có hàng đi giao cho khách
 BUOC = ["Chưa xếp chuyến", "Chờ giao", "Đang giao", "Đã giao"]
 
 
@@ -1137,7 +1211,7 @@ def delivery(doc_id: int, status: Literal["Chưa cập nhật", "Chờ giao", "�
 
 # ---------------------------------------------------------------- đơn hàng
 # Đơn bán / đơn mua khai số lượng đặt; phiếu nhập xuất ghi cùng mã đơn được tính vào tiến độ.
-NHAN_DON = {"ban": ("Xuất kho", "Chế mã"), "mua": ("Nhập kho",)}
+NHAN_DON = {"ban": ("Xuất kho", "Chế mã", "Chế hàng"), "mua": ("Nhập kho",)}
 
 
 class DongDon(BaseModel):
