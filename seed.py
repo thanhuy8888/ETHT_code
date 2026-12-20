@@ -258,7 +258,7 @@ CHE_HANG = [
      [("24KV OD 1C-QTII(L)6S-12-240/300", "XA004464534", "đầu đơn", 1)],
      [(*CSBB_240, 1), ("24KV OD 1C-QTII(L)6S-12-240/300", "XA004464534", "đầu đơn", 1)]),
 ]
-# danh mục + tồn đầu kỳ đủ làm cả 6 phiếu, dư thêm 6 mỗi mã cho tồn kho có số
+# danh mục + tồn đầu kỳ đủ làm 6 phiếu HAI lần (đã ghi sẵn 1 lần, còn đủ để demo nạp lại cả 6 file), dư thêm 6
 _co = {k for k, *_ in VAT_TU}
 KHO_TT = {k for k, *_ in TT_VT}                # vị trí "Kho cáp TT"
 for _, _, xuat, ra, nhap in CHE_HANG:
@@ -269,8 +269,8 @@ for _, _, xuat, ra, nhap in CHE_HANG:
             VAT_TU.append((sku, ten, dvt))
     for _, sku, _, n in xuat:
         if sku:
-            TON[sku] = TON.get(sku, 6) + n
-TON["78801899465"] += 6                 # dòng CFS - 4 không SKU trong file J4S
+            TON[sku] = TON.get(sku, 6) + 2 * n
+TON["78801899465"] += 12                # dòng CFS - 4 không SKU trong file J4S (x2)
 
 # đơn giá tham khảo (đ) + tồn tối thiểu cho demo cảnh báo; vị trí kệ chia theo nhóm mã
 GIA = {

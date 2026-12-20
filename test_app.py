@@ -483,6 +483,11 @@ A.current_db.set(demo); A.init(demo); c = A.db()
 S.nap_demo(c)
 ch = c.execute("SELECT COUNT(*) FROM docs WHERE nhan='Chế hàng'").fetchone()[0]
 assert ch == 6 and not c.execute("SELECT 1 FROM items WHERE code LIKE 'MOI-%'").fetchone()
-assert ton(c, "XA010913185") == 6 - 2 + 2 + 24 + 8 + 1                                  # CSBB 240-300
+assert ton(c, "XA010913185") == 6 + 2 * 2 - 2 + 24 + 8 + 1                              # CSBB 240-300
+for f, ben, xuat, ra, nhap in S.CHE_HANG:                                               # demo nạp lại cả 6 file vẫn đủ hàng
+    c.execute("BEGIN IMMEDIATE")
+    assert not A.ghi_che_hang(c, {k: [{"name": t, "sku": s, "uom": u, "sl": n} for t, s, u, n in v]
+                                  for k, v in (("xuat", xuat), ("ra", ra), ("nhap", nhap))})["thieu"], f
+    c.execute("COMMIT")
 c.close()
 print("OK — 34/34 nhóm kiểm thử đạt")
