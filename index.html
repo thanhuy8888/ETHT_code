@@ -181,20 +181,8 @@
   .bc th.m1 { color:#2b5c9e } .bc th.m2 { color:#b35a00 } .bc th.m3 { color:#5e3fa0 }
   .bc th.sep, .bc td.sep { border-left:1px solid var(--line) }
   .flow { background:var(--slate-bg); border-radius:9px; padding:10px 14px; margin-bottom:14px; font-size:14px }
-  .cols2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr)); gap:16px; align-items:start }
-  .col { max-height:65vh; overflow:auto } .col-h { position:sticky; top:0; z-index:2 }
-  .col { border-radius:12px; overflow:hidden; border:2px solid; background:#fff }
-  .col-h { display:flex; justify-content:space-between; align-items:center; padding:12px 16px; color:#fff; font-weight:700; font-size:16px }
-  .col-h b { background:rgba(255,255,255,.25); border-radius:99px; padding:1px 11px; font-size:14px }
-  .col.lay { border-color:#e8a99f } .col.lay .col-h { background:var(--bad) }
-  .col.tra { border-color:#9fd3b6 } .col.tra .col-h { background:var(--ok) }
-  .col table th { background:transparent } .col.lay tbody tr:nth-child(even) td { background:#fdf6f5 }
-  .col.tra tbody tr:nth-child(even) td { background:#f3faf6 }
-  .col td .c { display:block; font-size:11px; color:var(--mut) }
-  .col .empty { padding:18px 16px; margin:0; color:var(--mut) }
-  details.full { margin-top:14px } details.full > summary::-webkit-details-marker { display:none }
-  details.full > summary span::before { content:"▸ "; } details.full[open] > summary span::before { content:"▾ " }
-  details.full > summary { list-style:none; display:flex; align-items:center; justify-content:space-between; gap:10px; cursor:pointer; color:var(--navy); font-size:14px; font-weight:600; margin-bottom:10px }
+  .bc-h { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:4px 0 10px }
+  .bc-h h3 { margin:0; font-size:15px; color:var(--navy) }
   .actionbar { display:grid; grid-template-columns:1fr 1.4fr auto; gap:12px; align-items:end; margin-top:16px;
                padding-top:16px; border-top:1px dashed var(--line) }
   .actionbar label input { width:100%; margin-top:4px }
@@ -839,26 +827,14 @@ async function cheDoi(ghi) {
     if (ghi) { out.innerHTML = `<div class="msg k">Đã ghi phiếu chế #${d.doc_id}.</div>`; await load(); return cheDoi(); }
     if (id !== cdReq) return;
     const c = (v, k) => v ? `<td class="n ${k}">${num(v)}</td>` : `<td class="n z ${k}">—</td>`;
-    const lay = d.rows.filter(r => r.xuat), tra = d.rows.filter(r => r.nhap), dung = d.rows.filter(r => r.sang);
+    const dung = d.rows.filter(r => r.sang);
     const ten = r => `<td>${esc(r.name)}<span class="c">${esc(r.code)}</span></td>`;
     const ma = [{ma: body.dich, sl: body.sl_dich}, ...body.them];
     const ra = ma.map(x => `<b>${num(x.sl)} ${esc(x.ma)}</b>`).join(' + ');
     out.innerHTML = `<div class="flow">Tháo <b>${num(body.sl_goc)} ${esc(body.goc)}</b> → chế ra ${ra}.
         Dùng lại được <b>${dung.length}</b> loại vật tư từ hàng gốc.</div>
-      <div class="cols2">
-        <div class="col lay"><div class="col-h"><span>↑ Lấy thêm từ kho</span><b>${lay.length}</b></div>
-          ${lay.length ? `<table><thead><tr><th>Vật tư</th><th class="n">Lấy</th><th class="n">Tồn kho</th></tr></thead><tbody>` +
-            lay.map(r => `<tr class="${r.ton + 1e-9 < r.xuat ? 'bad' : ''}">${ten(r)}
-              <td class="n"><b>${num(r.xuat)}</b> <span class="mut">${esc(r.uom)}</span></td>
-              <td class="n">${r.ton + 1e-9 < r.xuat ? `<span class="pill e">thiếu ${num(r.xuat - r.ton)}</span>` : num(r.ton)}</td></tr>`).join('') +
-            '</tbody></table>' : '<p class="empty">Không cần lấy thêm gì.</p>'}</div>
-        <div class="col tra"><div class="col-h"><span>↓ Trả lại kho</span><b>${tra.length}</b></div>
-          ${tra.length ? `<table><thead><tr><th>Vật tư</th><th class="n">Trả</th></tr></thead><tbody>` +
-            tra.map(r => `<tr>${ten(r)}<td class="n"><b>${num(r.nhap)}</b> <span class="mut">${esc(r.uom)}</span></td></tr>`).join('') +
-            '</tbody></table>' : '<p class="empty">Không có gì thừa.</p>'}</div>
-      </div>
-      <details class="full" ${localStorage.cheChiTiet ? 'open' : ''} ontoggle="localStorage.cheChiTiet = this.open ? 1 : ''"><summary><span>Bảng chế chi tiết</span>
-        <button class="b g" onclick="event.preventDefault();cheExcel()">Tải Excel bảng chế</button></summary>
+      <div class="bc-h"><h3>Bảng chế chi tiết</h3>
+        <button class="b g" onclick="cheExcel()">Tải Excel bảng chế</button></div>
       <div class="scroll"><table class="bc"><thead>
       <tr class="grp"><th colspan="3"></th><th colspan="2" class="goc">Hàng xuất chế (tháo ra)</th>
         <th colspan="${2 * ma.length}" class="dich">Hàng chế ra</th><th colspan="3" class="kho">Kho</th></tr>
@@ -870,7 +846,7 @@ async function cheDoi(ghi) {
         <td class="n mut">${n + 1}</td>${ten(r)}<td class="mut">${esc(r.uom)}</td>
         ${c(r.dm[0],'goc')}${c(r.goc,'goc sep')}
         ${ma.map((x, j) => c(r.dm[j + 1], 'dich m' + j) + c(r.ra[j], 'dich sep m' + j)).join('')}
-        ${c(r.xuat, 'dn')}${c(r.nhap, 'up')}<td class="n">${num(r.ton)}</td></tr>`).join('') + '</tbody></table></div></details>' +
+        ${c(r.xuat, 'dn')}${c(r.nhap, 'up')}<td class="n">${num(r.ton)}</td></tr>`).join('') + '</tbody></table></div>' +
       (d.thieu.length ? `<div class="msg e">Chưa ghi được: thiếu ${d.thieu.map(t =>
           `<b>${esc(t.code)}</b> (cần ${num(t.can_dung)}, tồn ${num(t.ton)})`).join(', ')}.</div>`
         : '<div class="msg k">Kho đủ hàng để chế.</div>');
