@@ -214,8 +214,9 @@
   body { background:transparent; min-height:100vh }
   /* nền: ảnh công trình thật của ETHT, phủ sáng để bảng biểu vẫn dễ đọc */
   body::before { content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
-    background:linear-gradient(180deg,rgba(244,246,242,.84),rgba(244,246,242,.96) 45%,var(--bg)),
-               url(/img/cong-trinh.jpg) center top/cover }
+    background:linear-gradient(rgba(244,246,242,.86),rgba(244,246,242,.86)), url(/img/cong-trinh.jpg) center/cover }
+  /* thẻ có lớp vẽ riêng: Chrome không để lộ ảnh nền xuyên qua bảng khi cuộn nhanh */
+  .card { isolation:isolate; transform:translateZ(0) }
   /* ảnh đầu trang theo từng mục */
   /* ảnh chỉ chiếm nửa phải, không bao giờ bị phóng to quá cỡ gốc nên luôn nét */
   #hero { position:relative; height:180px; border-radius:var(--r); margin-bottom:20px; overflow:hidden; color:#fff;
@@ -367,7 +368,7 @@
     <div class="tien"><span id="bd-tien" style="width:0"></span></div><div class="bd" id="bd"></div></div>
   <div class="tiles" id="tq-tiles"></div>
   <div class="card"><div class="card-h"><h2>Hàng tồn kho</h2><span class="mut" id="tq-ton-n"></span></div>
-    <input id="tq-ton-q" type="search" placeholder="Tìm theo tên sản phẩm hoặc mã hiệu…" oninput="tqTon(0)" style="width:100%;margin-bottom:12px">
+    <input id="tq-ton-q" type="search" name="tim-ton" autocomplete="off" placeholder="Tìm theo tên sản phẩm hoặc mã hiệu…" oninput="tqTon(0)" style="width:100%;margin-bottom:12px">
     <div id="tq-ton"></div><div id="tq-ton-pages"></div></div>
   <div class="qas">
     <button class="qa" onclick="moPhieu('nhap')"><i style="background:var(--ok)"></i><span>Nhập kho<small>Ghi phiếu nhập</small></span></button>
