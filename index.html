@@ -366,6 +366,9 @@
     <button class="b g" onclick="localStorage.setItem('kho-bd-an','1');$('#bd-card').hidden=true">Ẩn</button></div></div>
     <div class="tien"><span id="bd-tien" style="width:0"></span></div><div class="bd" id="bd"></div></div>
   <div class="tiles" id="tq-tiles"></div>
+  <div class="card"><div class="card-h"><h2>Hàng tồn kho</h2><span class="mut" id="tq-ton-n"></span></div>
+    <input id="tq-ton-q" type="search" placeholder="Tìm theo tên sản phẩm hoặc mã hiệu…" oninput="tqTon(0)" style="width:100%;margin-bottom:12px">
+    <div id="tq-ton"></div><div id="tq-ton-pages"></div></div>
   <div class="qas">
     <button class="qa" onclick="moPhieu('nhap')"><i style="background:var(--ok)"></i><span>Nhập kho<small>Ghi phiếu nhập</small></span></button>
     <button class="qa" onclick="moPhieu('xuat')"><i style="background:var(--bad)"></i><span>Xuất kho<small>Trừ theo định mức</small></span></button>
@@ -1307,6 +1310,19 @@ function countUp(el, v, fmt = num) {
     el.textContent = fmt(p < 1 ? Math.round(v * e) : v); if (p < 1) requestAnimationFrame(buoc); };
   requestAnimationFrame(buoc);
 }
+let tqTonPage = 0;
+function tqTon(page) {
+  if (page !== undefined) tqTonPage = page;
+  const bo = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
+  const q = bo($('#tq-ton-q').value.trim());
+  const rows = ITEMS.filter(i => bo(i.code + ' ' + i.name).includes(q));
+  $('#tq-ton-n').textContent = q ? `${rows.length} / ${ITEMS.length} mã` : `${ITEMS.length} mã`;
+  const group = paginate(rows, tqTonPage, $('#tq-ton-pages'), n => tqTon(n));
+  $('#tq-ton').innerHTML = !group.length ? '<p class="mut">Không tìm thấy mã nào.</p>' :
+    '<table><thead><tr><th>Tên sản phẩm</th><th>Mã hiệu</th><th class="n">Số lượng tồn</th></tr></thead><tbody>' +
+    group.map(r => `<tr><td>${esc(r.name)}</td><td class="c">${esc(r.code)}</td>
+      <td class="n"><b>${num(r.ton)}</b> <span class="mut">${esc(r.uom)}</span></td></tr>`).join('') + '</tbody></table>';
+}
 async function tqLoad() {
   let d;
   try { [d] = await Promise.all([api('/tong-quan'), toiSan, nguoiSan]); } catch (e) { $('#tq-tiles').innerHTML = errHtml(e); return; }
@@ -1318,6 +1334,7 @@ async function tqLoad() {
     ['t', k.cho_xep, 'Đơn chờ xếp chuyến', `${k.chuyen_mo} chuyến đang mở`, () => go('vc')],
     ['', k.phieu_hom_nay, 'Phiếu hôm nay', new Date().toLocaleDateString('vi-VN'), () => xemPhieu('homnay')]]);
   batDau(k);
+  api('/items').then(it => { ITEMS = it; tqTon(); }).catch(e => $('#tq-ton').innerHTML = errHtml(e));
 
   const max = Math.max(1, ...d.bieu_do.flatMap(r => [r.nhap, r.xuat]));
   $('#tq-chart').innerHTML = `<div class="chart">${d.bieu_do.map((r, n) => `<div class="ngay" title="${r.d.slice(8)}/${r.d.slice(5, 7)}: ${r.nhap} nhập, ${r.xuat} xuất">
