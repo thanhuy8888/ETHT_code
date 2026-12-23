@@ -349,6 +349,70 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation:none !important; transition:none !important }
   }
+  /* ===== GIÁNG SINH & NĂM MỚI: chỉ hiện 1/12 – 15/1, xoá cả khối "noel" là gỡ hẳn ===== */
+  #noel-band { position:relative; height:50px; overflow:hidden; color:#fff;
+    background:linear-gradient(90deg,#0d3a26,#10442c 30%,#163f5c 70%,#0d3a26) }
+  #noel-band[hidden], #noel-cv[hidden] { display:none }
+  #noel-band .day { position:absolute; inset:0 0 auto; height:22px; width:100% }
+  #noel-band .bong { animation:noel-nhay 1.6s infinite steps(1) }
+  #noel-band .bong:nth-of-type(3n) { animation-delay:.55s } #noel-band .bong:nth-of-type(3n+1) { animation-delay:1.1s }
+  @keyframes noel-nhay { 50% { opacity:.25 } }
+  #noel-band .canh { position:absolute; bottom:0; height:34px }
+  #noel-band .canh.l { left:2% } #noel-band .canh.r { right:56px }
+  #noel-band .giua { position:relative; z-index:1; height:100%; display:flex; align-items:center; justify-content:center; gap:16px; padding-top:8px }
+  #noel-band .giua b { font-size:15px; letter-spacing:.02em } #noel-band .giua b i { font-style:normal; color:var(--gold) }
+  #noel-band .mo { height:28px; padding:0 14px; border-radius:6px; border:0; background:#c8102e; color:#fff; font-weight:700; font-size:13px; font-family:inherit;
+    cursor:pointer; box-shadow:0 0 0 2px #fff3 }
+  #noel-band .mo:hover { background:#e0213f }
+  #noel-band .x { position:absolute; right:14px; top:50%; translate:0 -50%; width:26px; height:26px; border-radius:50%; border:0;
+    background:#0006; color:#fff; cursor:pointer; z-index:2 }
+  .tuyet { position:absolute; top:-10px; width:4px; height:4px; border-radius:50%; background:#fff; opacity:.85; pointer-events:none;
+    animation:noel-roi linear infinite }
+  @keyframes noel-roi { to { transform:translate(14px, 70px) } }
+  #noel-cv { position:fixed; inset:0; z-index:60; background:rgba(6,24,16,.62); display:grid; place-items:center; overflow:hidden }
+  #noel-doan { position:absolute; left:50%; top:50%; display:flex; align-items:flex-end; translate:-62% -50%;
+    animation:noel-chay 2s cubic-bezier(.2,.7,.3,1) both }
+  @keyframes noel-chay { from { transform:translateX(100vw) } }
+  #noel-doan.di .tl { animation:noel-di 1.2s ease-in forwards }
+  @keyframes noel-di { 30% { transform:translate(-30px,-18px) } to { transform:translate(-100vw,-60px); opacity:0 } }
+  #noel-doan .tl { width:150px; position:relative; z-index:1 }
+  #noel-doan .chan { transform-box:fill-box; transform-origin:top center; animation:noel-phi .32s infinite alternate ease-in-out }
+  #noel-doan .chan.b { animation-delay:-.16s }
+  #noel-doan:not(.dung) .tl svg { animation:noel-nay .32s infinite alternate }
+  @keyframes noel-phi { from { transform:rotate(24deg) } to { transform:rotate(-24deg) } }
+  @keyframes noel-nay { to { transform:translateY(-5px) } }
+  #noel-doan.dung .chan { animation:none }
+  #noel-doan .day-keo { width:70px; height:2px; background:#c9a24a; margin:0 -4px 46px; transform-origin:left; transition:transform .5s }
+  #noel-doan.di .day-keo { transform:scaleX(0) }
+  #noel-doan .phong { width:120px; height:80px; position:relative; perspective:400px; transition:opacity .4s .3s }
+  #noel-doan .phong .than { position:absolute; inset:0; border-radius:6px; background:#fff8e7;
+    border:5px solid transparent; background-clip:padding-box; box-shadow:0 0 0 5px #17663f inset, 0 8px 24px #0006 }
+  #noel-doan .phong .nap { position:absolute; left:0; right:0; top:0; height:46px; background:#f4e7c3; clip-path:polygon(0 0,100% 0,50% 100%);
+    transform-origin:top; transition:transform .5s; z-index:2 }
+  #noel-doan.mo-thu .phong .nap { transform:rotateX(180deg); z-index:0 }
+  #noel-doan .phong .dau { position:absolute; left:50%; top:34px; translate:-50% 0; width:26px; height:26px; border-radius:50%;
+    background:#c8102e; color:#f6d167; font-weight:700; font-size:9px; line-height:26px; text-align:center; z-index:3; transition:opacity .3s }
+  #noel-doan.mo-thu .phong .dau { opacity:0 }
+  #noel-doan.xong .phong { opacity:0 }
+  #noel-thu { position:relative; width:min(720px,calc(100vw - 24px)); max-height:calc(100vh - 24px); overflow:auto; border-radius:16px;
+    background:#fffdf6; box-shadow:0 30px 80px #0008; animation:noel-ra .7s cubic-bezier(.2,.9,.3,1.15) both }
+  @keyframes noel-ra { from { transform:translateY(80px) scale(.18); opacity:0 } }
+  #noel-thu .tranh { display:block; width:100%; height:auto; background:#0e2a44 }
+  #noel-thu .noi { padding:22px 34px 26px; color:#24323a; font-size:14.5px; line-height:1.65 }
+  #noel-thu h3 { margin:0 0 12px; font-size:22px; color:#a3122a }
+  #noel-thu p { margin:0 0 10px }
+  #noel-thu .chuc { font-size:20px; font-weight:700; color:var(--acc); margin:14px 0 }
+  #noel-thu .ky { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap }
+  #noel-thu .ky small { color:var(--mut) }
+  #noel-thu .vien { height:8px; background:repeating-linear-gradient(-45deg,#17663f 0 12px,#fffdf6 12px 18px,#f6d167 18px 30px,#fffdf6 30px 36px) }
+  #noel-thu .dong { position:absolute; right:12px; top:12px; width:32px; height:32px; border-radius:50%; border:2px solid #fff9; background:#0005;
+    color:#fff; font-size:16px; cursor:pointer }
+  @media(max-width:650px){ #noel-band .canh, #noel-band .giua b span { display:none } #noel-band .giua { justify-content:flex-start; padding-left:14px }
+    #noel-thu .noi { padding:18px 18px 22px } #noel-doan { scale:.75 } }
+  @media (prefers-reduced-motion: reduce) { #noel-band .bong, .tuyet, #noel-doan { animation:none !important } }
+  #noel-band .bong { position:absolute; width:7px; height:9px; margin-left:-3px; border-radius:50% 50% 45% 45% }
+  .nt-bong { animation:noel-nhay 1.6s infinite steps(1) }
+  /* ===== hết noel ===== */
 </style>
 </head>
 <body>
@@ -1869,6 +1933,126 @@ toiSan.then(d => { if (!localStorage.getItem('kho-tour') && d.role !== 'xem') se
 
 load();
 go('tq');
+// ===== GIÁNG SINH & NĂM MỚI: tự hiện 1/12 – 15/1. Tuần lộc kéo thư ra, rồi thư mở. =====
+(() => {
+  const d = new Date(), th = d.getMonth() + 1;
+  if (!(th === 12 || (th === 1 && d.getDate() <= 15))) return;
+  const nam = th === 12 ? d.getFullYear() + 1 : d.getFullYear(), KHOA = 'noel-' + nam;
+  const MAU = ['#ff4d4d', '#f6d167', '#4ade80', '#60a5fa'];
+  const q = (a, b, c, t) => (1 - t) ** 2 * a + 2 * (1 - t) * t * b + t * t * c;   // đường dây võng (Bezier bậc 2)
+
+  // --- dải trang trí dưới thanh menu: dây điện treo bóng đèn giữa các cột
+  let day = '', bong = '';
+  for (let i = 0; i < 10; i++) {
+    day += `M${i * 10} 3Q${i * 10 + 5} 17 ${i * 10 + 10} 3`;
+    for (const t of [.25, .5, .75]) bong += `<span class="bong" style="left:${i * 10 + 10 * t}%;top:${q(3, 17, 3, t) + 1}px;background:${MAU[(i * 3 + t * 4) % 4]};box-shadow:0 0 8px ${MAU[(i * 3 + t * 4) % 4]}"></span>`;
+  }
+  const tuyet = n => Array.from({length: n}, () => `<i class="tuyet" style="left:${Math.random() * 100}%;animation-duration:${3 + Math.random() * 4}s;animation-delay:-${Math.random() * 6}s;scale:${.5 + Math.random()}"></i>`).join('');
+  const band = document.createElement('div');
+  band.id = 'noel-band';
+  band.hidden = !!localStorage.getItem(KHOA + '-an');
+  band.innerHTML = `<svg class="day" viewBox="0 0 100 22" preserveAspectRatio="none" aria-hidden="true"><path d="${day}" fill="none" stroke="#0b1d14" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>${bong}${tuyet(22)}
+    <svg class="canh l" viewBox="0 0 120 34" aria-hidden="true"><polygon points="14,2 27,32 1,32" fill="#1f7a4d"/><polygon points="40,9 50,32 30,32" fill="#176040"/>
+      <rect x="58" y="9" width="24" height="25" rx="2" fill="#dfe5e8" stroke="#8a969e"/><rect x="58" y="7" width="24" height="4" rx="2" fill="#fff"/>
+      <rect x="68.5" y="9" width="3" height="25" fill="#c8102e"/><rect x="58" y="20" width="24" height="3" fill="#c8102e"/><circle cx="66.5" cy="8" r="3" fill="#c8102e"/><circle cx="73.5" cy="8" r="3" fill="#c8102e"/>
+      <rect x="90" y="20" width="14" height="14" fill="#f6d167"/><rect x="96" y="20" width="2.5" height="14" fill="#17663f"/><rect x="90" y="25.5" width="14" height="2.5" fill="#17663f"/></svg>
+    <svg class="canh r" viewBox="0 0 120 34" aria-hidden="true"><rect x="20" y="0" width="4" height="34" fill="#6b4f2a"/><rect x="10" y="4" width="24" height="3" fill="#6b4f2a"/>
+      <rect x="11" y="0" width="3" height="4" fill="#cfd8dc"/><rect x="30" y="0" width="3" height="4" fill="#cfd8dc"/>
+      <polygon points="44,32 56,15 96,15 84,32" fill="#1d4f91" stroke="#9cc3ff" stroke-width="1"/><path d="M50 23.5H90M64 15L57 32M76 15L69 32" stroke="#9cc3ff" stroke-width=".8"/>
+      <path d="M56 15H96" stroke="#fff" stroke-width="3" stroke-linecap="round"/><polygon points="108,6 118,32 98,32" fill="#1f7a4d"/></svg>
+    <div class="giua"><b><span>Điện T.H.T chúc </span>Giáng sinh an lành &amp; Năm mới <i>${nam}</i></b>
+      <button class="mo" onclick="noelMo()">Mở thư gửi bạn</button></div>
+    <button class="x" aria-label="Ẩn dải Giáng sinh" title="Ẩn">×</button>`;
+  band.querySelector('.x').onclick = () => { band.hidden = true; localStorage.setItem(KHOA + '-an', '1'); };
+  document.querySelector('header').after(band);
+
+  // --- tuần lộc (nhìn sang trái, vì chạy từ phải vào), mũi đỏ phát sáng
+  const TL = `<svg viewBox="0 -32 150 140" aria-hidden="true">
+    <path d="M42 10L37-8L28-17M37-8L44-21M39 1L30-4M48 10L53-7L49-20M53-7L62-15" stroke="#6b4423" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+    <g class="chan b"><rect x="104" y="64" width="7" height="36" rx="3" fill="#7a4e2a"/><rect x="104" y="96" width="7" height="5" fill="#3b2614"/></g>
+    <g class="chan b"><rect x="62" y="64" width="7" height="36" rx="3" fill="#7a4e2a"/><rect x="62" y="96" width="7" height="5" fill="#3b2614"/></g>
+    <ellipse cx="128" cy="44" rx="7" ry="5" fill="#e8d3b4"/>
+    <ellipse cx="88" cy="55" rx="42" ry="20" fill="#8a5a32"/><ellipse cx="86" cy="63" rx="30" ry="9" fill="#c49a6c"/>
+    <polygon points="50,52 36,20 54,16 70,46" fill="#8a5a32"/>
+    <ellipse cx="40" cy="18" rx="15" ry="11" fill="#8a5a32"/><ellipse cx="27" cy="23" rx="10" ry="7" fill="#c49a6c"/>
+    <ellipse cx="52" cy="10" rx="7" ry="3" fill="#7a4e2a" transform="rotate(-25 52 10)"/>
+    <circle cx="40" cy="14" r="2.2" fill="#1a1a1a"/>
+    <circle cx="18" cy="22" r="10" fill="#ff3b3b" opacity=".25"/><circle cx="18" cy="22" r="5" fill="#e0182e"/>
+    <rect x="58" y="36" width="9" height="40" rx="3" fill="#c8102e" transform="rotate(8 62 56)"/><circle cx="66" cy="78" r="4.5" fill="#f6d167"/>
+    <g class="chan"><rect x="112" y="64" width="7" height="36" rx="3" fill="#8a5a32"/><rect x="112" y="96" width="7" height="5" fill="#3b2614"/></g>
+    <g class="chan"><rect x="70" y="64" width="7" height="36" rx="3" fill="#8a5a32"/><rect x="70" y="96" width="7" height="5" fill="#3b2614"/></g></svg>`;
+
+  // --- tranh đầu thư: đêm Noel, dây đèn giăng giữa hai cột điện, nhà lắp điện mặt trời phủ tuyết
+  const tranh = () => {
+    let s = '';
+    for (let i = 0; i < 40; i++) s += `<circle cx="${(i * 97) % 720}" cy="${(i * 53) % 120}" r="${i % 3 ? 1 : 1.6}" fill="#fff" opacity="${.5 + (i % 4) / 8}"/>`;
+    for (let i = 1; i < 22; i++) {
+      const t = i / 22, x = q(70, 360, 650, t), y = q(84, 150, 84, t) + 6, c = MAU[i % 4];
+      s += `<g class="nt-bong" style="animation-delay:${(i % 3) * .55}s"><circle cx="${x}" cy="${y}" r="10" fill="${c}" opacity=".3"/><circle cx="${x}" cy="${y}" r="4.5" fill="${c}"/></g>`;
+    }
+    for (let i = 0; i < 26; i++) s += `<circle cx="${(i * 131) % 720}" cy="${20 + (i * 71) % 170}" r="${1.4 + (i % 3) * .6}" fill="#fff" opacity=".8"/>`;
+    return `<svg class="tranh" viewBox="0 0 720 230" role="img" aria-label="Đêm Giáng sinh: dây đèn giăng giữa hai cột điện, ngôi nhà lắp điện mặt trời phủ tuyết">
+      <defs><linearGradient id="nt-troi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a1c33"/><stop offset="1" stop-color="#1f4f74"/></linearGradient>
+        <radialGradient id="nt-sang"><stop offset="0" stop-color="#fff3c4" stop-opacity=".7"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></radialGradient></defs>
+      <rect width="720" height="230" fill="url(#nt-troi)"/>
+      <circle cx="610" cy="50" r="62" fill="url(#nt-sang)"/><mask id="nt-trang"><rect width="720" height="230" fill="#fff"/><circle cx="621" cy="43" r="21"/></mask><circle cx="610" cy="50" r="24" fill="#fbe9a6" mask="url(#nt-trang)"/>
+      <path d="M0 172Q130 140 270 166T540 158T720 148V230H0Z" fill="#cfe0ee"/>
+      <path d="M0 196Q200 180 400 192T720 186V230H0Z" fill="#f5f9fc"/>
+      <g fill="#5b4326"><rect x="67" y="66" width="6" height="136"/><rect x="48" y="78" width="44" height="5"/><rect x="647" y="66" width="6" height="136"/><rect x="628" y="78" width="44" height="5"/></g>
+      <g fill="#cfd8dc"><rect x="50" y="71" width="4" height="7"/><rect x="86" y="71" width="4" height="7"/><rect x="630" y="71" width="4" height="7"/><rect x="666" y="71" width="4" height="7"/></g>
+      <path d="M70 84Q360 150 650 84" stroke="#0b1622" stroke-width="1.6" fill="none"/>
+      <g><polygon points="180,96 214,164 146,164" fill="#1f7a4d"/><polygon points="180,118 222,190 138,190" fill="#176040"/><rect x="175" y="190" width="10" height="12" fill="#5b4326"/>
+        <path d="M156 160L204 150M148 184L214 172" stroke="#f6d167" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round"/><polygon points="180,86 184,96 176,96" fill="#f6d167"/></g>
+      <rect x="200" y="186" width="20" height="16" fill="#c8102e"/><rect x="208" y="186" width="4" height="16" fill="#f6d167"/>
+      <rect x="226" y="192" width="14" height="10" fill="#17663f"/><rect x="231" y="192" width="3" height="10" fill="#f6d167"/>
+      <g><rect x="410" y="150" width="120" height="50" fill="#8c4b2f"/><rect x="404" y="146" width="132" height="8" fill="#6b3822"/>
+        <polygon points="398,150 470,104 542,150" fill="#3a3f46"/><polygon points="414,141 458,113 478,126 434,154" fill="#1d4f91" stroke="#8fb8f0" stroke-width="1.2"/>
+        <path d="M436 127L456 140M447 120L467 133M425 134L468 120" stroke="#8fb8f0" stroke-width=".8"/>
+        <path d="M398 150L470 104L542 150" stroke="#fff" stroke-width="6" fill="none" stroke-linejoin="round"/>
+        <rect x="500" y="112" width="12" height="22" fill="#6b3822"/><rect x="498" y="108" width="16" height="6" fill="#fff"/>
+        <rect x="424" y="164" width="22" height="18" fill="#ffd56b"/><rect x="494" y="164" width="22" height="18" fill="#ffd56b"/><rect x="459" y="166" width="22" height="34" fill="#17663f"/></g>
+      <g><polygon points="580,120 606,180 554,180" fill="#1f7a4d"/><polygon points="600,140 622,196 578,196" fill="#176040"/></g>
+      ${s}</svg>`;
+  };
+
+  window.noelMo = () => {
+    if (document.getElementById('noel-cv')) return;
+    const ten = TOI.user && TOI.user !== 'demo' ? TOI.user : '';
+    const cv = document.createElement('div');
+    cv.id = 'noel-cv';
+    cv.innerHTML = `<div id="noel-doan"><div class="tl">${TL}</div><div class="day-keo"></div>
+      <div class="phong"><div class="than"></div><div class="nap"></div><div class="dau">THT</div></div></div>`;
+    document.body.append(cv);
+    const doan = cv.firstElementChild, cho = ms => new Promise(r => setTimeout(r, ms));
+    const dong = () => { cv.remove(); removeEventListener('keydown', phim); localStorage.setItem(KHOA + '-thu', '1'); };
+    const phim = e => e.key === 'Escape' && dong();
+    addEventListener('keydown', phim);
+    cv.onclick = e => { if (e.target === cv || e.target.closest('.dong, .cam-on')) dong(); };
+    (async () => {
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        await cho(2000); doan.classList.add('dung');            // tuần lộc kéo phong thư tới giữa màn hình
+        await cho(300); doan.classList.add('mo-thu');          // bóc dấu niêm phong, mở nắp
+        await cho(600); doan.classList.remove('dung'); doan.classList.add('di');   // tuần lộc phi đi, kéo lá thư ra
+        await cho(300);
+      }
+      doan.classList.add('xong');
+      cv.insertAdjacentHTML('beforeend', `<div id="noel-thu" role="dialog" aria-modal="true" aria-label="Thư chúc mừng Giáng sinh và Năm mới">
+        <button class="dong" aria-label="Đóng thư">×</button>${tranh()}
+        <div class="noi"><h3>Thư chúc mừng Giáng sinh &amp; Năm mới ${nam}</h3>
+          <p>Thân gửi ${ten ? `anh/chị <b>${esc(ten)}</b>` : 'quý anh/chị'},</p>
+          <p>Cảm ơn anh/chị đã cùng Điện T.H.T vận hành Kho ETHT trong năm qua. Mỗi phiếu nhập xuất, mỗi bảng chế, mỗi chuyến hàng ra công trình đều có công sức của anh/chị.</p>
+          <p>Nhân dịp Giáng sinh và Năm mới ${nam}, Điện T.H.T kính chúc anh/chị cùng gia đình một mùa lễ ấm áp, an lành; một năm mới dồi dào sức khoẻ, công trình suôn sẻ và luôn đủ năng lượng cho mọi kế hoạch.</p>
+          <p>Năm ${nam}, Kho ETHT sẽ tiếp tục được hoàn thiện để việc quản lý kho, đơn hàng và vận chuyển ngày càng nhanh gọn, chính xác hơn.</p>
+          <div class="chuc">Giáng sinh an lành · Năm mới thành công!</div>
+          <div class="ky"><div>Thân mến,<br><b>Công ty Điện T.H.T</b><br><small>Hệ thống quản lý Kho ETHT</small></div>
+            <button class="b cam-on">Cảm ơn ETHT</button></div></div><div class="vien"></div></div>`);
+      cv.querySelector('.cam-on').focus({preventScroll: true});
+    })();
+  };
+  // tự mở một lần mỗi mùa, sau khi người mới đã xem xong hướng dẫn
+  toiSan.then(() => { if (!localStorage.getItem(KHOA + '-thu') && localStorage.getItem('kho-tour')) setTimeout(noelMo, 900); });
+})();
+// ===== hết noel =====
 </script>
 </body>
 </html>
