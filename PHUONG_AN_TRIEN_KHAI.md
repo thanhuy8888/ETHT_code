@@ -330,3 +330,22 @@ vì Postgres cũng có `WITH RECURSIVE` — chỗ phải sửa là `datetime('no
 **Hoặc** đơn giản hơn nhiều: chạy trên một máy trong công ty (`--host 0.0.0.0`), giữ
 nguyên SQLite. Kho dùng trong mạng nội bộ thì cách này vừa rẻ vừa bền, backup = copy
 một file.
+
+## 20. Lưu dữ liệu thật trên Vercel bằng Turso
+
+Trên Vercel chỉ có thư mục tạm `/tmp`, bị xoá mỗi lần deploy hoặc khi máy chủ khởi động lại. Khi chưa có Turso, web chỉ chạy bản demo dùng chung. `turso_sync.py` giữ mọi file SQLite (danh bạ tài khoản và mỗi kho một file) trên Turso:
+
+1. Mỗi request kéo về những file mà Turso có bản mới hơn.
+2. App chạy trên file SQLite cục bộ như bình thường.
+3. Request xong thì đẩy lên những file vừa đổi, gộp trong một transaction. Nếu máy khác vừa ghi trước, request trả 409 và người dùng thao tác lại.
+
+**Cài đặt (một lần):**
+1. Tạo tài khoản ở turso.tech, rồi tạo một database (ví dụ `kho-etht`, chọn vùng Singapore cho gần Việt Nam).
+2. Lấy URL database (dạng `libsql://kho-etht-<org>.turso.io`) và tạo một token (Turso dashboard → database → Create token, quyền Read & Write).
+3. Vào Vercel → project → Settings → Environment Variables, thêm `TURSO_DATABASE_URL` và `TURSO_AUTH_TOKEN` cho môi trường Production, rồi Redeploy.
+
+Sau khi cấu hình, web tắt bản demo: người dùng đăng ký tài khoản thật, tạo kho, mời thành viên và phân quyền. Dữ liệu còn nguyên qua các lần deploy.
+
+Kiểm thử: `python test_turso.py` chạy một máy chủ giả lập Turso và hai bản app. Đăng ký ở máy A, đăng nhập và ghi phiếu ở máy B, khởi động lại máy A thì dữ liệu vẫn còn.
+
+Giới hạn: mỗi request đi Turso một lượt để so phiên bản, và mỗi lần ghi gửi lại cả file kho (vài chục đến vài trăm KB). Cách này đủ cho một công ty với vài chục người dùng. Khi kho lên tới hàng chục MB hoặc nhiều người ghi cùng lúc, cần chuyển sang kết nối trực tiếp tới Turso (thư viện `libsql`) hoặc một máy chủ riêng.

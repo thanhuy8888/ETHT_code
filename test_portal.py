@@ -153,6 +153,10 @@ with tempfile.TemporaryDirectory() as tmp:
     with ThreadPoolExecutor(12) as ex:                                               # gửi song song không lách được
         ma = list(ex.map(lambda _: may_ba.post("/login", json=sai).status_code, range(12)))
     assert sorted(ma) == [401]*5 + [429]*7, ma
+    os.environ["VERCEL"] = "1"                                                       # Vercel: phân biệt máy theo x-real-ip
+    ma = [may_ba.post("/login", json=sai, headers={"x-real-ip": ip}).status_code for ip in ["7.7.7.7"]*6 + ["8.8.8.8"]]
+    del os.environ["VERCEL"]
+    assert ma == [401]*5 + [429, 401], ma
     with sqlite3.connect(os.environ["KHO_DB"] + ".accounts.db") as c:
         c.execute("UPDATE login_fails SET ts=ts-?", (accounts.SAI_CUA_SO,))
     assert client.post("/login", json=dung).is_success                                # hết 15 phút tự mở

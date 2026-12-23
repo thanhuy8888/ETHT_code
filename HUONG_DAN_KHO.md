@@ -25,6 +25,8 @@ Khi máy chủ đang chạy, mỗi ngày ứng dụng tự tạo một bản `kh
 
 Bản để cùng ổ đĩa không cứu được khi hỏng máy. Đặt biến KHO_BACKUP trỏ tới ổ khác, hoặc hằng ngày chép thư mục backup sang máy / dịch vụ lưu trữ khác. File zip chứa toàn bộ dữ liệu và mã băm mật khẩu, không để ở nơi công khai.
 
+Sao lưu tự động không chạy trên Vercel, kể cả khi dùng Turso, vì ổ đĩa ở đó là tạm. Khi chạy dữ liệu thật trên Turso, cần có cách sao lưu database Turso riêng.
+
 Phục hồi: dừng ứng dụng, chép thư mục dữ liệu hiện tại ra chỗ khác, giải nén file zip vào một thư mục dữ liệu trống, đặt KHO_DB trỏ tới file kho trong thư mục đó (giữ nguyên tên file gốc, ví dụ `kho.db`) rồi chạy lại. Nên thử phục hồi định kỳ.
 
 ## Giới hạn đăng nhập sai
