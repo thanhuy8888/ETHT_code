@@ -125,6 +125,22 @@ with tempfile.TemporaryDirectory() as tmp:
     assert [w["name"] for w in client.get("/warehouses").json()["list"]] == ["A", "B"]
     print("OK — chuyển kho giữa hai kho, tồn các kho, phân quyền kho nhận, đổi tên / xóa kho")
 
+    # quản trị viên: không tự đăng ký / bị thêm qua web được; tạo bằng tao_admin.py thì thấy và ghi được mọi kho
+    import subprocess, sys
+    admin = dict(username="admin", password="quan-tri-123")
+    assert client.post("/signup", json=admin).status_code == 403
+    assert client.post("/warehouses/1/members", json=dict(username="admin", password="x-12345678", role="xem")).status_code == 403
+    env = {k: v for k, v in os.environ.items() if not k.startswith("TURSO_")}
+    subprocess.run([sys.executable, "tao_admin.py"], env={**env, "MAT_KHAU": admin["password"]}, check=True,
+                   cwd=Path(__file__).parent, capture_output=True)
+    assert client.post("/login", json=admin).is_success
+    tat_ca = client.get("/warehouses").json()["list"]
+    assert len(tat_ca) == 2 and all(w["role"] == "chu" for w in tat_ca), tat_ca
+    assert client.get(base+"toi").json()["role"] == "chu"
+    assert client.post(base+"nhap", json=dict(item=items[0]["code"], sl=1)).is_success
+    assert client.get("/warehouses/1/members").is_success
+    print("OK — tài khoản quản trị thấy và thao tác được mọi kho")
+
     from fastapi import FastAPI
     from accounts import portal
 
