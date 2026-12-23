@@ -16,9 +16,10 @@ from pydantic import BaseModel, Field
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # Trên Vercel ổ đĩa chỉ đọc, chỉ /tmp ghi được — và /tmp mất khi instance bị thu hồi.
-# Vì vậy bản trên Vercel là bản DEMO, không dùng cho dữ liệu thật.
+# Vì vậy bản trên Vercel là bản DEMO, trừ khi cấu hình Turso (turso_sync.py) để giữ dữ liệu thật.
 TREN_VERCEL = bool(os.environ.get("VERCEL"))
-DB = os.environ.get("KHO_DB") or ("/tmp/kho.db" if TREN_VERCEL else os.path.join(HERE, "kho.db"))
+DB = os.environ.get("KHO_DB") or ("/tmp/kho/kho.db" if TREN_VERCEL else os.path.join(HERE, "kho.db"))
+os.makedirs(os.path.dirname(DB), exist_ok=True)
 MAX_CAP = 10        # chặn định mức lặp vòng
 EPS = 1e-9          # ponytail: sai số float khi so tồn; đổi sang Decimal nếu cần số lẻ chính xác
 
@@ -1438,4 +1439,5 @@ def nhu_cau():
                               for d in dons), "dong": out}
 
 
-app = portal(app, DB, init, db, demo=TREN_VERCEL and not os.getenv("KHO_DB"))
+import turso_sync
+app = portal(app, DB, init, db, demo=TREN_VERCEL and not os.getenv("KHO_DB") and not turso_sync.BAT)

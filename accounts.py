@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import os
 import re
@@ -10,9 +11,12 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+
+import turso_sync
 
 current_db = ContextVar("current_db", default=None)
 current_user = ContextVar("current_user", default=None)
@@ -73,6 +77,12 @@ def portal(stock, db_path, init, db, *, demo=False):
 
     def connect():
         return closing(sqlite3.connect(registry, isolation_level=None))
+
+    # Có Turso: kéo dữ liệu về trước khi mở danh bạ tài khoản (xem turso_sync.py)
+    dong_bo = None
+    if turso_sync.BAT and not demo:
+        dong_bo = turso_sync.DongBo(root, bo_qua={Path(db_path).name})
+        dong_bo.keo()
 
     with connect() as c:
         c.executescript("""
@@ -239,7 +249,7 @@ def portal(stock, db_path, init, db, *, demo=False):
         u = request.state.user
         with connect() as c:
             rows = [(i, n, r, o) for i, n, _, r, o in ds_kho(u)]
-        return {"username": u, "temporary": bool(os.getenv("VERCEL")), "demo": demo,
+        return {"username": u, "temporary": bool(os.getenv("VERCEL")) and not dong_bo, "demo": demo,
                 "list": [dict(id=i, name=n, role=r, ten_vai_tro=VAI_TRO[r], owner=o) for i, n, r, o in rows]}
 
     def can_manage(c, wid, user):
@@ -376,6 +386,28 @@ def portal(stock, db_path, init, db, *, demo=False):
         finally:
             current_db.reset(token)
         return {"id": wid}
+
+    if dong_bo:
+        khoa = asyncio.Lock()   # ponytail: mỗi máy chủ tạm xử lý tuần tự; đủ cho vài chục người dùng
+
+        @app.middleware("http")
+        async def turso(request: Request, call_next):
+            if request.url.path.startswith("/img/"):
+                return await call_next(request)
+            async with khoa:
+                try:
+                    await run_in_threadpool(dong_bo.keo)
+                except Exception as e:
+                    return JSONResponse({"detail": f"Không kết nối được cơ sở dữ liệu Turso: {e}"}, 503)
+                response = await call_next(request)
+                try:
+                    await run_in_threadpool(dong_bo.day)
+                except turso_sync.XungDot:
+                    await run_in_threadpool(dong_bo.huy)
+                    return JSONResponse({"detail": "Dữ liệu vừa được cập nhật ở máy khác, bạn thao tác lại giúp nhé"}, 409)
+                except Exception as e:
+                    return JSONResponse({"detail": f"Chưa lưu được lên Turso: {e}"}, 503)
+                return response
 
     app.mount("/img", StaticFiles(directory=Path(__file__).with_name("img")), name="img")
     app.mount("/w/{wid:int}", stock)
