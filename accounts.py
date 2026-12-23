@@ -27,6 +27,9 @@ TTL = 43200
 # ponytail: đếm theo IP nên không chặn được tấn công từ nhiều IP; cần thì thêm fail2ban / WAF ở proxy
 SAI_TOI_DA, SAI_MOI_IP, SAI_CUA_SO = 5, 30, 900
 # chu = người tạo kho; quan_ly thêm/bớt được người; thu_kho ghi phiếu; xem chỉ đọc
+# Quản trị viên: thấy và làm được mọi việc ở mọi kho (như chủ kho). Không đăng ký được qua web,
+# chỉ tạo bằng lệnh python tao_admin.py, để người lạ không chiếm được tên này.
+ADMIN = {u.strip().lower() for u in os.getenv("KHO_ADMIN", "admin").split(",") if u.strip()}
 VAI_TRO = {"chu": "Chủ kho", "quan_ly": "Quản lý", "thu_kho": "Thủ kho", "xem": "Chỉ xem"}
 # POST chỉ để tính thử / tải file, người "Chỉ xem" vẫn được gọi
 CHI_DOC = {"/explode", "/che-goi-y", "/che-doi/excel", "/ke-hoach/excel"}
@@ -193,10 +196,11 @@ def portal(stock, db_path, init, db, *, demo=False):
 
     def role_of(c, wid, user):
         """(file, vai trò) của user trong kho wid, None nếu không có quyền."""
-        return c.execute("""SELECT w.file, CASE WHEN w.owner=? THEN 'chu' ELSE m.role END
+        qt = int(user in ADMIN)
+        return c.execute("""SELECT w.file, CASE WHEN w.owner=? OR ?=1 THEN 'chu' ELSE m.role END
                               FROM warehouses w LEFT JOIN members m ON m.wid=w.id AND m.user=?
-                             WHERE w.id=? AND (w.owner=? OR m.user IS NOT NULL)""",
-                         (user, user, wid, user)).fetchone()
+                             WHERE w.id=? AND (w.owner=? OR m.user IS NOT NULL OR ?=1)""",
+                         (user, qt, user, wid, user, qt)).fetchone()
 
     da_init = set()
 
@@ -209,10 +213,11 @@ def portal(stock, db_path, init, db, *, demo=False):
 
     def ds_kho(user):
         with connect() as c:
-            return c.execute("""SELECT w.id, w.name, w.file, CASE WHEN w.owner=? THEN 'chu' ELSE m.role END, w.owner
+            qt = int(user in ADMIN)
+            return c.execute("""SELECT w.id, w.name, w.file, CASE WHEN w.owner=? OR ?=1 THEN 'chu' ELSE m.role END, w.owner
                                   FROM warehouses w LEFT JOIN members m ON m.wid=w.id AND m.user=?
-                                 WHERE w.owner=? OR m.user IS NOT NULL ORDER BY w.name""",
-                             (user, user, user)).fetchall()
+                                 WHERE w.owner=? OR m.user IS NOT NULL OR ?=1 ORDER BY w.name""",
+                             (user, qt, user, user, qt)).fetchall()
 
     @stock.middleware("http")
     async def select_warehouse(request: Request, call_next):
@@ -257,6 +262,8 @@ def portal(stock, db_path, init, db, *, demo=False):
         if demo and request.url.path == "/signup":
             raise HTTPException(403, "Bản demo chỉ dùng tài khoản có sẵn")
         name = data.username.lower()
+        if name in ADMIN and request.url.path == "/signup":
+            raise HTTPException(403, "Tên đăng nhập này dành riêng cho quản trị viên")
         with connect() as c:
             signup = request.url.path == "/signup"
             if not signup and not demo:             # mật khẩu demo vốn công khai
@@ -321,6 +328,8 @@ def portal(stock, db_path, init, db, *, demo=False):
         if demo:
             raise HTTPException(403, "Bản demo dùng chung một tài khoản, không thêm được người dùng")
         name = data.username.lower()
+        if name in ADMIN:
+            raise HTTPException(403, "Quản trị viên đã có quyền ở mọi kho, không cần thêm")
         with connect() as c:
             can_manage(c, wid, request.state.user)
             c.execute("BEGIN IMMEDIATE")
