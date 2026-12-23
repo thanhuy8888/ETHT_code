@@ -125,6 +125,83 @@ with tempfile.TemporaryDirectory() as tmp:
     assert [w["name"] for w in client.get("/warehouses").json()["list"]] == ["A", "B"]
     print("OK — chuyển kho giữa hai kho, tồn các kho, phân quyền kho nhận, đổi tên / xóa kho")
 
+    # nhập sai quá 5 lần thì khoá, kể cả mật khẩu đúng; máy khác và tài khoản khác không bị ảnh hưởng
+    import sqlite3
+    import accounts
+    sai = dict(username="nv1", password="sai-mat-khau")
+    dung = dict(username="nv1", password="nv1-pass2")
+    for _ in range(4):
+        assert client.post("/login", json=sai).status_code == 401
+    assert client.post("/login", json=dung).is_success                                # đăng nhập đúng thì đếm lại
+    assert [client.post("/login", json=sai).status_code for _ in range(6)] == [401]*5 + [429]
+    r = client.post("/login", json=dung)
+    assert r.status_code == 429 and 0 < int(r.headers["retry-after"]) <= accounts.SAI_CUA_SO, r.text
+    assert client.post("/password", json=dict(old="nv1-pass2", new="nv1-pass3")).status_code == 429
+    assert client.post("/login", json=credentials).is_success
+
+    def tu_may(ip):
+        async def asgi(scope, receive, send):
+            await app.app({**scope, "client": (ip, 1)}, receive, send)
+        return TestClient(asgi)
+
+    may_khac = tu_may("10.0.0.9")
+    assert may_khac.post("/login", json=dung).is_success
+    ma = [may_khac.post("/login", json=dict(username=f"do{i}", password="12345678")).status_code for i in range(31)]
+    assert ma == [401]*30 + [429]                                                     # dò nhiều tài khoản từ một máy
+    from concurrent.futures import ThreadPoolExecutor
+    may_ba = tu_may("10.0.0.10")
+    with ThreadPoolExecutor(12) as ex:                                               # gửi song song không lách được
+        ma = list(ex.map(lambda _: may_ba.post("/login", json=sai).status_code, range(12)))
+    assert sorted(ma) == [401]*5 + [429]*7, ma
+    with sqlite3.connect(os.environ["KHO_DB"] + ".accounts.db") as c:
+        c.execute("UPDATE login_fails SET ts=ts-?", (accounts.SAI_CUA_SO,))
+    assert client.post("/login", json=dung).is_success                                # hết 15 phút tự mở
+    assert client.post("/login", json=credentials).is_success
+    print("OK — giới hạn nhập sai mật khẩu theo tài khoản, theo máy, gửi song song, tự mở lại")
+
+    # sao lưu tự chạy khi máy chủ khởi động; giải nén ra thư mục mới là dùng được
+    import json
+    import subprocess
+    import sys
+    import time
+    import zipfile
+    import backup
+    bk = Path(tmp) / "backup"
+    bk.mkdir()
+    for i in range(1, 32):
+        (bk / f"kho-2020-01-{i:02}.zip").touch()
+    (bk / "ghi-chu.zip").touch()
+    with TestClient(app.app):
+        het = time.time() + 20
+        while not list(bk.glob("kho-202[1-9]*")) and time.time() < het:
+            time.sleep(.05)
+    ban = sorted(bk.glob("kho-*.zip"))
+    zip_moi = backup.sao_luu(os.environ["KHO_DB"])                                    # chạy lại trong ngày: thay bản cũ
+    assert zip_moi == ban[-1].resolve() and not list(bk.glob(".tam-*"))
+    con = sorted(bk.glob("kho-*.zip"))
+    assert len(con) == backup.GIU and con[0].name == "kho-2020-01-03.zip" and (bk / "ghi-chu.zip").exists()
+    moi = Path(tmp) / "phuc-hoi"
+    zipfile.ZipFile(zip_moi).extractall(moi)
+    ma = ("import sys,json,app;from fastapi.testclient import TestClient as T;c=T(app.app);"
+          "assert c.post('/login',json=json.loads(sys.argv[1])).is_success;"
+          "print(json.dumps([c.get(f'/w/{w}/items').json() for w in (1,2)]))")
+    out = subprocess.run([sys.executable, "-c", ma, json.dumps(credentials)], capture_output=True, text=True,
+                         env={**os.environ, "KHO_DB": str(moi / "kho.db"), "PYTHONIOENCODING": "utf-8"})
+    assert out.returncode == 0, out.stderr
+    assert json.loads(out.stdout) == [client.get(f"/w/{w}/items").json() for w in (1, 2)]
+    # kho đang bị ghi: sao lưu nhường, không để lại bản dở, bản cũ còn nguyên
+    truoc = zip_moi.read_bytes()
+    with accounts.closing(sqlite3.connect(os.environ["KHO_DB"] + ".accounts.db", isolation_level=None)) as c:
+        c.execute("BEGIN IMMEDIATE")
+        try:
+            backup.sao_luu(os.environ["KHO_DB"])
+            raise AssertionError("phải báo khoá")
+        except sqlite3.OperationalError:
+            pass
+    assert zip_moi.read_bytes() == truoc and not list(bk.glob(".tam-*"))
+    assert client.post(base+"nhap", json=dict(item=code, sl=1)).is_success            # khoá đã nhả
+    print("OK — sao lưu tự động, giữ 30 bản, phục hồi, nhường khi kho bận")
+
     from fastapi import FastAPI
     from accounts import portal
 

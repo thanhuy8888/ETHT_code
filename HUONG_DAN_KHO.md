@@ -17,7 +17,19 @@ Sao lưu trước khi chạy bản mới. Cấu hình KHO_DB trỏ đến đư�
 python attach_warehouse.py ten_dang_nhap "Kho chính"
 ```
 
-Lệnh chỉ liên kết kho gốc với tài khoản đã tồn tại. Không chuyển quyền kho đã liên kết. Sao lưu nhất quán cả thư mục chứa kho gốc, tệp tài khoản có đuôi .accounts.db và các tệp kho .db. Đặt thư mục ngoài vùng phục vụ tệp công khai. Không dùng Vercel /tmp cho dữ liệu thật. Khi triển khai nội bộ, dùng HTTPS, giới hạn truy cập và tần suất đăng nhập, đăng ký ở proxy.
+Lệnh chỉ liên kết kho gốc với tài khoản đã tồn tại. Không chuyển quyền kho đã liên kết. Sao lưu nhất quán cả thư mục chứa kho gốc, tệp tài khoản có đuôi .accounts.db và các tệp kho .db. Đặt thư mục ngoài vùng phục vụ tệp công khai. Không dùng Vercel /tmp cho dữ liệu thật. Khi triển khai nội bộ, dùng HTTPS, giới hạn truy cập và tần suất đăng ký ở proxy.
+
+## Sao lưu và phục hồi
+
+Khi máy chủ đang chạy, mỗi ngày ứng dụng tự tạo một bản `kho-NĂM-THÁNG-NGÀY.zip` gồm tài khoản và mọi kho, giữ 30 bản gần nhất. Mặc định lưu vào thư mục `backup` cạnh dữ liệu. Tạo ngay một bản (thay bản của hôm nay): `python backup.py`, dùng cùng biến KHO_DB, KHO_BACKUP với máy chủ. Sao lưu lỗi được ghi vào log máy chủ và thử lại sau 5 phút.
+
+Bản để cùng ổ đĩa không cứu được khi hỏng máy. Đặt biến KHO_BACKUP trỏ tới ổ khác, hoặc hằng ngày chép thư mục backup sang máy / dịch vụ lưu trữ khác. File zip chứa toàn bộ dữ liệu và mã băm mật khẩu, không để ở nơi công khai.
+
+Phục hồi: dừng ứng dụng, chép thư mục dữ liệu hiện tại ra chỗ khác, giải nén file zip vào một thư mục dữ liệu trống, đặt KHO_DB trỏ tới file kho trong thư mục đó (giữ nguyên tên file gốc, ví dụ `kho.db`) rồi chạy lại. Nên thử phục hồi định kỳ.
+
+## Giới hạn đăng nhập sai
+
+Sai mật khẩu 5 lần từ một máy thì tài khoản đó bị khóa trên máy đó tối đa 15 phút. Một máy sai 30 lần trên mọi tài khoản cũng bị khóa. Bản demo không áp dụng. Khi chạy sau proxy, proxy phải gửi X-Forwarded-For và uvicorn phải tin proxy đó (mặc định chỉ tin 127.0.0.1, đổi bằng `--forwarded-allow-ips`), nếu không mọi người dùng bị tính chung một máy.
 
 ## Kiểm tra
 
