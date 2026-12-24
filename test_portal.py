@@ -144,6 +144,40 @@ with tempfile.TemporaryDirectory() as tmp:
     assert client.get("/warehouses/1/members").is_success
     print("OK — tài khoản quản trị thấy và thao tác được mọi kho")
 
+    # hồ sơ, avatar, ảnh bìa: đúng người đúng quyền, chỉ nhận ảnh thật, xoá kho thì dọn ảnh
+    jpg, svg = b"\xff\xd8\xff" + b"0" * 500, b"<svg onload=alert(1)>"
+    nguoi = {}
+    for u in ("lan", "minh"):
+        nguoi[u] = TestClient(app.app)
+        assert nguoi[u].post("/signup", json=dict(username=u, password="12345678")).is_success
+    lan, minh = nguoi["lan"], nguoi["minh"]
+    wid = lan.post("/warehouses", json=dict(name="Kho ảnh")).json()["id"]
+    k = lan.get(f"/w/{wid}/tong-quan").json()["chi_so"]
+    assert None not in k.values(), k                                                   # kho trống không được ra null
+    assert lan.put("/ho-so", json=dict(ten=" Chị Lan ", ava="m3")).json() == dict(ten="Chị Lan", ava="m3", bia="")
+    assert lan.put("/ho-so", json=dict(ava="up:abc")).status_code == 422
+    assert lan.put("/ho-so", json=dict(bia="../kho.db")).status_code == 422
+    assert lan.put("/anh/ava", content=svg).status_code == 400
+    assert lan.put("/anh/ava", content=b"\xff\xd8\xff" + b"0" * 400_000).status_code in (400, 413)
+    assert lan.put("/anh/ava", content=jpg).json()["ava"].startswith("up:")
+    anh = minh.get("/anh/ava/u-lan")
+    assert anh.content == jpg and anh.headers["content-type"] == "image/jpeg" and "private" in anh.headers["cache-control"]
+    assert TestClient(app.app).get("/anh/ava/u-lan").status_code == 401
+    assert lan.put(f"/anh/bia?wid={wid}", content=jpg).is_success and lan.get(f"/anh/bia/w-{wid}").content == jpg
+    assert minh.get(f"/anh/bia/w-{wid}").status_code == 404 and minh.put(f"/anh/bia?wid={wid}", content=jpg).status_code == 404
+    assert lan.post(f"/warehouses/{wid}/members", json=dict(username="minh", role="thu_kho")).is_success
+    assert minh.get(f"/anh/bia/w-{wid}").content == jpg
+    assert minh.put(f"/warehouses/{wid}/bia", json=dict(bia="tu-msb.jpg")).status_code == 403
+    assert [x["ten"] for x in minh.get(f"/warehouses/{wid}/members").json()] == ["Chị Lan", ""]
+    w = minh.get("/warehouses").json()["list"][0]
+    assert (w["so_ma"], w["thieu"], w["cuoi"]) == (0, 0, None) and w["bia"].startswith("up:")
+    assert lan.put("/ho-so", json=dict(ava="")).json()["ten"] == "Chị Lan" and minh.get("/anh/ava/u-lan").status_code == 404
+    assert lan.delete(f"/warehouses/{wid}").is_success
+    lai = lan.post("/warehouses", json=dict(name="Kho mới")).json()["id"]
+    assert lan.get(f"/anh/bia/w-{lai}").status_code == 404 and lan.get("/warehouses").json()["list"][0]["bia"] == ""
+    assert "max-age" in lan.get("/img/logo.png").headers["cache-control"] and lan.get("/warehouses").headers["cache-control"] == "no-store"
+    print("OK — hồ sơ, avatar, ảnh bìa, phân quyền ảnh, lưu đệm")
+
     from fastapi import FastAPI
     from accounts import portal
 

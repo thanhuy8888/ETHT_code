@@ -708,11 +708,11 @@ def tong_quan(ngay: int = 14):
     with closing(db()) as c:
         k = dict(c.execute("""
             SELECT COUNT(*) AS so_ma,
-                   SUM(i.kind='vattu') AS so_vattu,
-                   SUM(i.kind='ma') AS so_tp,
-                   ROUND(SUM(MAX(COALESCE(t.ton,0),0) * COALESCE(i.gia,0)), 0) AS gia_tri,
-                   SUM(i.kind='vattu' AND COALESCE(t.ton,0) <= 0) AS het,
-                   SUM(i.min_ton > 0 AND COALESCE(t.ton,0) > 0 AND COALESCE(t.ton,0) < i.min_ton) AS sap_het
+                   COALESCE(SUM(i.kind='vattu'), 0) AS so_vattu,
+                   COALESCE(SUM(i.kind='ma'), 0) AS so_tp,
+                   COALESCE(ROUND(SUM(MAX(COALESCE(t.ton,0),0) * COALESCE(i.gia,0)), 0), 0) AS gia_tri,
+                   COALESCE(SUM(i.kind='vattu' AND COALESCE(t.ton,0) <= 0), 0) AS het,
+                   COALESCE(SUM(i.min_ton > 0 AND COALESCE(t.ton,0) > 0 AND COALESCE(t.ton,0) < i.min_ton), 0) AS sap_het
               FROM items i LEFT JOIN ton t ON t.item=i.code WHERE i.active=1""").fetchone())
         k.update(c.execute("""SELECT (SELECT COUNT(DISTINCT parent) FROM bom) AS so_dinh_muc,
                 (SELECT COUNT(*) FROM docs WHERE nhan='Nhập kho') AS so_nhap,
