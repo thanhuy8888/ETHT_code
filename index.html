@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kho ETHT · Điện T.H.T</title>
 <link rel="icon" href="/img/fav.png">
+<link rel="apple-touch-icon" href="/img/icon-180.png">
+<link rel="manifest" href="/img/manifest.webmanifest">
+<meta name="theme-color" content="#10442c">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -265,7 +268,7 @@
   /* tổng quan */
   .tile small { display:block; font-size:12px; color:var(--mut); margin-top:2px }
   .tile[data-go] { cursor:pointer } .tile[data-go]:focus-visible { outline:2px solid var(--acc); outline-offset:2px }
-  .tile[data-go] small::after { content:' · Xem ›'; color:var(--acc); font-weight:600 }
+  .tile[data-go] small::after { content:' · Xem ›'; color:var(--acc); font-weight:600 }
   .tile.t::after { background:var(--teal) } .tile.t b { color:var(--teal) }
   .qas { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:18px }
   .qa { display:flex; align-items:center; gap:12px; padding:14px 16px; border-radius:var(--r); border:1px solid var(--line);
@@ -345,7 +348,51 @@
   #tour-tip h4 { margin:0 0 6px; color:var(--navy); font-size:15px } #tour-tip p { margin:0 0 12px; font-size:13.5px }
   #tour-tip .row { margin:0; justify-content:space-between; align-items:center } #tour-tip .b { height:32px; padding:0 14px }
   #vc-chuyen table, #dh-out table { min-width:820px }
-  @media(max-width:650px){ .vc2 { grid-template-columns:1fr } #help { position:absolute; right:12px; top:14px; margin:0 } }
+  @media(max-width:650px){ .vc2 { grid-template-columns:1fr } }
+  /* tài khoản + tìm nhanh trên thanh đầu trang */
+  .hd-p { display:flex; align-items:center; gap:10px; margin:0 14px 0 auto; flex:none; position:relative; z-index:12 }
+  @media(max-width:1260px){ header { height:auto; flex-wrap:wrap; padding:8px 14px 0!important } .brand { flex:1 1 0; min-width:0 } nav { order:1; width:calc(100% + 28px); min-height:44px; margin:0 -14px!important; padding:0 8px!important; clip-path:none }
+    .hd-p { margin-right:0 } }
+  .hd-p #help { margin:0; position:static }
+  #tim-nut { border:0; background:var(--acc-soft); width:34px; height:34px; border-radius:50%; cursor:pointer; display:grid; place-items:center; color:var(--navy); padding:0 }
+  #tim-nut:hover { background:#d3e8db }
+  .ava { flex:none; width:34px; height:34px; border-radius:50%; display:inline-grid; place-items:center; overflow:hidden; color:#fff;
+         font-weight:700; font-size:12.5px; background-clip:padding-box; line-height:1; background:var(--acc); vertical-align:middle }
+  .ava img { width:100%; height:100%; object-fit:cover; display:block }
+  #tk-nut { border:0; padding:2px; background:none; border-radius:50%; cursor:pointer; display:block } #tk-nut:hover { background:var(--gold) }
+  #tk-nut:focus-visible, #tim-nut:focus-visible, #help:focus-visible { outline:3px solid var(--gold); outline-offset:2px }
+  #tk-menu { position:absolute; right:0; top:calc(100% + 2px); width:250px; background:#fff; border:1px solid var(--line); border-radius:12px;
+             box-shadow:0 14px 44px rgba(10,40,25,.24); padding:8px; z-index:30 }
+  #tk-menu .toi { display:flex; gap:12px; align-items:center; padding:8px 10px 12px; border-bottom:1px solid var(--line); margin-bottom:6px; overflow-wrap:anywhere }
+  #tk-menu .toi .ava { width:42px; height:42px; font-size:15px } #tk-menu small { display:block; color:var(--mut) }
+  #tk-menu a, #tk-menu button { display:block; width:100%; text-align:left; padding:9px 10px; border:0; background:none; border-radius:8px; font:inherit;
+             color:var(--ink); text-decoration:none; cursor:pointer } #tk-menu a:hover, #tk-menu button:hover { background:var(--acc-soft) }
+  @media(min-width:901px) and (max-width:1620px){ header { gap:10px; padding-left:18px } nav { padding:0 30px; margin-left:0 } nav button { padding:0 7px } }
+  @media(min-width:1501px) and (max-width:1620px){ nav button { padding:0 10px; font-size:13px } }
+  @media(min-width:1261px) and (max-width:1300px){ nav button { padding:0 6px; font-size:12.5px } }
+  @media(min-width:901px) and (max-width:1260px){ nav { justify-content:space-between } nav button { height:44px } }
+  /* ô chọn mã có tìm kiếm: bấm vào ô thì mở #tim thay cho danh sách của trình duyệt */
+  select.tim { pointer-events:none } label:has(> select.tim), div:has(> select.tim), td:has(> select.tim) { cursor:pointer }
+  #tim { position:fixed; inset:0; z-index:45 } #tim.giua { background:rgba(8,28,18,.5) }
+  .tim-hop { position:absolute; background:#fff; border:1px solid var(--line); border-radius:12px; box-shadow:0 18px 60px rgba(10,40,25,.3);
+             display:flex; flex-direction:column; overflow:hidden }
+  .giua .tim-hop { left:50%; transform:translateX(-50%); top:min(110px,12vh); width:min(620px,calc(100vw - 24px)); max-height:min(560px,76vh) }
+  .tim-hop input { margin:10px 10px 8px; height:42px; font-size:16px; flex:none }
+  .tim-hop ul { list-style:none; margin:0; padding:0 6px 6px; overflow:auto; overscroll-behavior:contain }
+  .tim-hop li { padding:8px 10px; border-radius:8px; cursor:pointer; display:flex; gap:12px; justify-content:space-between; align-items:center }
+  .tim-hop li b { font-weight:500; display:block; line-height:1.35 } .tim-hop li small { color:var(--mut); font-size:12px; overflow-wrap:anywhere }
+  .tim-hop li span:last-child { flex:none; color:var(--mut); font-size:12.5px; font-variant-numeric:tabular-nums } .tim-hop li span.het { color:var(--bad) }
+  .tim-hop li[aria-selected=true] { background:var(--acc-soft) } .tim-hop li.dang b { font-weight:700; color:var(--acc) }
+  .tim-hop p { margin:0; padding:9px 16px; border-top:1px solid var(--line); font-size:12.5px; color:var(--mut); flex:none }
+  .tim-hop p a, .trong a { color:var(--acc); font-weight:600; cursor:pointer }
+  @media(max-width:650px){ #tim { background:rgba(8,28,18,.5) } .tim-hop, .giua .tim-hop { left:10px!important; right:10px; top:10px!important; bottom:auto!important; width:auto!important; max-height:62dvh!important; transform:none } }
+  @media(max-width:650px){ #noel-band .giua { padding:8px 46px 0 14px!important; gap:10px!important; font-size:13px; line-height:1.3 } #noel-band .giua button { flex:none; white-space:nowrap } }
+  /* chưa có dữ liệu */
+  .trong { text-align:center; padding:26px 16px 18px } .trong h3 { font-size:17px; margin:0 0 6px } .trong p { margin:0 auto 18px; max-width:520px; color:var(--mut) }
+  .trong .row { justify-content:center; margin:0 }
+  #cd-card.chua > :not(.card-h):not(#cd-trong) { display:none } #cd-card:not(.chua) > #cd-trong { display:none }
+  @media(min-width:1200px){ .tiles { grid-template-columns:repeat(6,1fr) } #tq-tiles .tile { padding:16px 14px 16px 18px } #tq-tiles .tile b { font-size:clamp(20px,1.75vw,26px); white-space:nowrap } }
+  @media(min-width:651px) and (max-width:1199px){ .tiles { grid-template-columns:repeat(3,1fr) } }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation:none !important; transition:none !important }
   }
@@ -420,7 +467,12 @@
   <div class="brand"><a href="/" class="logo" title="Danh sách kho"><img src="/img/logo.png" alt="ETHT"></a>
     <h1><span id="warehouse">ETHT</span><small><a href="/">‹ Danh sách kho</a></small></h1></div>
   <nav id="nav"></nav>
-  <button id="help" title="Hướng dẫn sử dụng" aria-label="Hướng dẫn sử dụng" onclick="tour(0)">?</button>
+  <div class="hd-p">
+    <button id="tim-nut" title="Tìm nhanh (Ctrl + K)" aria-label="Tìm nhanh" onclick="timNhanh()"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
+    <button id="help" title="Hướng dẫn sử dụng" aria-label="Hướng dẫn sử dụng" onclick="tour(0)">?</button>
+    <button id="tk-nut" title="Tài khoản" aria-label="Tài khoản" aria-haspopup="true" aria-expanded="false" onclick="tkMenu()"><span class="ava"></span></button>
+    <div id="tk-menu" hidden></div>
+  </div>
 </header>
 <main>
 <div id="hero"><h2></h2><p></p></div>
@@ -455,14 +507,18 @@
 
 
 <section id="s-che">
-  <div class="card">
+  <div class="card" id="cd-card">
     <div class="card-h"><div><h2>Bảng chế</h2></div></div>
+    <div class="trong" id="cd-trong"><h3>Chưa có mã nào chế được</h3>
+      <p>Bảng chế cần ít nhất hai thành phẩm đã có định mức. Khai từng mã, hoặc nạp một lần bằng file Excel.</p>
+      <div class="row"><button class="b" onclick="go('xl')">Nạp từ Excel</button><button class="b g" onclick="go('dm')">Khai định mức</button>
+        <button class="b g ql" onclick="moThemMa()">Thêm mã mới</button></div></div>
     <div class="pair">
       <div class="side goc"><span class="tag">Hàng gốc · tháo ra</span>
-        <label>Mã<select id="cd-goc" onchange="cheDoi()"></select></label>
+        <label>Mã<select class="tim" id="cd-goc" onchange="cheDoi()"></select></label>
         <label>Số bộ<input id="cd-slgoc" type="number" value="1" min="0.0001" step="any" oninput="cheDoi()"></label></div>
       <div class="side dich"><span class="tag">Hàng cần chế</span>
-        <label>Mã<select id="cd-dich" onchange="cheDoi()"></select></label>
+        <label>Mã<select class="tim" id="cd-dich" onchange="cheDoi()"></select></label>
         <label>Số bộ<input id="cd-sldich" type="number" value="1" min="0.0001" step="any" oninput="cheDoi()"></label>
         <button class="b g" id="add-product" onclick="addProduct()">+ Thêm thành phẩm</button></div>
     </div>
@@ -521,7 +577,7 @@
   <div class="io2 ghi">
     <div class="io nhap"><div class="io-h">↓ Nhập kho</div>
       <div class="form">
-        <label class="full">Hàng<select id="nhap-item"></select></label>
+        <label class="full">Hàng<select class="tim" id="nhap-item"></select></label>
         <label>Số lượng<input id="nhap-sl" type="number" value="1" min="0.0001" step="any"></label>
         <label>Bên giao<input id="nhap-ben" maxlength="200"></label>
         <label>Mã đơn hàng<input id="nhap-order" maxlength="100"></label>
@@ -530,7 +586,7 @@
       </div><div id="nhap-out"></div></div>
     <div class="io xuat"><div class="io-h">↑ Xuất kho</div>
       <div class="form">
-        <label class="full">Hàng<select id="xuat-item"></select></label>
+        <label class="full">Hàng<select class="tim" id="xuat-item"></select></label>
         <label>Số lượng<input id="xuat-sl" type="number" value="1" min="0.0001" step="any"></label>
         <label>Bên nhận<input id="xuat-ben" maxlength="200"></label>
         <label>Mã đơn hàng<input id="xuat-order" maxlength="100"></label>
@@ -583,12 +639,12 @@
   <div class="card">
     <h2>Định mức của mã</h2>
     <div class="row">
-      <div><label>Mã</label><select id="dm-ma" onchange="dmLoad()"></select></div>
+      <div><label>Mã</label><select class="tim" id="dm-ma" onchange="dmLoad()"></select></div>
     </div>
     <div id="dm-out"></div>
     <h3>Thêm dòng định mức</h3>
     <div class="row">
-      <div><label>Thành phần (vật tư hoặc mã khác)</label><select id="dm-child"></select></div>
+      <div><label>Thành phần (vật tư hoặc mã khác)</label><select class="tim" id="dm-child"></select></div>
       <div><label>Định mức</label><input id="dm-qty" type="number" value="1" min="0.0001" step="any" style="width:100px"></div>
       <button class="b" onclick="dmAdd()">Thêm</button>
     </div>
@@ -732,6 +788,7 @@
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const bo = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();      // bỏ dấu để tìm
 const num = n => (Math.round(n * 1e6) / 1e6).toLocaleString('vi-VN');
 const gio = s => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(2, 4)} ${s.slice(11, 16)}` : '';
 
@@ -797,6 +854,8 @@ function tblVT(rows, showTon = true) {
 const TABS = [['tq','Tổng quan'],['don','Đơn hàng'],['kho','Nhập xuất & tồn kho'],['che','Bảng chế'],['dm','Định mức'],['xl','Excel & kiểm kê'],['vc','Vận chuyển'],['ck','Chuyển kho'],['nd','Người dùng']];
 $('#nav').innerHTML = TABS.map(([k,t],i) =>
   `<button data-k="${k}" class="${i?'':'on'}" onclick="go('${k}')">${t}</button>`).join('');
+let TOI = {role: 'chu'};
+const biaKho = v => v.startsWith('up:') ? `/anh/bia/w-${base.split('/')[2]}?v=${v.slice(3)}` : '/img/' + v;
 // ảnh đầu trang: ảnh thật trên dientht.vn
 const HERO = {
   tq: ['cong-trinh', 'Tổng quan kho', 'Tồn kho, phiếu và đơn hàng trong ngày'],
@@ -811,7 +870,7 @@ const HERO = {
 };
 function go(k, tuTour) {
   const [anh, ten, mo_ta] = HERO[k] || HERO.tq, h = $('#hero');
-  h.style.setProperty('--anh', `url(/img/${anh}.jpg)`);
+  h.style.setProperty('--anh', `url("${k === 'tq' && TOI.bia_kho ? biaKho(TOI.bia_kho) : `/img/${anh}.jpg`}")`);
   h.querySelector('h2').textContent = ten; h.querySelector('p').textContent = mo_ta;
   if (!tuTour && typeof tourI !== 'undefined' && tourI >= 0) tour(-1);
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
@@ -845,6 +904,7 @@ async function load() {
   const products = ITEMS.filter(i => i.co_bom);
   for (const sel of document.querySelectorAll('#tong-rows select')) setOpts(sel, products);
   if (!$('#tong-rows').children.length && products.length) tongAdd();
+  $('#cd-card').classList.toggle('chua', products.length < 2);
   setOpts($('#cd-goc'), products);
   setOpts($('#cd-dich'), products);
   document.querySelectorAll('.extra-product select').forEach(sel=>setOpts(sel, products));
@@ -872,7 +932,7 @@ function addProduct(){
   const button=$('#add-product');
   const row=document.createElement('div');
   row.className='extra-product';
-  row.innerHTML='<select aria-label="Mã thành phẩm"></select><input aria-label="Số bộ" type="number" min="0.0001" step="any" value="1"><button class="b g" aria-label="Xóa dòng">×</button>';
+  row.innerHTML='<select class="tim" aria-label="Mã thành phẩm"></select><input aria-label="Số bộ" type="number" min="0.0001" step="any" value="1"><button class="b g" aria-label="Xóa dòng">×</button>';
   const sel=row.querySelector('select');
   const used=Array.from(document.querySelectorAll('.pair select'),el=>el.value);
   setOpts(sel,ITEMS.filter(i=>i.co_bom));
@@ -880,7 +940,7 @@ function addProduct(){
   row.oninput=()=>cheDoi();
   row.querySelector('button').onclick=()=>{row.remove();button.hidden=false;cheDoi()};
   button.before(row);
-  button.hidden=document.querySelectorAll('.extra-product').length>=3;
+  button.hidden=document.querySelectorAll('.extra-product').length>=30;
   cheDoi();
 }
 async function cheDoi(ghi) {
@@ -932,6 +992,7 @@ function cheBody() {
 async function goiY() {
   const out = $('#cd-goiy'), b = cheBody(), dich = [b.dich, ...b.them.map(x => x.ma)];
   if (!(b.goc && b.sl_goc > 0)) { out.innerHTML = errHtml('Chọn hàng gốc và số bộ trước.'); return; }
+  if (dich.length > 4) { out.innerHTML = errHtml('Gợi ý chỉ tính được tối đa 4 mã cần chế. Bớt mã, hoặc nhập số bộ tay rồi bấm Ghi phiếu chế.'); return; }
   out.innerHTML = '<p class="mut">Đang tính…</p>';
   try {
     const d = await api('/che-goi-y', {method: 'POST', body: JSON.stringify({goc: b.goc, sl_goc: b.sl_goc, dich})});
@@ -989,7 +1050,7 @@ async function orderNote(write) {
 function tongAdd() {
   const ma = ITEMS.filter(i => i.co_bom);
   const tr = document.createElement('tr');
-  tr.innerHTML = `<td><select style="width:100%">${opts(ma)}</select></td>
+  tr.innerHTML = `<td><select class="tim" aria-label="Mã thành phẩm" style="width:100%">${opts(ma)}</select></td>
     <td><input type="number" value="1" min="0.0001" step="any" style="width:90px"></td>
     <td><button class="x" onclick="this.closest('tr').remove()">✕</button></td>`;
   $('#tong-rows').append(tr);
@@ -1018,6 +1079,7 @@ async function tong() {
 
 // ---------- kho: tồn kho + tạo phiếu
 async function khoLoad() { ITEMS = await api('/items'); tkDraw(); }
+function moThemMa() { go('kho'); const d = $('#s-kho details.ql'); d.open = true; d.scrollIntoView({behavior: 'smooth', block: 'center'}); $('#it-code').focus({preventScroll: true}); }
 async function xemTon(loai) {
   go('kho'); $('#tk-q').value = ''; $('#tk-loai').value = loai;
   await khoLoad(); tkDraw(0);
@@ -1030,11 +1092,11 @@ async function xemPhieu(ngay) {
 let tkPage = 0, maChon = '', ctReq = 0;
 function tkDraw(page) {
   if (page !== undefined) tkPage = page;
-  const q = $('#tk-q').value.trim().toLowerCase(), loai = $('#tk-loai').value;
+  const q = bo($('#tk-q').value.trim()), loai = $('#tk-loai').value;
   const LOC = {canh: canhBao, sap: i => i.min_ton > 0 && i.ton > 0 && i.ton < i.min_ton, het: i => i.kind === 'vattu' && i.ton <= 0,
                gia: i => i.ton > 0 && i.gia > 0};
   const rows = ITEMS.filter(i => (!loai || (LOC[loai] ? LOC[loai](i) : i.kind === loai)) &&
-      [i.code, i.name, i.vi_tri].join(' ').toLowerCase().includes(q))
+      bo([i.code, i.name, i.vi_tri].join(' ')).includes(q))
     .sort(loai === 'gia' ? (a, b) => b.ton * b.gia - a.ton * a.gia : (a, b) => (a.kind === 'ma' ? 0 : 1) - (b.kind === 'ma' ? 0 : 1));
   const group = paginate(rows, tkPage, $('#tk-pages'), n => tkDraw(n));
   const t = $('#tk-table');
@@ -1379,14 +1441,13 @@ function countUp(el, v, fmt = num) {
 let tqTonPage = 0;
 function tqTon(page) {
   if (page !== undefined) tqTonPage = page;
-  const bo = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
   const q = bo($('#tq-ton-q').value.trim());
   const rows = ITEMS.filter(i => bo(i.code + ' ' + i.name).includes(q));
   $('#tq-ton-n').textContent = q ? `${rows.length} / ${ITEMS.length} mã` : `${ITEMS.length} mã`;
   const group = paginate(rows, tqTonPage, $('#tq-ton-pages'), n => tqTon(n));
-  $('#tq-ton').innerHTML = !group.length ? '<p class="mut">Không tìm thấy mã nào.</p>' :
+  $('#tq-ton').innerHTML = !group.length ? ITEMS.length ? '<p class="mut">Không tìm thấy mã nào.</p>' : '<div class="trong"><h3>Kho chưa có mã hàng nào</h3><p>Nạp danh mục từ file Excel hoặc khai từng mã để bắt đầu.</p><div class="row"><button class="b" onclick="go(\'xl\')">Nạp từ Excel</button><button class="b g ql" onclick="moThemMa()">Thêm mã mới</button></div></div>' :
     '<table><thead><tr><th>Tên sản phẩm</th><th>Mã hiệu</th><th>Đơn vị tính</th><th class="n">Số lượng tồn</th></tr></thead><tbody>' +
-    group.map(r => `<tr><td>${esc(r.name)}</td><td class="c">${esc(r.code)}</td><td>${esc(r.uom)}</td>
+    group.map(r => `<tr class="pick" data-code="${esc(r.code)}" onclick="xemMa(this.dataset.code)"><td>${esc(r.name)}</td><td class="c">${esc(r.code)}</td><td>${esc(r.uom)}</td>
       <td class="n"><b>${num(r.ton)}</b></td></tr>`).join('') + '</tbody></table>';
 }
 async function tqLoad() {
@@ -1477,12 +1538,110 @@ document.addEventListener('keydown', e => {
   e.preventDefault(); go('kho'); $('#tk-q').focus();
 });
 
+// ---------- hộp tìm: dùng chung cho ô chọn mã và tìm nhanh
+let timDong = null;
+function moTim({neo, ds, chon, cu, goi, chan}) {
+  timDong?.();
+  const h = document.createElement('div'); h.id = 'tim'; if (!neo) h.className = 'giua';
+  h.innerHTML = `<div class="tim-hop" role="dialog" aria-label="${esc(goi)}"><input type="search" name="tim-ma" role="combobox" aria-expanded="true" aria-controls="tim-ds"
+    autocomplete="off" spellcheck="false" placeholder="${esc(goi)}"><ul id="tim-ds" role="listbox"></ul>${chan ? `<p>${chan}</p>` : ''}</div>`;
+  document.body.append(h);
+  const hop = h.firstChild, o = hop.querySelector('input'), ul = hop.querySelector('ul');
+  if (neo) {
+    const r = neo.getBoundingClientRect(), w = Math.min(Math.max(r.width, 420), innerWidth - 24), duoi = innerHeight - r.bottom;
+    hop.style.cssText = `left:${Math.max(12, Math.min(r.left, innerWidth - w - 12))}px;width:${w}px;` +
+      (duoi > 300 || duoi > r.top ? `top:${r.bottom + 4}px;max-height:${Math.min(420, duoi - 16)}px` : `bottom:${innerHeight - r.top + 4}px;max-height:${Math.min(420, r.top - 16)}px`);
+  }
+  let loc = [], i = 0;
+  const danhDau = () => { [...ul.children].forEach((li, n) => li.ariaSelected = n === i); ul.children[i]?.scrollIntoView({block: 'nearest'});
+    loc.length ? o.setAttribute('aria-activedescendant', 'tim-' + i) : o.removeAttribute('aria-activedescendant'); };
+  const ve = () => {
+    const tu = bo(o.value).split(/\s+/).filter(Boolean), het = ds(o.value.trim());
+    const khop = tu.length ? het.filter(d => { const t = bo(d.t + ' ' + (d.s || '')); return tu.every(x => t.includes(x)); }) : het;
+    loc = khop.slice(0, 80);
+    i = Math.max(0, tu.length ? 0 : loc.findIndex(d => d.v === cu));
+    ul.innerHTML = loc.map((d, n) => `<li role="option" id="tim-${n}" class="${cu != null && d.v === cu ? 'dang' : ''}"><span><b>${esc(d.t)}</b>${d.s ? `<small>${esc(d.s)}</small>` : ''}</span>
+      <span class="${d.het ? 'het' : ''}">${esc(d.p || '')}</span></li>`).join('') +
+      (loc.length ? khop.length > 80 ? `<div class="mut" style="padding:8px 10px">Còn ${khop.length - 80} mã nữa, gõ thêm để lọc.</div>` : '' : '<div class="mut" style="padding:10px">Không tìm thấy. Thử gõ ít chữ hơn.</div>');
+    danhDau();
+  };
+  const dong = () => { h.remove(); removeEventListener('resize', khiDoi); timDong = null; };
+  const rong = innerWidth, khiDoi = () => innerWidth !== rong && dong();      // bàn phím điện thoại chỉ đổi chiều cao
+  const lay = n => { const d = loc[n]; if (!d) return; dong(); if (neo) neo.focus({preventScroll: true}); chon(d); };
+  o.oninput = ve;
+  o.onkeydown = e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (loc.length) i = (i + (e.key === 'ArrowDown' ? 1 : loc.length - 1)) % loc.length; danhDau(); }
+    else if (e.key === 'Enter') { e.preventDefault(); lay(i); }
+    else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); dong(); neo?.focus({preventScroll: true}); }
+  };
+  ul.onclick = e => { const li = e.target.closest('li'); if (li) lay([...ul.children].indexOf(li)); };
+  h.onclick = e => { if (e.target === h || e.target.closest('p a')) { e.stopPropagation(); dong(); } };
+  addEventListener('resize', khiDoi);
+  timDong = dong;
+  ve(); o.focus({preventScroll: true});
+}
+const dongMa = i => ({v: i.code, t: i.name, s: i.code, p: `tồn ${num(i.ton)} ${i.uom || ''}`, het: i.ton <= 0});
+function moChon(sel) {
+  if (sel.disabled) return;
+  const theo = new Map(ITEMS.map(i => [i.code, i])), ds = [...sel.options].map(o => theo.has(o.value) ? dongMa(theo.get(o.value)) : {v: o.value, t: o.text});
+  const thieu = sel.closest('#s-che') ? ITEMS.filter(i => i.kind === 'ma' && !i.co_bom).length : 0;
+  moTim({neo: sel, ds: () => ds, cu: sel.value, goi: 'Gõ tên hoặc mã hàng…',
+    chan: thieu ? `${thieu} thành phẩm chưa có định mức nên không hiện ở đây. <a onclick="go('dm')">Khai định mức</a>` : '',
+    chon: d => { if (sel.value === d.v) return; sel.value = d.v; for (const t of ['input', 'change']) sel.dispatchEvent(new Event(t, {bubbles: true})); }});
+}
+// ô select.tim không nhận chuột (pointer-events:none) nên cú bấm rơi vào thẻ bao ngoài; tìm đúng ô nằm dưới con trỏ
+document.addEventListener('click', e => {
+  if (!e.clientX && !e.clientY) return;
+  const sel = [...e.target.querySelectorAll?.(':scope > select.tim') ?? []].find(s => { const r = s.getBoundingClientRect();
+    return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
+  if (sel) { e.preventDefault(); moChon(sel); }
+});
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); return timNhanh(); }
+  if (e.ctrlKey || e.metaKey || e.altKey || !e.target.matches?.('select.tim')) return;
+  if (['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key) || e.key.length === 1) { e.preventDefault(); moChon(e.target); }
+});
+async function timNhanh() {
+  if (!ITEMS.length) await load().catch(() => {});
+  const ghi = TOI.role !== 'xem';
+  const lenh = [...TABS.map(([k, t]) => ({t, p: 'Mở trang', f: () => go(k)})),
+    ...(ghi ? [{t: 'Ghi phiếu nhập kho', p: 'Thao tác', f: () => moPhieu('nhap')}, {t: 'Ghi phiếu xuất kho', p: 'Thao tác', f: () => moPhieu('xuat')}] : []),
+    ...(QUAN_LY() ? [{t: 'Thêm mã mới', p: 'Thao tác', f: moThemMa}] : []),
+    {t: 'Danh sách kho', p: 'Mở trang', f: () => location.href = '/'}];
+  moTim({goi: 'Tìm mã hàng, tên hàng hoặc trang…', chon: d => d.f(),
+    ds: q => q ? [...lenh, ...ITEMS.map(i => ({...dongMa(i), f: () => xemMa(i.code)}))] : lenh});
+}
+async function xemMa(code) {
+  go('kho'); $('#tk-q').value = code; $('#tk-loai').value = ''; maChon = code;
+  await khoLoad(); tkDraw(0);
+  $('#tk-table').scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+
+// ---------- avatar + menu tài khoản
+function avaHtml(user, ten, ava) {
+  const mau = ['#17663f', '#0d7490', '#a85a07', '#6d33c7', '#b3412f', '#3b5b8c'], dau = (ten || user).trim().split(/\s+/);
+  const chu = dau.length > 1 ? dau[0][0] + dau.at(-1)[0] : dau[0].slice(0, 2);
+  return `<span class="ava" aria-hidden="true" style="background:${mau[[...user].reduce((a, c) => a + c.charCodeAt(0), 0) % mau.length]}">${ava
+    ? `<img alt="" src="${ava.startsWith('up:') ? `/anh/ava/${encodeURIComponent('u-' + user)}?v=${encodeURIComponent(ava.slice(3))}` : `/img/ava/${encodeURIComponent(ava)}.svg`}">` : esc(chu.toUpperCase())}</span>`;
+}
+function tkMenu(mo = $('#tk-menu').hidden) {
+  const m = $('#tk-menu');
+  m.hidden = !mo; $('#tk-nut').ariaExpanded = mo;
+  if (mo) m.innerHTML = `<div class="toi">${avaHtml(TOI.user || '?', TOI.ten, TOI.ava)}<div><b>${esc(TOI.ten || TOI.user)}</b><small>${esc(TOI.ten_vai_tro || '')} · @${esc(TOI.user)}</small></div></div>
+    ${TOI.demo ? '' : `<a href="/#ho-so">Sửa hồ sơ, ảnh đại diện</a><button onclick="go('nd');$('#pw-old').focus({preventScroll:true})">Đổi mật khẩu</button>`}
+    <a href="/">Danh sách kho</a><button onclick="dangXuat()">Đăng xuất</button>`;
+}
+async function dangXuat() { await fetch('/logout', {method: 'POST'}); location.replace('/login'); }
+document.addEventListener('click', e => { if (!$('#tk-menu').hidden && (!e.target.closest('.hd-p') || e.target.closest('#tk-menu a, #tk-menu button'))) tkMenu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#tk-menu').hidden) { tkMenu(false); $('#tk-nut').focus(); } });
+
 // ---------- vai trò người đang đăng nhập
 const WID = base.split('/')[2];
-let TOI = {role: 'chu'};
 const QUAN_LY = () => ['chu', 'quan_ly'].includes(TOI.role);
 const toiSan = api('/toi').then(d => {
   TOI = d;
+  $('#tk-nut').innerHTML = avaHtml(d.user, d.ten, d.ava);
+  if (d.bia_kho && $('#s-tq').classList.contains('on')) $('#hero').style.setProperty('--anh', `url("${biaKho(d.bia_kho)}")`);
   document.body.classList.toggle('ro', d.role === 'xem');
   document.body.classList.toggle('tk', d.role === 'thu_kho');
   if (d.role === 'xem') $('#ro-banner').innerHTML = `<div class="banner">Bạn đang dùng kho với vai trò <b>Chỉ xem</b>: xem và tính thử được, không ghi phiếu.</div>`;
@@ -1548,7 +1707,7 @@ async function ncTaoDon() {
 }
 function donDong() {
   const tr = document.createElement('tr');
-  tr.innerHTML = `<td><select style="width:100%" aria-label="Mặt hàng">${opts(ITEMS)}</select></td>
+  tr.innerHTML = `<td><select class="tim" style="width:100%" aria-label="Mặt hàng">${opts(ITEMS)}</select></td>
     <td class="n"><input type="number" value="1" min="0.0001" step="any" style="width:100px" aria-label="Số lượng"></td>
     <td><button class="x" onclick="this.closest('tr').remove()">✕</button></td>`;
   $('#don-dong').append(tr);
@@ -1623,7 +1782,7 @@ async function ckLoad() {
   const cu = $('#ck-item')?.value;
   $('#ck-form').innerHTML = !den.length ? `<div class="msg">Bạn chưa có kho thứ hai để chuyển sang. <a href="/">Tạo hoặc tham gia kho khác</a> ở trang chọn kho.</div>` :
     `<div class="form"><label class="full">Kho nhận<select id="ck-den">${den.map(k => `<option value="${k.id}">${esc(k.name)}</option>`).join('')}</select></label>
-      <label class="full">Hàng<select id="ck-item" onchange="ckTon()">${ITEMS.map(i => `<option value="${esc(i.code)}">${esc(i.code)} — ${esc(i.name)} (tồn ${num(i.ton)} ${esc(i.uom)})</option>`).join('')}</select></label>
+      <label class="full">Hàng<select class="tim" id="ck-item" onchange="ckTon()">${ITEMS.map(i => `<option value="${esc(i.code)}">${esc(i.code)} — ${esc(i.name)} (tồn ${num(i.ton)} ${esc(i.uom)})</option>`).join('')}</select></label>
       <label>Số lượng<input id="ck-sl" type="number" value="1" min="0.0001" step="any"></label>
       <label>Ghi chú<input id="ck-note" maxlength="500"></label>
       <button class="b full" id="ck-btn" onclick="ckChuyen()">Chuyển kho</button></div>`;
@@ -1799,9 +1958,9 @@ async function ndLoad() {
   try { ds = await fetch(`/warehouses/${WID}/members`).then(r => r.ok ? r.json() : Promise.reject('Không tải được danh sách')); }
   catch (e) { $('#nd-list').innerHTML = errHtml(e); return; }
   $('#nd-n').textContent = ds.length + ' người';
-  $('#nd-list').innerHTML = `<table><thead><tr><th>Tên đăng nhập</th><th>Vai trò</th><th>Ngày thêm</th><th></th></tr></thead><tbody>` +
+  $('#nd-list').innerHTML = `<table><thead><tr><th>Người dùng</th><th>Vai trò</th><th>Ngày thêm</th><th></th></tr></thead><tbody>` +
     ds.map(m => { const doi = QUAN_LY() && m.role !== 'chu' && !TOI.demo;
-      return `<tr><td><b>${esc(m.user)}</b>${m.user === TOI.user ? ' <span class="mut">(bạn)</span>' : ''}</td>
+      return `<tr><td><div style="display:flex;gap:10px;align-items:center">${avaHtml(m.user, m.ten, m.ava)}<div><b>${esc(m.ten || m.user)}</b>${m.user === TOI.user ? ' <span class="mut">(bạn)</span>' : ''}${m.ten ? `<span class="c">${esc(m.user)}</span>` : ''}</div></div></td>
       <td>${doi ? `<select aria-label="Vai trò của ${esc(m.user)}" data-u="${esc(m.user)}" onchange="ndRole(this)">${[['quan_ly', 'Quản lý'], ['thu_kho', 'Thủ kho'], ['xem', 'Chỉ xem']].map(([k, t]) =>
         `<option value="${k}" ${k === m.role ? 'selected' : ''}>${t}</option>`).join('')}</select>` : `<span class="pill ${m.role === 'chu' ? 'v' : ''}">${esc(m.ten_vai_tro)}</span>`}</td>
       <td class="mut">${m.added ? gio(m.added) : '—'}</td>
@@ -1870,7 +2029,7 @@ let SO_NGUOI = 1;
 const nguoiSan = fetch(`/warehouses/${WID}/members`).then(r => r.ok ? r.json() : []).then(d => { SO_NGUOI = d.length || 1; }).catch(() => {});
 function batDau(k) {
   const buoc = [
-    [k.so_ma > 0, 'Khai báo danh mục', 'Thêm mã vật tư, thành phẩm', () => { go('kho'); $('#s-kho .ql summary')?.click(); }],
+    [k.so_ma > 0, 'Khai báo danh mục', 'Thêm mã vật tư, thành phẩm', () => moThemMa()],
     [k.so_dinh_muc > 0, 'Lập định mức', 'Thành phẩm gồm vật tư nào', () => go('dm')],
     [k.so_nhap > 0, 'Nhập kho đầu kỳ', 'Ghi phiếu nhập hoặc nạp Excel', () => moPhieu('nhap')],
     [k.so_xuat > 0, 'Xuất kho theo đơn', 'Trừ vật tư theo định mức', () => moPhieu('xuat')],
@@ -1897,6 +2056,7 @@ const TOUR = [
   ['vc', '#vc-cho', 'Gom đơn đi giao', 'Phiếu xuất được gom theo mã đơn hàng. Tích chọn đơn rồi điền xe, tài xế, tuyến để tạo chuyến.'],
   ['vc', '#vc-chuyen', 'Theo dõi chuyến', 'Đổi trạng thái Chờ giao → Đang giao → Đã giao; phiếu và đơn đổi theo. In biên bản giao hàng có chỗ ký nhận.'],
   ['nd', '#nd-list', 'Người dùng & phân quyền', 'Chủ kho, quản lý thêm nhân viên với vai trò Thủ kho hoặc Chỉ xem. Ai cũng tự đổi được mật khẩu.'],
+  ['nd', '#tim-nut', 'Tìm nhanh', 'Bấm vào đây hoặc nhấn Ctrl + K để tới ngay một mã hàng hay một trang.'],
   ['nd', '#help', 'Xem lại bất cứ lúc nào', 'Bấm nút ? này để mở lại hướng dẫn.']];
 let tourI = -1;
 function tour(i, dir = 1) {

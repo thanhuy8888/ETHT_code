@@ -1,4 +1,4 @@
-"""Sao lưu mỗi ngày: tài khoản + mọi kho vào một file zip. Chạy tay: python backup.py"""
+"""Sao lưu mỗi ngày: tài khoản + mọi kho + ảnh tải lên vào một file zip. Chạy tay: python backup.py"""
 import logging
 import os
 import shutil
@@ -40,7 +40,7 @@ def sao_luu(db_path):
             # Khoá ghi mọi file cùng lúc: chuyển kho ghi hai file, chụp lệch nhau là lệch tồn.
             nguon = {so.name: khoa(so)}
             ten = {r[0] for r in nguon[so.name].execute("SELECT file FROM warehouses")}
-            for t in sorted(ten | ({goc.name} if goc.exists() else set())):
+            for t in sorted(ten | {t for t in (goc.name, "anh.db") if (goc.parent / t).exists()}):
                 if (goc.parent / t).exists():
                     nguon[t] = khoa(goc.parent / t)
                 else:

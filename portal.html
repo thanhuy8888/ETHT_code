@@ -4,6 +4,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ETHT · Quản lý kho</title>
 <link rel="icon" href="/img/fav.png">
+<link rel="apple-touch-icon" href="/img/icon-180.png">
+<link rel="manifest" href="/img/manifest.webmanifest">
+<meta name="theme-color" content="#10442c">
+<meta name="description" content="Nhập xuất, chế tủ điện theo định mức, đơn hàng và vận chuyển trên một trang.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Kho ETHT · Quản lý kho vật tư &amp; thành phẩm">
+<meta property="og:description" content="Nhập xuất, chế tủ điện theo định mức, đơn hàng và vận chuyển trên một trang.">
+<meta property="og:url" content="https://khoetht.vercel.app/">
+<meta property="og:image" content="https://khoetht.vercel.app/img/bia-chia-se.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}
@@ -32,18 +42,46 @@ header button{background:#f6d167;color:#10442c}header button:hover{background:#f
 a{color:#17663f;font-weight:600;text-decoration:none}
 p,small{color:#596e64}form p{text-align:center;margin-top:24px}
 #list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin:22px 0}
-#list a,#create{background:white;padding:24px;border-radius:14px;border:1px solid #dce7e0;overflow-wrap:anywhere}
-#list a{font-size:19px;font-weight:700;padding:0;overflow:hidden;box-shadow:0 4px 16px #10442c10;transition:transform .15s}
-#list a:hover{border-color:#17663f;transform:translateY(-2px)}
-#list a:before{content:"";display:block;height:130px;background:linear-gradient(0deg,#10442c55,#0000),url(/img/tu-trung-the.jpg) center/cover;border-bottom:4px solid #f6d167}
-#list a:nth-child(3n+2):before{background-image:linear-gradient(0deg,#10442c55,#0000),url(/img/dien-mat-troi.jpg)}
-#list a:nth-child(3n):before{background-image:linear-gradient(0deg,#10442c55,#0000),url(/img/dong-co.jpg)}
-#list a span{display:block;padding:18px 22px 0}
-#list small{display:block;font-size:13px;margin:10px 22px 20px;color:#17663f}
+#create{background:white;padding:24px;border-radius:14px;border:1px solid #dce7e0}
+.kho{position:relative;background:#fff;border:1px solid #dce7e0;border-radius:14px;overflow:hidden;box-shadow:0 4px 16px #10442c10;transition:transform .15s}
+.kho:hover{border-color:#17663f;transform:translateY(-2px)}
+.kho a{display:block;color:#10442c;overflow-wrap:anywhere}
+.kho a:focus-visible{outline:3px solid #f6d167;outline-offset:-3px}
+.kho .anh{height:130px;background-size:cover;background-position:center;border-bottom:4px solid #f6d167}
+.kho h3{margin:0;padding:16px 20px 0;font-size:19px;line-height:1.3}
+.kho p{margin:3px 20px 0;font-size:13px;min-height:20px}
+.so{display:flex;gap:22px;padding:12px 20px 18px;font-size:13px;color:#596e64;font-weight:400}
+.so b{display:block;font-size:18px;color:#10442c;line-height:1.3;font-variant-numeric:tabular-nums}.so .do b{color:#b3412f}
+.doi{position:absolute;top:10px;right:10px;background:#0b2f1fc4;font-size:12.5px;padding:7px 11px;border-radius:8px}
+.ava{flex:none;border-radius:50%;display:grid;place-items:center;overflow:hidden;color:#fff;font-weight:700;background:#17663f;line-height:1}
+.ava img{width:100%;height:100%;object-fit:cover;display:block}
+#hoso{background:#fff;border:1px solid #dce7e0;border-radius:18px;overflow:hidden;box-shadow:0 4px 16px #10442c10;margin-bottom:34px}
+#hs-bia{height:190px;background-size:cover;background-position:center}
+.hs-d{display:flex;align-items:flex-end;gap:18px;padding:0 24px 20px;margin-top:-44px;flex-wrap:wrap}
+#hs-ava{width:104px;height:104px;font-size:38px;border:5px solid #fff;box-sizing:content-box}
+.hs-d>div:nth-child(2){flex:1 1 200px;min-width:0;overflow-wrap:anywhere}.hs-d h1{margin:0;font-size:25px}.hs-d p{margin:2px 0 0}
+.nhat{background:#e6f2ea;color:#10442c}.nhat:hover{background:#d3e8db}
+dialog{border:0;border-radius:18px;padding:0;width:min(680px,calc(100vw - 24px));max-height:calc(100dvh - 24px);color:inherit;box-shadow:0 30px 90px #0006}
+dialog::backdrop{background:#06180fa8}
+dialog form{padding:0}dialog h2{font-size:21px;margin:0}dialog h3{font-size:14px;margin:22px 0 10px}
+.dg-t{position:relative;height:170px;background-size:cover;background-position:center;margin-bottom:46px}
+.dg-t .ava{position:absolute;left:24px;bottom:-40px;width:80px;height:80px;font-size:30px;border:4px solid #fff;box-sizing:content-box}
+.dg-b{padding:0 24px 8px}.dg-b label{margin:14px 0 0}
+.dg-c{position:sticky;bottom:0;background:#fff;border-top:1px solid #dce7e0;padding:14px 24px;display:flex;justify-content:flex-end;align-items:center;gap:10px}
+.dg-c output{margin:0 auto 0 0;font-size:14px}
+.luoi{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:10px}.luoi.r{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+.luoi button{padding:0;border:3px solid transparent;background:none;border-radius:50%;aspect-ratio:1;overflow:hidden;font-size:22px;outline-offset:2px}
+.luoi.r button{border-radius:12px;aspect-ratio:2.4;background-size:cover;background-position:center}
+.luoi button[aria-pressed=true]{border-color:#17663f;box-shadow:0 0 0 2px #f6d167}
+.luoi .ava{width:100%;height:100%}
+.tai{display:inline-block;margin:12px 0 0!important;padding:9px 14px;border-radius:9px;background:#e6f2ea;cursor:pointer}.tai:hover{background:#d3e8db}
+.tai:focus-within{outline:3px solid #f6d167}.tai input{position:absolute;opacity:0;width:1px;height:1px;padding:0;margin:0}
+.mk{position:relative;display:block}.mk input{padding-right:74px}
+#auth .mk button{position:absolute;right:5px;top:12px;width:auto;margin:0;padding:7px 12px;background:none;color:#17663f;font-size:13px}
 #create{margin-top:20px}#create label{margin:0}#create input[type=checkbox]{width:auto}
 output{display:block;color:#ae371c;margin-top:12px}
 [hidden]{display:none!important}
-@media(max-width:720px){strong span{display:none}.band{padding:0 16px 0 40px}#auth{display:block}aside{padding:24px;min-height:200px}aside h1{font-size:24px;margin-bottom:0}form{padding:24px}main{margin:24px auto}.row>*{flex-grow:1}}
+@media(max-width:720px){strong span{display:none}.band{padding:0 16px 0 40px}#auth{display:block}aside{padding:24px;min-height:200px}aside h1{font-size:24px;margin-bottom:0}form{padding:24px}main{margin:24px auto}#hs-bia{height:120px}.hs-d{padding:0 16px 16px;margin-top:-26px}#hs-ava{width:80px;height:80px;font-size:30px}.row>*{flex-grow:1}}
 </style>
 <header><strong><img src="/img/logo.png" alt="ETHT"><span>Điện T.H.T Việt Nam<small>Quản lý kho vật tư</small></span></strong><div class="band"><span id="identity">Quản lý kho</span><button hidden id="logout">Đăng xuất</button></div></header>
 <main>
@@ -53,16 +91,28 @@ output{display:block;color:#ae371c;margin-top:12px}
 <form id="credentials"><h2 id="title"></h2>
 <p id="demoHint" hidden style="background:#fff5d6;padding:14px;text-align:left;border-radius:8px"></p>
 <label>Tên đăng nhập<input required name="username" pattern="[a-zA-Z0-9_.@\-]{3,80}" title="3–80 ký tự gồm chữ không dấu, số hoặc . _ @ -" autocomplete="username"></label>
-<label>Mật khẩu<input required name="password" type="password" minlength="8" maxlength="128" placeholder="Tối thiểu 8 ký tự"></label>
+<label>Mật khẩu<span class="mk"><input required name="password" type="password" minlength="8" maxlength="128" placeholder="Tối thiểu 8 ký tự"><button type="button" id="hien" aria-pressed="false">Hiện</button></span></label>
 <button id="submitAuth"></button><output role="alert"></output><p><a id="switchAuth"></a></p></form>
 </section>
 <section hidden id="stores">
-<div class="row"><h1>Danh sách kho</h1><button id="add">+ Tạo kho</button></div>
+<div id="hoso"><div id="hs-bia"></div><div class="hs-d"><div class="ava" id="hs-ava"></div>
+<div><h1 id="hs-ten"></h1><p id="hs-phu"></p></div><button id="hs-sua" class="nhat">Sửa hồ sơ</button></div></div>
+<div class="row"><h2>Danh sách kho</h2><button id="add">+ Tạo kho</button></div>
 <p id="temporary" hidden>Bản dùng thử trên Vercel có thể mất tài khoản và dữ liệu khi máy chủ khởi động lại.</p>
 <form hidden id="create"><div class="row"><input required name="name" maxlength="80" placeholder="Tên kho" aria-label="Tên kho"><label><input type="checkbox" name="demo"> Nạp dữ liệu mẫu</label><button>Tạo và mở kho</button></div><output role="alert"></output></form>
 <div id="list"></div>
 </section><output id="error"></output>
 </main>
+<dialog id="dg" aria-labelledby="dg-ten"><form id="trangtri" method="dialog">
+<div class="dg-t" id="dg-xem"><div class="ava" id="dg-ava"></div></div>
+<div class="dg-b"><h2 id="dg-ten" tabindex="-1" autofocus style="outline:none"></h2>
+<div id="dg-nguoi"><label>Tên hiển thị<input name="ten" maxlength="60" autocomplete="name" placeholder="Ví dụ: Nguyễn Văn Nam"></label>
+<h3>Ảnh đại diện</h3><div class="luoi" id="dg-avas"></div>
+<label class="tai">Tải ảnh của bạn<input type="file" accept="image/*" id="tai-ava"></label></div>
+<h3>Ảnh bìa</h3><div class="luoi r" id="dg-bias"></div>
+<label class="tai">Tải ảnh bìa từ máy<input type="file" accept="image/*" id="tai-bia"></label></div>
+<div class="dg-c"><output role="alert" id="dg-loi"></output><button type="button" class="nhat" id="dg-huy">Đóng</button><button id="dg-luu">Lưu</button></div>
+</form></dialog>
 <script>
 const $ = id => document.getElementById(id)
 let signup = location.pathname === '/signup'
@@ -87,37 +137,161 @@ async function start(){
   }
   const data=await response.json()
   $('logout').hidden=$('stores').hidden=false
-  $('identity').textContent=data.username
   $('temporary').hidden=!data.temporary
   if(data.demo) $('temporary').textContent='Kho dùng chung. Mọi người dùng thử đều có thể xem và sửa dữ liệu. Chỉ nhập dữ liệu mẫu.'
   $('create').hidden=!!data.list.length
   if(!data.list.length) $('list').textContent='Bạn chưa có kho. Tạo kho đầu tiên để bắt đầu.'
-  for(const w of data.list){
-    const link=document.createElement('a')
-    link.href='/w/'+w.id+'/'
-    const name=document.createElement('span')
-    name.textContent=w.name
-    if(w.role&&w.role!=='chu'){
-      const role=document.createElement('em')
-      role.textContent=` · ${w.ten_vai_tro} (kho của ${w.owner})`
-      role.style.cssText='font-style:normal;font-size:12px;opacity:.7'
-      name.append(role)
-    }
-    link.append(name)
-    const action=document.createElement('small')
-    action.textContent='Mở kho ›'
-    link.append(action)
-    $('list').append(link)
+  HS={user:data.username,...data.ho_so}
+  veHoSo(data.list)
+  $('hs-sua').hidden=data.demo
+  for(const w of data.list) $('list').append(theKho(w,data.demo))
+  if(location.hash==='#ho-so'&&!data.demo) moTrangTri()
+}
+// ---- avatar & ảnh bìa. Giá trị lưu: '' mặc định | 'm1'…'m8' hoặc tên ảnh có sẵn | 'up:mã' ảnh tự tải
+let HS={}
+const BIA=['bia/mach.svg','bia/cot.svg','bia/solar.svg','bia/tu.svg','cong-trinh.jpg','lap-dat-solar.jpg','tu-dien.jpg','tu-msb.jpg','tu-ats.jpg','tu-metalclad.jpg','tu-dieu-khien.jpg','nang-luong.jpg','tu-trung-the.jpg','dien-mat-troi.jpg','bang-cap-3m.jpg']
+const anhBia=(v,khoa,macDinh)=>v.startsWith('up:')?`/anh/bia/${encodeURIComponent(khoa)}?v=${v.slice(3)}`:'/img/'+(v||macDinh)
+const biaKho=w=>['tu-trung-the.jpg','dien-mat-troi.jpg','bia/tu.svg','bia/cot.svg'][w.id%4]
+const datBia=(el,url)=>el.style.backgroundImage=`url("${url}")`
+function veAva(el,{user,ten,ava},blob){
+  const mau=['#17663f','#0d7490','#a85a07','#6d33c7','#b3412f','#3b5b8c'],dau=(ten||user).trim().split(/\s+/)
+  const chu=dau.length>1?dau[0][0]+dau.at(-1)[0]:dau[0].slice(0,2)
+  el.textContent=chu.toUpperCase()
+  el.style.background=mau[[...user].reduce((a,c)=>a+c.charCodeAt(0),0)%mau.length]
+  if(!ava&&!blob)return
+  const img=new Image()
+  img.alt=''
+  img.onerror=()=>img.remove()
+  img.src=blob||(ava.startsWith('up:')?`/anh/ava/${encodeURIComponent('u-'+user)}?v=${ava.slice(3)}`:`/img/ava/${ava}.svg`)
+  el.textContent=''
+  el.style.background='none'
+  el.append(img)
+}
+function veHoSo(ds){
+  veAva($('hs-ava'),HS)
+  datBia($('hs-bia'),anhBia(HS.bia,'u-'+HS.user,'bia/mach.svg'))
+  $('hs-ten').textContent=HS.ten||HS.user
+  if(ds)$('hs-phu').textContent=`@${HS.user} · ${ds.length} kho`
+  $('identity').textContent=HS.ten||HS.user
+}
+const ngay=s=>s?`${s.slice(8,10)}/${s.slice(5,7)}/${s.slice(0,4)}`:'Chưa có'
+function theKho(w,demo){
+  const the=document.createElement('div'),link=document.createElement('a'),anh=document.createElement('div'),ten=document.createElement('h3'),vai=document.createElement('p'),so=document.createElement('div')
+  the.className='kho';anh.className='anh';so.className='so'
+  link.href='/w/'+w.id+'/'
+  datBia(anh,anhBia(w.bia,'w-'+w.id,biaKho(w)))
+  ten.textContent=w.name
+  vai.textContent=w.owner===HS.user?'Kho của bạn':`${w.ten_vai_tro} · kho của ${w.owner}`
+  if(w.so_ma!==null) for(const [n,chu,do_] of [[w.so_ma.toLocaleString('vi-VN'),'mã hàng'],[w.thieu.toLocaleString('vi-VN'),'cần nhập thêm',w.thieu],[ngay(w.cuoi),'phiếu gần nhất']]){
+    const o=document.createElement('span'),b=document.createElement('b')
+    b.textContent=n;o.append(b,chu);if(do_)o.className='do'
+    so.append(o)
   }
+  link.append(anh,ten,vai,so)
+  the.append(link)
+  if(!demo&&['chu','quan_ly'].includes(w.role)){
+    const nut=document.createElement('button')
+    nut.className='doi';nut.textContent='Đổi ảnh bìa'
+    nut.onclick=()=>moTrangTri(w,anh)
+    the.append(nut)
+  }
+  return the
+}
+let TT=null                          // đang sửa: {w, anh, ava, bia, tepAva, tepBia}
+function moTrangTri(w,anh){
+  TT={w,anh,ava:HS.ava,bia:w?w.bia:HS.bia}
+  $('dg-ten').textContent=w?'Ảnh bìa '+w.name:'Hồ sơ của bạn'
+  $('dg-nguoi').hidden=$('dg-ava').hidden=!!w
+  $('trangtri').elements.ten.value=HS.ten||''
+  $('dg-loi').textContent=''
+  veChon()
+  if(!$('dg').open)$('dg').showModal()
+}
+function veChon(){
+  const {w}=TT,ten=$('trangtri').elements.ten.value
+  veAva($('dg-ava'),{...HS,ten,ava:TT.ava},TT.tepAva&&TT.tepAva.url)
+  datBia($('dg-xem'),TT.tepBia?TT.tepBia.url:w?anhBia(TT.bia,'w-'+w.id,biaKho(w)):anhBia(TT.bia,'u-'+HS.user,'bia/mach.svg'))
+  $('dg-avas').replaceChildren(...['','m1','m2','m3','m4','m5','m6','m7','m8'].map((v,i)=>{
+    const b=document.createElement('button'),a=document.createElement('div')
+    b.type='button';b.ariaLabel=v?'Hình '+i:'Chữ cái tên bạn';b.ariaPressed=!TT.tepAva&&TT.ava===v
+    a.className='ava';veAva(a,{...HS,ten,ava:v});b.append(a)
+    b.onclick=()=>{TT.ava=v;TT.tepAva=null;veChon()}
+    return b
+  }))
+  $('dg-bias').replaceChildren(...BIA.map((v,i)=>{
+    const b=document.createElement('button')
+    b.type='button';b.ariaLabel='Ảnh bìa '+(i+1);b.ariaPressed=!TT.tepBia&&TT.bia===v
+    datBia(b,'/img/'+v)
+    b.onclick=()=>{TT.bia=v;TT.tepBia=null;veChon()}
+    return b
+  }))
+}
+// thu nhỏ và cắt giữa ngay trên máy người dùng: ảnh điện thoại 5 MB còn vài chục KB
+async function thuNho(tep,rong,cao){
+  const anh=await createImageBitmap(tep),k=Math.max(rong/anh.width,cao/anh.height),cv=document.createElement('canvas')
+  cv.width=rong;cv.height=cao
+  const g=cv.getContext('2d')
+  g.fillStyle='#fff';g.fillRect(0,0,rong,cao);g.imageSmoothingQuality='high'
+  g.drawImage(anh,(rong-anh.width*k)/2,(cao-anh.height*k)/2,anh.width*k,anh.height*k)
+  let blob
+  for(const q of [.86,.7,.5]){blob=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',q));if(blob.size<350000)break}
+  return {blob,url:URL.createObjectURL(blob)}
+}
+for(const [id,khoa,r,c] of [['tai-ava','tepAva',256,256],['tai-bia','tepBia',1200,400]]) $(id).onchange=async e=>{
+  const tep=e.target.files[0]
+  e.target.value=''
+  if(!tep)return
+  try{TT[khoa]=await thuNho(tep,r,c);$('dg-loi').textContent='';veChon()}
+  catch{$('dg-loi').textContent='Không đọc được ảnh này. Hãy chọn ảnh JPG hoặc PNG.'}
+}
+async function gui(url,body,anh){
+  const res=await fetch(url,{method:'PUT',headers:{'Content-Type':anh?'image/jpeg':'application/json'},body:anh?body:JSON.stringify(body)})
+  if(res.status===401)location.replace('/login')
+  const d=await res.json().catch(()=>({}))
+  if(!res.ok)throw typeof d.detail==='string'?d.detail:'Chưa lưu được, bạn thử lại giúp nhé.'
+  return d
+}
+$('trangtri').elements.ten.oninput=()=>veChon()
+$('dg-huy').onclick=()=>$('dg').close()
+$('dg').onclick=e=>{if(e.target===$('dg'))$('dg').close()}
+$('dg').onclose=()=>{if(location.hash)history.replaceState(null,'',location.pathname)}
+async function luuTrangTri(){
+  const {w,anh,ava,bia,tepAva,tepBia}=TT
+  if(w){
+    if(tepBia)w.bia=(await gui('/anh/bia?wid='+w.id,tepBia.blob,1)).bia
+    else if(bia!==w.bia)w.bia=(await gui(`/warehouses/${w.id}/bia`,{bia})).bia
+    datBia(anh,anhBia(w.bia,'w-'+w.id,biaKho(w)))
+  }else{
+    if(tepAva)Object.assign(HS,await gui('/anh/ava',tepAva.blob,1))
+    if(tepBia)Object.assign(HS,await gui('/anh/bia',tepBia.blob,1))
+    const doi={ten:$('trangtri').elements.ten.value}
+    if(!tepAva&&ava!==HS.ava)doi.ava=ava
+    if(!tepBia&&bia!==HS.bia)doi.bia=bia
+    Object.assign(HS,await gui('/ho-so',doi))
+    veHoSo()
+  }
+  $('dg').close()
+}
+$('hs-sua').onclick=()=>moTrangTri()
+$('hien').onclick=e=>{
+  const o=$('credentials').elements.password,mo=o.type==='password'
+  o.type=mo?'text':'password';e.target.textContent=mo?'Ẩn':'Hiện';e.target.ariaPressed=mo
 }
 $('add').onclick=()=>{$('create').hidden=false;$('create').elements.name.focus()}
 $('logout').onclick=async()=>{await fetch('/logout',{method:'POST'});location.replace('/login')}
-for(const form of document.forms) form.onsubmit=async event=>{
+$('trangtri').onsubmit=async event=>{
+  event.preventDefault()
+  $('dg-luu').disabled=true
+  $('dg-loi').textContent=''
+  try{await luuTrangTri()}catch(e){$('dg-loi').textContent=typeof e==='string'?e:'Không kết nối được máy chủ.'}
+  finally{$('dg-luu').disabled=false}
+}
+for(const form of [$('credentials'),$('create')]) form.onsubmit=async event=>{
   event.preventDefault()
   const create=form.id==='create'
   const body=Object.fromEntries(new FormData(form))
   if(create)body.demo=form.elements.demo.checked
-  const button=form.querySelector('button')
+  const button=form.querySelector('button:not([type=button])')
   button.disabled=true
   try{
     const response=await fetch(create?'/warehouses':signup?'/signup':'/login',

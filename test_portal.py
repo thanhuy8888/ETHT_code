@@ -36,6 +36,9 @@ with tempfile.TemporaryDirectory() as tmp:
     delta = {a["code"]:a["ton"]-b["ton"] for a,b in zip(after,before)}
     assert [delta[m] for m in products[:4]] == [-2,3,2,2]
     assert client.post(base+f"phieu/{result['doc_id']}/huy").is_success
+    nhieu = dict(goc=products[0], sl_goc=1, dich=products[1], sl_dich=1,
+                 them=[dict(ma=m, sl=1) for m in products[2:6]])          # 5 thành phẩm, trước chỉ cho 4
+    assert len(nhieu["them"]) == 4 and client.post(base+"che-doi", json=nhieu).is_success
     assert client.get(base+"items").json() == before
     assert client.post("/logout").is_success
     assert client.get(base+"items").status_code == 401
@@ -142,6 +145,40 @@ with tempfile.TemporaryDirectory() as tmp:
     assert client.get("/warehouses/1/members").is_success
     print("OK — tài khoản quản trị thấy và thao tác được mọi kho")
 
+    # hồ sơ, avatar, ảnh bìa: đúng người đúng quyền, chỉ nhận ảnh thật, xoá kho thì dọn ảnh
+    jpg, svg = b"\xff\xd8\xff" + b"0" * 500, b"<svg onload=alert(1)>"
+    nguoi = {}
+    for u in ("lan", "minh"):
+        nguoi[u] = TestClient(app.app)
+        assert nguoi[u].post("/signup", json=dict(username=u, password="12345678")).is_success
+    lan, minh = nguoi["lan"], nguoi["minh"]
+    wid = lan.post("/warehouses", json=dict(name="Kho ảnh")).json()["id"]
+    k = lan.get(f"/w/{wid}/tong-quan").json()["chi_so"]
+    assert None not in k.values(), k                                                   # kho trống không được ra null
+    assert lan.put("/ho-so", json=dict(ten=" Chị Lan ", ava="m3")).json() == dict(ten="Chị Lan", ava="m3", bia="")
+    assert lan.put("/ho-so", json=dict(ava="up:abc")).status_code == 422
+    assert lan.put("/ho-so", json=dict(bia="../kho.db")).status_code == 422
+    assert lan.put("/anh/ava", content=svg).status_code == 400
+    assert lan.put("/anh/ava", content=b"\xff\xd8\xff" + b"0" * 400_000).status_code in (400, 413)
+    assert lan.put("/anh/ava", content=jpg).json()["ava"].startswith("up:")
+    anh = minh.get("/anh/ava/u-lan")
+    assert anh.content == jpg and anh.headers["content-type"] == "image/jpeg" and "private" in anh.headers["cache-control"]
+    assert TestClient(app.app).get("/anh/ava/u-lan").status_code == 401
+    assert lan.put(f"/anh/bia?wid={wid}", content=jpg).is_success and lan.get(f"/anh/bia/w-{wid}").content == jpg
+    assert minh.get(f"/anh/bia/w-{wid}").status_code == 404 and minh.put(f"/anh/bia?wid={wid}", content=jpg).status_code == 404
+    assert lan.post(f"/warehouses/{wid}/members", json=dict(username="minh", role="thu_kho")).is_success
+    assert minh.get(f"/anh/bia/w-{wid}").content == jpg
+    assert minh.put(f"/warehouses/{wid}/bia", json=dict(bia="tu-msb.jpg")).status_code == 403
+    assert [x["ten"] for x in minh.get(f"/warehouses/{wid}/members").json()] == ["Chị Lan", ""]
+    w = minh.get("/warehouses").json()["list"][0]
+    assert (w["so_ma"], w["thieu"], w["cuoi"]) == (0, 0, None) and w["bia"].startswith("up:")
+    assert lan.put("/ho-so", json=dict(ava="")).json()["ten"] == "Chị Lan" and minh.get("/anh/ava/u-lan").status_code == 404
+    assert lan.delete(f"/warehouses/{wid}").is_success
+    lai = lan.post("/warehouses", json=dict(name="Kho mới")).json()["id"]
+    assert lan.get(f"/anh/bia/w-{lai}").status_code == 404 and lan.get("/warehouses").json()["list"][0]["bia"] == ""
+    assert "max-age" in lan.get("/img/logo.png").headers["cache-control"] and lan.get("/warehouses").headers["cache-control"] == "no-store"
+    print("OK — hồ sơ, avatar, ảnh bìa, phân quyền ảnh, lưu đệm")
+
     # nhập sai quá 5 lần thì khoá, kể cả mật khẩu đúng; máy khác và tài khoản khác không bị ảnh hưởng
     import sqlite3
     import accounts
@@ -190,6 +227,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for i in range(1, 32):
         (bk / f"kho-2020-01-{i:02}.zip").touch()
     (bk / "ghi-chu.zip").touch()
+    assert lan.put("/anh/ava", content=jpg).is_success                                # ảnh tải lên cũng phải có trong bản sao lưu
     with TestClient(app.app):
         het = time.time() + 20
         while not list(bk.glob("kho-202[1-9]*")) and time.time() < het:
@@ -207,6 +245,8 @@ with tempfile.TemporaryDirectory() as tmp:
     out = subprocess.run([sys.executable, "-c", ma, json.dumps(credentials)], capture_output=True, text=True,
                          env={**os.environ, "KHO_DB": str(moi / "kho.db"), "PYTHONIOENCODING": "utf-8"})
     assert out.returncode == 0, out.stderr
+    with accounts.closing(sqlite3.connect(moi / "anh.db")) as c:
+        assert c.execute("SELECT data FROM anh WHERE khoa='ava-u-lan'").fetchone()[0] == jpg
     assert json.loads(out.stdout) == [client.get(f"/w/{w}/items").json() for w in (1, 2)]
     # kho đang bị ghi: sao lưu nhường, không để lại bản dở, bản cũ còn nguyên
     truoc = zip_moi.read_bytes()

@@ -42,7 +42,13 @@ python test_app.py
 python test_portal.py
 ```
 
-Bảng chế cộng nhu cầu vật tư của tối đa ba thành phẩm theo định mức từng mã. Nhập số bộ gốc và số bộ cần chế. Hệ thống tính phần dùng lại, phần cần xuất thêm và phần nhập lại. Kiểm tra tồn trước khi ghi. Trạng thái giao hàng được cập nhật thủ công trên từng phiếu nhập hoặc xuất và không làm thay đổi tồn kho.
+Bảng chế cộng nhu cầu vật tư của tối đa 31 thành phẩm theo định mức từng mã. Nhập số bộ gốc và số bộ cần chế. Hệ thống tính phần dùng lại, phần cần xuất thêm và phần nhập lại. Kiểm tra tồn trước khi ghi. Trạng thái giao hàng được cập nhật thủ công trên từng phiếu nhập hoặc xuất và không làm thay đổi tồn kho.
+
+## Hồ sơ, ảnh đại diện và ảnh bìa
+
+Ở trang danh sách kho, bấm Sửa hồ sơ để đặt tên hiển thị, chọn ảnh đại diện và ảnh bìa có sẵn hoặc tải ảnh từ máy. Ảnh được cắt và thu nhỏ trên trình duyệt trước khi gửi, máy chủ chỉ nhận JPG, PNG, WebP tối đa 400 KB. Chủ kho và quản lý đổi được ảnh bìa của kho. Ảnh tải lên nằm trong file anh.db cạnh kho.db, đã có trong bản sao lưu tự động.
+
+Trong kho, nhấn Ctrl + K để tìm nhanh mã hàng hoặc trang. Các ô chọn mã gõ tìm được, không cần dấu. Trên điện thoại, chọn "Thêm vào màn hình chính" trong trình duyệt để mở kho như một ứng dụng.
 
 ## Bản demo Vercel
 

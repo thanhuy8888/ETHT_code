@@ -64,6 +64,35 @@ class NewPassword(BaseModel):
     new: str = Field(min_length=8, max_length=128)
 
 
+# Ảnh có sẵn: avatar vẽ riêng (img/ava/*.svg), ảnh bìa (img/bia/*.svg và ảnh thật trong img/).
+AVA_MAU = r"m[1-8]"
+BIA_MAU = (r"bia/(mach|cot|solar|tu)\.svg|(cong-trinh|lap-dat-solar|tu-dien|bang-cap-3m|tu-msb|nang-luong|"
+           r"tu-ats|tu-metalclad|tu-dieu-khien|dien-mat-troi|tu-trung-the)\.jpg")
+ANH_TOI_DA = 400_000          # trình duyệt đã thu nhỏ trước khi gửi, thực tế 15–200 KB
+
+
+class HoSo(BaseModel):
+    """Trường nào không gửi thì giữ nguyên; chuỗi rỗng = về mặc định."""
+    ten: str | None = Field(None, max_length=60)
+    ava: str | None = Field(None, pattern=f"^({AVA_MAU})?$")
+    bia: str | None = Field(None, pattern=f"^({BIA_MAU})?$")
+
+
+class BiaKho(BaseModel):
+    bia: str = Field(pattern=f"^({BIA_MAU})?$")
+
+
+def kieu_anh(b):
+    """Nhận dạng theo nội dung, không tin tên file hay Content-Type người dùng gửi. SVG bị loại (có thể chứa mã)."""
+    if b[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if b[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if b[:4] == b"RIFF" and b[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
 class Warehouse(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     demo: bool = False
@@ -117,6 +146,7 @@ def portal(stock, db_path, init, db, *, demo=False):
             wid INTEGER NOT NULL, user TEXT NOT NULL, role TEXT NOT NULL,
             added TEXT DEFAULT (datetime('now','localtime')), PRIMARY KEY(wid, user));
         CREATE TABLE IF NOT EXISTS login_fails(name TEXT NOT NULL, ip TEXT NOT NULL, ts REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS trang_tri(khoa TEXT PRIMARY KEY, ten TEXT, ava TEXT, bia TEXT);  -- khoa: u-tên | w-id
         """)
 
         if demo and not c.execute("SELECT 1 FROM users WHERE name='demo'").fetchone():
@@ -191,8 +221,43 @@ def portal(stock, db_path, init, db, *, demo=False):
                 return JSONResponse({"detail":"Phiên đã hết hạn", "demo": public_login}, 401,
                                     headers={"Cache-Control": "no-store"})
         response = await call_next(request)
-        response.headers["Cache-Control"] = "no-store"
+        # Ảnh giao diện dùng chung thì lưu đệm; ảnh tải lên có ?v= đổi theo mỗi lần thay nên giữ được lâu.
+        dem = {"/img/": "public, max-age=604800, s-maxage=604800", "/anh/": "private, max-age=31536000, immutable"}.get(path[:5])
+        response.headers["Cache-Control"] = dem if dem and response.status_code in (200, 304) else "no-store"
         return response
+
+    def anh_db():
+        """Ảnh tải lên nằm file riêng để mỗi lần đăng nhập không phải đẩy lại cả đống ảnh lên Turso."""
+        c = sqlite3.connect(root / "anh.db", isolation_level=None)
+        c.execute("CREATE TABLE IF NOT EXISTS anh(khoa TEXT PRIMARY KEY, kieu TEXT, data BLOB)")
+        return closing(c)
+
+    def trang_tri(c, khoa):
+        t = c.execute("SELECT ten, ava, bia FROM trang_tri WHERE khoa=?", (khoa,)).fetchone() or ("", "", "")
+        return dict(zip(("ten", "ava", "bia"), (x or "" for x in t)))
+
+    def dat_trang_tri(c, khoa, **gia_tri):
+        """Ghi trường được gửi; bỏ ảnh tự tải thì xoá luôn ảnh cũ cho nhẹ."""
+        cu = trang_tri(c, khoa)
+        moi = {**cu, **{k: v for k, v in gia_tri.items() if v is not None}}
+        c.execute("INSERT INTO trang_tri VALUES(?,?,?,?) ON CONFLICT(khoa) DO UPDATE SET "
+                  "ten=excluded.ten, ava=excluded.ava, bia=excluded.bia", (khoa, moi["ten"], moi["ava"], moi["bia"]))
+        bo = [f"{loai}-{khoa}" for loai in ("ava", "bia") if cu[loai].startswith("up:") and not moi[loai].startswith("up:")]
+        if bo:
+            with anh_db() as a:
+                a.executemany("DELETE FROM anh WHERE khoa=?", [(k,) for k in bo])
+        return moi
+
+    def so_lieu(file):
+        """Vài con số cho thẻ kho ở trang danh sách."""
+        try:
+            with closing(sqlite3.connect(dam_bao(str(root / file)))) as c:
+                ma, thieu = c.execute("""SELECT COUNT(*), COALESCE(SUM((i.min_ton > 0 AND COALESCE(t.ton,0) < i.min_ton)
+                        OR (i.kind='vattu' AND COALESCE(t.ton,0) <= 0)), 0)
+                        FROM items i LEFT JOIN ton t ON t.item=i.code WHERE i.active=1""").fetchone()
+                return dict(so_ma=ma, thieu=thieu, cuoi=c.execute("SELECT MAX(ts) FROM docs").fetchone()[0])
+        except sqlite3.Error:       # một kho hỏng không được làm mất cả danh sách
+            return dict(so_ma=None, thieu=None, cuoi=None)
 
     def role_of(c, wid, user):
         """(file, vai trò) của user trong kho wid, None nếu không có quyền."""
@@ -247,8 +312,11 @@ def portal(stock, db_path, init, db, *, demo=False):
 
     @stock.get("/toi")
     def toi(request: Request):
-        return {"user": request.state.user, "role": request.state.role,
-                "ten_vai_tro": VAI_TRO[request.state.role], "demo": demo}
+        with connect() as c:
+            hs = trang_tri(c, "u-" + request.state.user)
+            bia = trang_tri(c, f"w-{request.path_params['wid']}")["bia"]
+        return {"user": request.state.user, "role": request.state.role, "ten": hs["ten"], "ava": hs["ava"],
+                "bia_kho": bia, "ten_vai_tro": VAI_TRO[request.state.role], "demo": demo}
 
     @app.get("/")
     @app.get("/login")
@@ -301,10 +369,67 @@ def portal(stock, db_path, init, db, *, demo=False):
     @app.get("/warehouses")
     def warehouses(request: Request):
         u = request.state.user
+        rows = ds_kho(u)
         with connect() as c:
-            rows = [(i, n, r, o) for i, n, _, r, o in ds_kho(u)]
-        return {"username": u, "temporary": bool(os.getenv("VERCEL")) and not dong_bo, "demo": demo,
-                "list": [dict(id=i, name=n, role=r, ten_vai_tro=VAI_TRO[r], owner=o) for i, n, r, o in rows]}
+            return {"username": u, "temporary": bool(os.getenv("VERCEL")) and not dong_bo, "demo": demo,
+                    "ho_so": trang_tri(c, "u-" + u),
+                    "list": [dict(id=i, name=n, role=r, ten_vai_tro=VAI_TRO[r], owner=o,
+                                  bia=trang_tri(c, f"w-{i}")["bia"], **so_lieu(f)) for i, n, f, r, o in rows]}
+
+    @app.put("/ho-so")
+    def ho_so(data: HoSo, request: Request):
+        if demo:
+            raise HTTPException(403, "Bản demo dùng chung một tài khoản, không đổi hồ sơ được")
+        with connect() as c:
+            return dat_trang_tri(c, "u-" + request.state.user, ten=data.ten and data.ten.strip(),
+                                 ava=data.ava, bia=data.bia)
+
+    def quyen_kho(c, wid, user):
+        row = role_of(c, wid, user)
+        if not row:
+            raise HTTPException(404, "Không tìm thấy kho")
+        if demo or row[1] not in ("chu", "quan_ly"):
+            raise HTTPException(403, "Chỉ chủ kho hoặc quản lý được đổi ảnh bìa kho")
+
+    @app.put("/warehouses/{wid}/bia")
+    def bia_kho(wid: int, data: BiaKho, request: Request):
+        with connect() as c:
+            quyen_kho(c, wid, request.state.user)
+            return dat_trang_tri(c, f"w-{wid}", bia=data.bia)
+
+    @app.put("/anh/{loai}")
+    async def tai_anh(loai: Literal["ava", "bia"], request: Request, wid: int | None = None):
+        """Thân yêu cầu là file ảnh. Có wid: ảnh bìa của kho; không thì của chính người đang đăng nhập."""
+        if demo:
+            raise HTTPException(403, "Bản demo dùng chung, không tải ảnh lên được")
+        if int(request.headers.get("content-length") or 0) > ANH_TOI_DA:
+            raise HTTPException(413, "Ảnh quá lớn")
+        data = await request.body()
+        kieu = kieu_anh(data)
+        if len(data) > ANH_TOI_DA or not kieu:
+            raise HTTPException(400, "Chỉ nhận ảnh JPG, PNG hoặc WebP, tối đa 400 KB")
+        with connect() as c:
+            if wid is not None:
+                if loai != "bia":
+                    raise HTTPException(400, "Kho chỉ có ảnh bìa")
+                quyen_kho(c, wid, request.state.user)
+            khoa = f"w-{wid}" if wid is not None else "u-" + request.state.user
+            with anh_db() as a:
+                a.execute("INSERT OR REPLACE INTO anh VALUES(?,?,?)", (f"{loai}-{khoa}", kieu, data))
+            return dat_trang_tri(c, khoa, **{loai: "up:" + hashlib.sha256(data).hexdigest()[:10]})
+
+    @app.get("/anh/{loai}/{khoa}")
+    def xem_anh(loai: Literal["ava", "bia"], khoa: str, request: Request):
+        u = request.state.user
+        with connect() as c:         # avatar: ai đăng nhập cũng xem được; ảnh bìa: của mình hoặc kho mình vào được
+            if loai == "bia" and khoa != "u-" + u and not (
+                    re.fullmatch(r"w-\d{1,15}", khoa) and role_of(c, int(khoa[2:]), u)):
+                raise HTTPException(404, "Không có ảnh")
+        with anh_db() as a:
+            row = a.execute("SELECT kieu, data FROM anh WHERE khoa=?", (f"{loai}-{khoa}",)).fetchone()
+        if not row:
+            raise HTTPException(404, "Không có ảnh")
+        return Response(row[1], media_type=row[0], headers={"X-Content-Type-Options": "nosniff"})
 
     def can_manage(c, wid, user):
         row = role_of(c, wid, user)
@@ -320,8 +445,9 @@ def portal(stock, db_path, init, db, *, demo=False):
                 raise HTTPException(404, "Không tìm thấy kho")
             owner = c.execute("SELECT owner FROM warehouses WHERE id=?", (wid,)).fetchone()[0]
             rows = c.execute("SELECT user, role, added FROM members WHERE wid=? ORDER BY user", (wid,)).fetchall()
-        return [dict(user=owner, role="chu", ten_vai_tro=VAI_TRO["chu"], added=None)] + [
-            dict(user=u, role=r, ten_vai_tro=VAI_TRO[r], added=a) for u, r, a in rows]
+            hs = {u: trang_tri(c, "u-" + u) for u in [owner] + [r[0] for r in rows]}
+        return [dict(user=u, role=r, ten_vai_tro=VAI_TRO[r], added=a, ten=hs[u]["ten"], ava=hs[u]["ava"])
+                for u, r, a in [(owner, "chu", None)] + rows]
 
     @app.post("/warehouses/{wid}/members")
     def add_member(wid: int, data: Member, request: Request):
@@ -398,6 +524,8 @@ def portal(stock, db_path, init, db, *, demo=False):
             c.execute("BEGIN IMMEDIATE")
             c.execute("DELETE FROM members WHERE wid=?", (wid,))
             c.execute("DELETE FROM warehouses WHERE id=?", (wid,))
+            dat_trang_tri(c, f"w-{wid}", bia="")          # id có thể được dùng lại: không để ảnh cũ dính sang kho mới
+            c.execute("DELETE FROM trang_tri WHERE khoa=?", (f"w-{wid}",))
             c.execute("COMMIT")
         da_init.discard(str(root / row[0]))
         for duoi in ("", "-wal", "-shm", "-journal"):
