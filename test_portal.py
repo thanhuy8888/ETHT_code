@@ -36,6 +36,9 @@ with tempfile.TemporaryDirectory() as tmp:
     delta = {a["code"]:a["ton"]-b["ton"] for a,b in zip(after,before)}
     assert [delta[m] for m in products[:4]] == [-2,3,2,2]
     assert client.post(base+f"phieu/{result['doc_id']}/huy").is_success
+    nhieu = dict(goc=products[0], sl_goc=1, dich=products[1], sl_dich=1,
+                 them=[dict(ma=m, sl=1) for m in products[2:6]])          # 5 thành phẩm, trước chỉ cho 4
+    assert len(nhieu["them"]) == 4 and client.post(base+"che-doi", json=nhieu).is_success
     assert client.get(base+"items").json() == before
     assert client.post("/logout").is_success
     assert client.get(base+"items").status_code == 401

@@ -880,7 +880,7 @@ function addProduct(){
   row.oninput=()=>cheDoi();
   row.querySelector('button').onclick=()=>{row.remove();button.hidden=false;cheDoi()};
   button.before(row);
-  button.hidden=document.querySelectorAll('.extra-product').length>=3;
+  button.hidden=document.querySelectorAll('.extra-product').length>=30;
   cheDoi();
 }
 async function cheDoi(ghi) {
@@ -932,6 +932,7 @@ function cheBody() {
 async function goiY() {
   const out = $('#cd-goiy'), b = cheBody(), dich = [b.dich, ...b.them.map(x => x.ma)];
   if (!(b.goc && b.sl_goc > 0)) { out.innerHTML = errHtml('Chọn hàng gốc và số bộ trước.'); return; }
+  if (dich.length > 4) { out.innerHTML = errHtml('Gợi ý chỉ tính được tối đa 4 mã cần chế. Bớt mã, hoặc nhập số bộ tay rồi bấm Ghi phiếu chế.'); return; }
   out.innerHTML = '<p class="mut">Đang tính…</p>';
   try {
     const d = await api('/che-goi-y', {method: 'POST', body: JSON.stringify({goc: b.goc, sl_goc: b.sl_goc, dich})});
