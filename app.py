@@ -419,7 +419,7 @@ def xuat_thang():
 
 
 class CheDoi(BaseModel):
-    them: List[Line] = Field(default_factory=list, max_length=3)
+    them: List[Line] = Field(default_factory=list, max_length=30)
     goc: str
     sl_goc: float = Field(gt=0)
     dich: str
