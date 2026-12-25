@@ -2,12 +2,13 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Kho ETHT · Điện T.H.T</title>
 <link rel="icon" href="/img/fav.png">
 <link rel="apple-touch-icon" href="/img/icon-180.png">
 <link rel="manifest" href="/img/manifest.webmanifest">
 <meta name="theme-color" content="#10442c">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Kho ETHT">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -354,13 +355,13 @@
   @media(max-width:1260px){ header { height:auto; flex-wrap:wrap; padding:8px 14px 0!important } .brand { flex:1 1 0; min-width:0 } nav { order:1; width:calc(100% + 28px); min-height:44px; margin:0 -14px!important; padding:0 8px!important; clip-path:none }
     .hd-p { margin-right:0 } }
   .hd-p #help { margin:0; position:static }
-  #tim-nut { border:0; background:var(--acc-soft); width:34px; height:34px; border-radius:50%; cursor:pointer; display:grid; place-items:center; color:var(--navy); padding:0 }
-  #tim-nut:hover { background:#d3e8db }
+  #tim-nut, #quet-nut { border:0; background:var(--acc-soft); width:34px; height:34px; border-radius:50%; cursor:pointer; display:grid; place-items:center; color:var(--navy); padding:0 }
+  #tim-nut:hover, #quet-nut:hover { background:#d3e8db }
   .ava { flex:none; width:34px; height:34px; border-radius:50%; display:inline-grid; place-items:center; overflow:hidden; color:#fff;
          font-weight:700; font-size:12.5px; background-clip:padding-box; line-height:1; background:var(--acc); vertical-align:middle }
   .ava img { width:100%; height:100%; object-fit:cover; display:block }
   #tk-nut { border:0; padding:2px; background:none; border-radius:50%; cursor:pointer; display:block } #tk-nut:hover { background:var(--gold) }
-  #tk-nut:focus-visible, #tim-nut:focus-visible, #help:focus-visible { outline:3px solid var(--gold); outline-offset:2px }
+  #tk-nut:focus-visible, #tim-nut:focus-visible, #quet-nut:focus-visible, #help:focus-visible { outline:3px solid var(--gold); outline-offset:2px }
   #tk-menu { position:absolute; right:0; top:calc(100% + 2px); width:250px; background:#fff; border:1px solid var(--line); border-radius:12px;
              box-shadow:0 14px 44px rgba(10,40,25,.24); padding:8px; z-index:30 }
   #tk-menu .toi { display:flex; gap:12px; align-items:center; padding:8px 10px 12px; border-bottom:1px solid var(--line); margin-bottom:6px; overflow-wrap:anywhere }
@@ -387,6 +388,35 @@
   .tim-hop p a, .trong a { color:var(--acc); font-weight:600; cursor:pointer }
   @media(max-width:650px){ #tim { background:rgba(8,28,18,.5) } .tim-hop, .giua .tim-hop { left:10px!important; right:10px; top:10px!important; bottom:auto!important; width:auto!important; max-height:62dvh!important; transform:none } }
   @media(max-width:650px){ #noel-band .giua { padding:8px 46px 0 14px!important; gap:10px!important; font-size:13px; line-height:1.3 } #noel-band .giua button { flex:none; white-space:nowrap } }
+  /* điện thoại: menu nằm dưới đáy như ứng dụng */
+  nav svg, nav .them { display:none }
+  @media(max-width:650px){
+    body { padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left) }
+    main { padding-bottom:calc(92px + env(safe-area-inset-bottom)) }
+    input, select, textarea { font-size:16px!important }          /* nhỏ hơn 16px thì iPhone tự phóng to khi bấm vào */
+    header { padding-bottom:8px!important }
+    nav { position:fixed; inset:auto 0 0; z-index:20; display:flex; flex-wrap:wrap-reverse; width:auto; height:auto; margin:0!important;
+          padding:4px 4px calc(4px + env(safe-area-inset-bottom))!important; box-shadow:0 -4px 18px rgba(16,40,30,.22); overflow:visible }
+    nav button { flex:0 0 20%; height:52px; padding:0 2px!important; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+                 font-size:10.5px!important; text-transform:none; letter-spacing:0; white-space:normal; line-height:1.15 }
+    nav svg { display:block; width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+    nav .them { display:flex; order:1 } nav .phu { order:2; display:none } nav.mo .phu { display:flex }
+    nav:has(.phu.on) .them { color:var(--gold) }
+    nav button::after { display:none }
+    #toasts { bottom:calc(76px + env(safe-area-inset-bottom)); left:12px; right:12px } .toast { max-width:none }
+    .hd-p { gap:8px }
+  }
+  @media(pointer:fine){ #quet-nut { display:none } }
+  /* quét mã */
+  #quet { position:fixed; inset:0; z-index:80; background:#000; color:#fff; display:grid; place-items:center }
+  #quet video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover }
+  #quet i { position:relative; width:min(66vw,300px); aspect-ratio:1; border:3px solid var(--gold); border-radius:22px; box-shadow:0 0 0 100vmax #0008 }
+  #quet p { position:absolute; left:20px; right:20px; bottom:calc(96px + env(safe-area-inset-bottom)); text-align:center; font-size:15px; margin:0 }
+  #quet button { position:absolute; bottom:calc(28px + env(safe-area-inset-bottom)); left:50%; translate:-50% 0 }
+  /* in: chỉ in phần #in-ra */
+  #in-ra { display:none }
+  @media print { body.dang-in > :not(#in-ra) { display:none!important } body.dang-in > #in-ra { display:block }
+    body.dang-in, html:has(body.dang-in) { background:#fff } body.dang-in::before { display:none } body.dang-in { padding:0 } }
   /* chưa có dữ liệu */
   .trong { text-align:center; padding:26px 16px 18px } .trong h3 { font-size:17px; margin:0 0 6px } .trong p { margin:0 auto 18px; max-width:520px; color:var(--mut) }
   .trong .row { justify-content:center; margin:0 }
@@ -469,6 +499,7 @@
   <nav id="nav"></nav>
   <div class="hd-p">
     <button id="tim-nut" title="Tìm nhanh (Ctrl + K)" aria-label="Tìm nhanh" onclick="timNhanh()"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
+    <button id="quet-nut" title="Quét tem QR" aria-label="Quét tem QR" onclick="quetMa()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg></button>
     <button id="help" title="Hướng dẫn sử dụng" aria-label="Hướng dẫn sử dụng" onclick="tour(0)">?</button>
     <button id="tk-nut" title="Tài khoản" aria-label="Tài khoản" aria-haspopup="true" aria-expanded="false" onclick="tkMenu()"><span class="ava"></span></button>
     <div id="tk-menu" hidden></div>
@@ -605,7 +636,7 @@
 </div>
 
   <div class="card">
-    <div class="card-h"><h2>Tồn kho</h2><a class="b g" href="/bao-cao/excel">Tải Excel</a></div>
+    <div class="card-h"><h2>Tồn kho</h2><div class="row" style="margin:0"><button class="b g" title="In tem cho các mã đang lọc bên dưới" onclick="inTem(tkLoc())">In tem QR</button><a class="b g" href="/bao-cao/excel">Tải Excel</a></div></div>
     <div class="row">
       <input type="search" id="tk-q" placeholder="Tìm mã, tên hoặc vị trí…  (phím /)" aria-label="Tìm" oninput="tkDraw(0)" style="flex:1;max-width:360px">
       <select id="tk-loai" aria-label="Loại" onchange="tkDraw(0)">
@@ -819,10 +850,29 @@ async function taiFile(url, body, ten) {
   const r = await stockFetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'},
                               body: JSON.stringify(body)});
   if (!r.ok) throw (await r.json().catch(() => ({}))).detail ?? 'Không tải được file';
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(await r.blob()); a.download = ten; a.click();
-  URL.revokeObjectURL(a.href);
+  luuTep(await r.blob(), ten);
 }
+async function luuTep(blob, ten) {
+  const f = new File([blob], ten, {type: blob.type}), chiaSe = () => navigator.share({files: [f]});
+  if (navigator.standalone && navigator.canShare?.({files: [f]})) {          // iPhone mở từ màn hình chính: không có mục Tải về, phải qua bảng chia sẻ
+    try { await chiaSe(); }
+    catch (e) { if (e.name !== 'AbortError') toast(`${ten} đã sẵn sàng`, 'k', ['Lưu / gửi file', () => chiaSe().catch(() => {})]); }
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = ten; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);                      // thu hồi ngay thì Safari tải hụt
+}
+document.addEventListener('click', async e => {
+  const a = navigator.standalone && e.target.closest?.('a[href*="excel"]');
+  if (!a) return;
+  e.preventDefault();
+  try {
+    const r = await stockFetch(a.pathname.slice(base.length) + a.search);
+    if (!r.ok) throw 0;
+    luuTep(await r.blob(), /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition'))?.[1] || 'kho.xlsx');
+  } catch { toast('Không tải được file', 'e'); }
+});
 
 // tầng của một mã, suy từ định mức chứ không từ cách đặt tên mã
 function tang(co_bom, duoc_dung) {
@@ -852,8 +902,15 @@ function tblVT(rows, showTon = true) {
 
 // ---------- tabs
 const TABS = [['tq','Tổng quan'],['don','Đơn hàng'],['kho','Nhập xuất & tồn kho'],['che','Bảng chế'],['dm','Định mức'],['xl','Excel & kiểm kê'],['vc','Vận chuyển'],['ck','Chuyển kho'],['nd','Người dùng']];
+const HINH = {tq: 'M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z', don: 'M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5M9 13h7M9 17h5',
+  kho: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9', che: 'M4 8h13M14 5l3 3-3 3M20 16H7M10 13l-3 3 3 3',
+  dm: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01', xl: 'M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14', vc: 'M3 6h11v10H3zM14 9h4l3 4v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4M17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4',
+  ck: 'M3 20V9l5-3 5 3v11M13 20h8v-8h-8M6 13h3', nd: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M3 20a6 6 0 0 1 12 0M16 4.5a3.5 3.5 0 0 1 0 6M18 14.5a6 6 0 0 1 3 5.5', them: 'M5 12h.01M12 12h.01M19 12h.01'};
+const hinh = k => `<svg viewBox="0 0 24 24" aria-hidden="true"${k === 'them' ? ' style="stroke-width:3.4"' : ''}><path d="${HINH[k]}"/></svg>`;
 $('#nav').innerHTML = TABS.map(([k,t],i) =>
-  `<button data-k="${k}" class="${i?'':'on'}" onclick="go('${k}')">${t}</button>`).join('');
+  `<button data-k="${k}" class="${i ? '' : 'on'}${i > 3 ? ' phu' : ''}" onclick="go('${k}')">${hinh(k)}<span>${t}</span></button>`).join('') +
+  `<button class="them" aria-expanded="false" onclick="this.ariaExpanded=$('#nav').classList.toggle('mo')">${hinh('them')}<span>Thêm</span></button>`;
+document.addEventListener('click', e => { if (!e.target.closest('.them')) { $('#nav').classList.remove('mo'); $('#nav .them').ariaExpanded = false; } });
 let TOI = {role: 'chu'};
 const biaKho = v => v.startsWith('up:') ? `/anh/bia/w-${base.split('/')[2]}?v=${v.slice(3)}` : '/img/' + v;
 // ảnh đầu trang: ảnh thật trên dientht.vn
@@ -1090,15 +1147,17 @@ async function xemPhieu(ngay) {
   await docLoad(); $('#doc-out').scrollIntoView({behavior: 'smooth', block: 'start'});
 }
 let tkPage = 0, maChon = '', ctReq = 0;
-function tkDraw(page) {
-  if (page !== undefined) tkPage = page;
+function tkLoc() {
   const q = bo($('#tk-q').value.trim()), loai = $('#tk-loai').value;
   const LOC = {canh: canhBao, sap: i => i.min_ton > 0 && i.ton > 0 && i.ton < i.min_ton, het: i => i.kind === 'vattu' && i.ton <= 0,
                gia: i => i.ton > 0 && i.gia > 0};
-  const rows = ITEMS.filter(i => (!loai || (LOC[loai] ? LOC[loai](i) : i.kind === loai)) &&
+  return ITEMS.filter(i => (!loai || (LOC[loai] ? LOC[loai](i) : i.kind === loai)) &&
       bo([i.code, i.name, i.vi_tri].join(' ')).includes(q))
     .sort(loai === 'gia' ? (a, b) => b.ton * b.gia - a.ton * a.gia : (a, b) => (a.kind === 'ma' ? 0 : 1) - (b.kind === 'ma' ? 0 : 1));
-  const group = paginate(rows, tkPage, $('#tk-pages'), n => tkDraw(n));
+}
+function tkDraw(page) {
+  if (page !== undefined) tkPage = page;
+  const group = paginate(tkLoc(), tkPage, $('#tk-pages'), n => tkDraw(n));
   const t = $('#tk-table');
   t.innerHTML = !ITEMS.length ? '<p>Kho trống. <button class="b g" onclick="go(\'xl\')">Nạp Excel</button> hoặc mở mục Thêm mã mới bên dưới.</p>' : !group.length ? '<p class="mut">Không tìm thấy mã.</p>' :
     `<table><thead><tr><th>Mã</th><th>Tên</th><th>Vị trí</th><th>ĐVT</th><th class="n">Tồn</th></tr></thead><tbody>` +
@@ -1153,6 +1212,8 @@ async function maCt(code) {
       <label>Đơn giá (đ)<input id="ct-gia" type="number" min="0" step="any" value="${item.gia ?? ''}" placeholder="—"></label>
       <label>Vị trí<input id="ct-vt" maxlength="60" value="${esc(item.vi_tri ?? '')}" placeholder="Kệ A-01"></label>
       <button class="b g ghi ql" onclick="luuInfo('${esc(code)}')">Lưu</button></div>
+    <div class="row" style="margin:0 0 12px"><button class="b ghi" onclick="moPhieu('nhap',maChon)">Nhập</button><button class="b r ghi" onclick="moPhieu('xuat',maChon)">Xuất</button>
+      <button class="b g" onclick="inTem(ITEMS.filter(i=>i.code===maChon))">In tem QR</button></div>
     ${item.co_bom ? `<div class="ct-h" style="margin-top:4px"><h3 style="margin:0">Linh kiện</h3>
       <label>Số bộ<input id="ct-sl" type="number" value="1" min="0.0001" step="any"></label></div><div id="ct-bom"></div>` : ''}
     <h3>Thẻ kho <span class="mut" style="font-weight:400">· 15 lần gần nhất</span></h3>
@@ -1492,22 +1553,31 @@ async function moPhieu(k, code, o = {}) {
   const i = $(`#${k}-sl`); i.scrollIntoView({behavior: 'smooth', block: 'center'}); i.focus(); i.select();
 }
 
-// ---------- in phiếu
+// ---------- in: ngay trong trang, không mở cửa sổ mới (điện thoại và ứng dụng cài thường chặn)
+async function inTrang(ten, css, html) {
+  $('#in-ra')?.remove();
+  const d = document.createElement('div'), cu = document.title; d.id = 'in-ra';
+  const r = d.attachShadow({mode: 'open'});
+  r.innerHTML = `<style>*{box-sizing:border-box}${css}</style>${html}`;
+  document.body.append(d); document.body.classList.add('dang-in');
+  await Promise.all([...r.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
+  document.title = ten;                                             // tên file khi chọn Lưu PDF
+  print();
+  // iPhone chạy print() không chờ: chỉ dọn khi người dùng chạm lại vào trang
+  addEventListener('pointerdown', () => { document.body.classList.remove('dang-in'); document.title = cu; }, {once: true});
+}
 async function inPhieu(id) {
-  const w = open('', '_blank');
-  if (!w) return toast('Trình duyệt chặn cửa sổ in', 'e');
   const d = await api('/phieu/' + id);
   const ten = {'Nhập kho': 'PHIẾU NHẬP KHO', 'Xuất kho': 'PHIẾU XUẤT KHO', 'Chế mã': 'PHIẾU XUẤT KHO (CHẾ MÃ)',
                'Chế đổi': 'PHIẾU CHẾ ĐỔI', 'Chế hàng': 'PHIẾU CHẾ HÀNG', 'Hoàn phiếu': 'PHIẾU HOÀN',
                'Chuyển kho đi': 'PHIẾU XUẤT CHUYỂN KHO', 'Chuyển kho đến': 'PHIẾU NHẬP CHUYỂN KHO'}[d.nhan] || 'PHIẾU KHO';
   const ben = {'Nhập kho': 'Bên giao', 'Chuyển kho đi': 'Kho nhận', 'Chuyển kho đến': 'Kho xuất'}[d.nhan] || 'Bên nhận';
-  w.document.write(`<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>${ten} #${id}</title><style>
-    body{font:13px/1.45 Roboto,Arial,sans-serif;color:#111;margin:28px 34px} h1{font-size:20px;text-align:center;margin:6px 0 2px}
+  inTrang(`${ten} #${id}`, `
+    :host{font:13px/1.45 Roboto,Arial,sans-serif;color:#111} h1{font-size:20px;text-align:center;margin:6px 0 2px}
     .top{display:flex;justify-content:space-between;align-items:center} .top img{height:54px}
     .c{text-align:center;color:#555;margin:0 0 16px} table{width:100%;border-collapse:collapse;margin-top:12px}
     th,td{border:1px solid #444;padding:5px 7px} th{background:#eef3ef} .n{text-align:right} .k{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px}
-    .ky{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin-top:34px} .ky i{display:block;color:#666;font-size:12px;margin-bottom:60px}
-    @media print{body{margin:10mm}}</style></head><body>
+    .ky{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin-top:34px} .ky i{display:block;color:#666;font-size:12px;margin-bottom:60px}`, `
     <div class="top"><img src="${location.origin}/img/logo.png" alt=""><div style="text-align:right">Số: <b>${id}</b><br>Ngày: ${gio(d.ts)}</div></div>
     <h1>${ten}</h1><p class="c">${esc($('#warehouse').textContent)}</p>
     <div class="k"><div>${ben}: <b>${esc(d.khach || '')}</b></div><div>Mã đơn hàng: <b>${esc(d.don_hang || '')}</b></div>
@@ -1516,22 +1586,21 @@ async function inPhieu(id) {
     ${d.dong.map((r, n) => `<tr><td class="n">${n + 1}</td><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td>${esc(r.uom)}</td>
       <td class="n">${r.qty > 0 ? num(r.qty) : ''}</td><td class="n">${r.qty < 0 ? num(-r.qty) : ''}</td></tr>`).join('')}</tbody></table>
     <div class="ky"><div><b>Người lập phiếu</b><i>(ký, ghi rõ họ tên)</i></div><div><b>${ben}</b><i>(ký, ghi rõ họ tên)</i></div>
-      <div><b>Thủ kho</b><i>(ký, ghi rõ họ tên)</i></div></div>
-    <script>onload=()=>print()<\/script></body></html>`);
-  w.document.close();
+      <div><b>Thủ kho</b><i>(ký, ghi rõ họ tên)</i></div></div>`);
 }
 
 // ---------- tiện ích giao diện
-function toast(msg, kind = 'k') {
-  const t = document.createElement('div');
+function toast(msg, kind = 'k', nut) {
+  const t = document.createElement('div'), dong = () => { t.classList.add('ra'); setTimeout(() => t.remove(), 300); };
   t.className = 'toast ' + kind; t.textContent = msg; $('#toasts').append(t);
-  setTimeout(() => { t.classList.add('ra'); setTimeout(() => t.remove(), 300); }, 3200);
+  if (nut) { const b = document.createElement('button'); b.className = 'b g'; b.style.marginTop = '8px'; b.textContent = nut[0]; b.onclick = () => { nut[1](); dong(); }; t.append(document.createElement('br'), b); }
+  setTimeout(dong, nut ? 30000 : 3200);
 }
 document.addEventListener('pointerdown', e => {
   const b = e.target.closest('.b, .qa'); if (!b || b.disabled) return;
   const r = b.getBoundingClientRect(), d = Math.max(r.width, r.height), s = document.createElement('span');
   s.className = 'rip'; s.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
-  b.style.position ||= 'relative'; b.style.overflow = 'hidden'; b.append(s); setTimeout(() => s.remove(), 650);
+  if (getComputedStyle(b).position === 'static') b.style.position = 'relative'; b.style.overflow = 'hidden'; b.append(s); setTimeout(() => s.remove(), 650);
 });
 document.addEventListener('keydown', e => {
   if (e.key !== '/' || e.target.closest('input,textarea,select')) return;
@@ -1606,11 +1675,72 @@ async function timNhanh() {
   const ghi = TOI.role !== 'xem';
   const lenh = [...TABS.map(([k, t]) => ({t, p: 'Mở trang', f: () => go(k)})),
     ...(ghi ? [{t: 'Ghi phiếu nhập kho', p: 'Thao tác', f: () => moPhieu('nhap')}, {t: 'Ghi phiếu xuất kho', p: 'Thao tác', f: () => moPhieu('xuat')}] : []),
-    ...(QUAN_LY() ? [{t: 'Thêm mã mới', p: 'Thao tác', f: moThemMa}] : []),
+    {t: 'Quét tem QR', p: 'Thao tác', f: quetMa}, ...(QUAN_LY() ? [{t: 'Thêm mã mới', p: 'Thao tác', f: moThemMa}] : []),
     {t: 'Danh sách kho', p: 'Mở trang', f: () => location.href = '/'}];
   moTim({goi: 'Tìm mã hàng, tên hàng hoặc trang…', chon: d => d.f(),
     ds: q => q ? [...lenh, ...ITEMS.map(i => ({...dongMa(i), f: () => xemMa(i.code)}))] : lenh});
 }
+// ---------- tem QR + quét mã. Tem chứa link tới đúng mã nên camera điện thoại nào cũng mở được.
+const napLib = ten => napLib[ten] ??= new Promise((ok, loi) => { const s = document.createElement('script'); s.src = `/img/lib/${ten}.js`; s.onload = ok;
+  s.onerror = () => { napLib[ten] = null; s.remove(); loi('Không tải được, bạn kiểm tra mạng rồi thử lại'); }; document.head.append(s); });
+async function inTem(ds) {
+  if (!ds.length) return toast('Không có mã nào để in tem', 'e');
+  if (ds.length > 300) return toast(`Đang chọn ${ds.length} mã. Lọc còn tối đa 300 mã rồi in từng đợt nhé.`, 'e');
+  try { await napLib('qrcode'); } catch (e) { return toast(e, 'e'); }
+  const qr = code => { const q = qrcode(0, 'M'); q.addData(`${location.origin}${base}/#ma=${encodeURIComponent(code)}`); q.make(); return q.createSvgTag({scalable: true, margin: 2}); };
+  inTrang('Tem QR ' + $('#warehouse').textContent, `
+    :host{display:block;font:11px/1.3 Roboto,Arial,sans-serif;color:#111} .l{display:grid;grid-template-columns:repeat(3,1fr);gap:2mm}
+    .t{display:flex;gap:2mm;align-items:center;height:34mm;padding:1.5mm;border:1px dashed #aaa;break-inside:avoid;overflow:hidden}
+    svg{width:28mm;height:28mm;flex:none} .t div{min-width:0;overflow-wrap:anywhere} b{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+    code{display:block;font-size:10px;margin-top:1mm} small{color:#444}`,
+    `<div class="l">${ds.map(i => `<div class="t">${qr(i.code)}<div><b>${esc(i.name)}</b><code>${esc(i.code)}</code>${i.vi_tri ? `<small>Vị trí: ${esc(i.vi_tri)}</small>` : ''}</div></div>`).join('')}</div>`);
+}
+async function quetMa() {
+  if (!navigator.mediaDevices?.getUserMedia) return toast('Trình duyệt này không mở được camera. Hãy mở bằng Safari hoặc Chrome.', 'e');
+  const h = document.createElement('div'); h.id = 'quet'; h.setAttribute('role', 'dialog'); h.setAttribute('aria-label', 'Quét tem QR');
+  h.innerHTML = '<video playsinline muted></video><i></i><p>Đưa tem QR vào giữa khung</p><button class="b g">Đóng</button>';
+  document.body.append(h);
+  let luong, xong = false;
+  const v = h.querySelector('video'), dong = () => { xong = true; luong?.getTracks().forEach(t => t.stop()); h.remove(); removeEventListener('keydown', phim); };
+  const phim = e => e.key === 'Escape' && dong();
+  addEventListener('keydown', phim); h.querySelector('button').onclick = dong;
+  try {
+    [luong] = await Promise.all([navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment'}}), napLib('jsqr')]);
+    if (xong) return luong.getTracks().forEach(t => t.stop());
+    v.srcObject = luong; await v.play();
+  } catch (e) { dong(); return toast(e?.name === 'NotAllowedError' ? 'Bạn chưa cho phép dùng camera. Mở cài đặt trang và cho phép rồi thử lại.' : 'Không mở được camera', 'e'); }
+  const cv = document.createElement('canvas'), g = cv.getContext('2d', {willReadFrequently: true});
+  let la = '';
+  const xem = () => {
+    if (xong) return;
+    if (!h.isConnected) return dong();
+    const k = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight, 1)); cv.width = v.videoWidth * k; cv.height = v.videoHeight * k;
+    const d = cv.width && (g.drawImage(v, 0, 0, cv.width, cv.height), jsQR(g.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height, {inversionAttempts: 'dontInvert'}));
+    if (d?.data) {
+      let ma = d.data.trim(), kho = base + '/';
+      const m = /^https?:\/\/[^/]+(\/w\/\d+\/)#ma=(.+)$/.exec(ma);
+      if (m) try { kho = m[1]; ma = decodeURIComponent(m[2]); } catch {}
+      if (kho !== base + '/') { dong(); return location.href = `${kho}#ma=${encodeURIComponent(ma)}`; }     // tem của kho khác
+      if (ITEMS.some(i => i.code === ma)) { dong(); navigator.vibrate?.(60); return xemMa(ma); }
+      if (la !== ma) { la = ma; h.querySelector('p').textContent = `Mã "${ma.slice(0, 40)}" không có trong kho này`; }
+    }
+    setTimeout(xem, 120);
+  };
+  if (!ITEMS.length) await load().catch(() => {});
+  xem();
+}
+// mở từ tem QR (#ma=…) hoặc lối tắt trên biểu tượng ứng dụng (#tab=…, #quet)
+async function theoLink() {
+  const h = location.hash.slice(1); if (!h) return;
+  history.replaceState(null, '', location.pathname);
+  if (h === 'quet') return quetMa();
+  if (h.startsWith('tab=') && HERO[h.slice(4)]) return go(h.slice(4));
+  if (!h.startsWith('ma=')) return;
+  let ma; try { ma = decodeURIComponent(h.slice(3)); } catch { return; }
+  if (!ITEMS.length) await load().catch(() => {});
+  ITEMS.some(i => i.code === ma) ? xemMa(ma) : toast(`Mã ${ma} không có trong kho này`, 'e');
+}
+addEventListener('hashchange', theoLink);
 async function xemMa(code) {
   go('kho'); $('#tk-q').value = code; $('#tk-loai').value = ''; maChon = code;
   await khoLoad(); tkDraw(0);
@@ -1629,7 +1759,7 @@ function tkMenu(mo = $('#tk-menu').hidden) {
   m.hidden = !mo; $('#tk-nut').ariaExpanded = mo;
   if (mo) m.innerHTML = `<div class="toi">${avaHtml(TOI.user || '?', TOI.ten, TOI.ava)}<div><b>${esc(TOI.ten || TOI.user)}</b><small>${esc(TOI.ten_vai_tro || '')} · @${esc(TOI.user)}</small></div></div>
     ${TOI.demo ? '' : `<a href="/#ho-so">Sửa hồ sơ, ảnh đại diện</a><button onclick="go('nd');$('#pw-old').focus({preventScroll:true})">Đổi mật khẩu</button>`}
-    <a href="/">Danh sách kho</a><button onclick="dangXuat()">Đăng xuất</button>`;
+    <a href="/">Danh sách kho</a><a href="/huong-dan">Hướng dẫn bằng hình</a><button onclick="dangXuat()">Đăng xuất</button>`;
 }
 async function dangXuat() { await fetch('/logout', {method: 'POST'}); location.replace('/login'); }
 document.addEventListener('click', e => { if (!$('#tk-menu').hidden && (!e.target.closest('.hd-p') || e.target.closest('#tk-menu a, #tk-menu button'))) tkMenu(false); });
@@ -1919,19 +2049,16 @@ function dhDraw() {
       <td style="white-space:nowrap">${pillTT(d.trang_thai)}</td><td class="mut gio">${gio(d.ts)}</td></tr>`).join('') + '</tbody></table>';
 }
 async function inChuyen(id) {
-  const w = open('', '_blank');
-  if (!w) return toast('Trình duyệt chặn cửa sổ in', 'e');
   const c = await api('/chuyen/' + id);
   const ky = `<div class="ky"><div><b>Thủ kho</b><i>(ký, ghi rõ họ tên)</i></div><div><b>Người giao hàng</b><i>(ký, ghi rõ họ tên)</i></div>
     <div><b>Người nhận hàng</b><i>(ký, ghi rõ họ tên)</i></div></div>`;
-  w.document.write(`<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Biên bản giao hàng - chuyến #${id}</title><style>
-    body{font:13px/1.45 Roboto,Arial,sans-serif;color:#111;margin:28px 34px} h1{font-size:20px;text-align:center;margin:6px 0 2px}
+  inTrang(`Biên bản giao hàng - chuyến #${id}`, `
+    :host{font:13px/1.45 Roboto,Arial,sans-serif;color:#111} h1{font-size:20px;text-align:center;margin:6px 0 2px}
     .top{display:flex;justify-content:space-between;align-items:center} .top img{height:54px} .c{text-align:center;color:#555;margin:0 0 14px}
     table{width:100%;border-collapse:collapse;margin-top:8px} th,td{border:1px solid #444;padding:5px 7px} th{background:#eef3ef}
     .n{text-align:right} .k{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px} .don{break-inside:avoid;margin-top:18px}
     .don h2{font-size:14px;margin:0;border-bottom:2px solid #17663f;padding-bottom:3px}
-    .ky{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin-top:16px} .ky i{display:block;color:#666;font-size:12px;margin-bottom:54px}
-    @media print{body{margin:10mm} .don{page-break-inside:avoid}}</style></head><body>
+    .ky{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin-top:16px} .ky i{display:block;color:#666;font-size:12px;margin-bottom:54px}`, `
     <div class="top"><img src="${location.origin}/img/logo.png" alt=""><div style="text-align:right">Chuyến số: <b>${id}</b><br>Ngày giao: ${esc(c.ngay ? c.ngay.split('-').reverse().join('/') : gio(c.ts))}</div></div>
     <h1>BIÊN BẢN GIAO HÀNG</h1><p class="c">${esc($('#warehouse').textContent)}</p>
     <div class="k"><div>Xe: <b>${esc(c.xe || '')}</b></div><div>Tài xế: <b>${esc(c.tai_xe || '')}</b> ${c.sdt ? '· ' + esc(c.sdt) : ''}</div>
@@ -1940,9 +2067,7 @@ async function inChuyen(id) {
       <p style="margin:4px 0">Phiếu xuất: ${d.phieu.map(p => '#' + p.id).join(', ')}</p>
       <table><thead><tr><th>STT</th><th>Mã</th><th>Tên hàng hoá</th><th>ĐVT</th><th class="n">Số lượng</th><th class="n">Thực nhận</th></tr></thead><tbody>
       ${d.mat_hang.map((m, i) => `<tr><td class="n">${i + 1}</td><td>${esc(m.code)}</td><td>${esc(m.name)}</td><td>${esc(m.uom)}</td>
-        <td class="n">${num(m.qty)}</td><td></td></tr>`).join('')}</tbody></table>${ky}</div>`).join('')}
-    <script>onload=()=>print()<\/script></body></html>`);
-  w.document.close();
+        <td class="n">${num(m.qty)}</td><td></td></tr>`).join('')}</tbody></table>${ky}</div>`).join('')}`);
 }
 
 // ---------- người dùng
@@ -1964,9 +2089,16 @@ async function ndLoad() {
       <td>${doi ? `<select aria-label="Vai trò của ${esc(m.user)}" data-u="${esc(m.user)}" onchange="ndRole(this)">${[['quan_ly', 'Quản lý'], ['thu_kho', 'Thủ kho'], ['xem', 'Chỉ xem']].map(([k, t]) =>
         `<option value="${k}" ${k === m.role ? 'selected' : ''}>${t}</option>`).join('')}</select>` : `<span class="pill ${m.role === 'chu' ? 'v' : ''}">${esc(m.ten_vai_tro)}</span>`}</td>
       <td class="mut">${m.added ? gio(m.added) : '—'}</td>
-      <td>${m.role !== 'chu' && (doi || m.user === TOI.user) ? `<button class="x" data-u="${esc(m.user)}" onclick="ndXoa(this.dataset.u)">${m.user === TOI.user ? 'Rời kho' : 'Xóa'}</button>` : ''}</td></tr>`; }).join('') +
+      <td>${TOI.quan_tri && m.user !== TOI.user ? `<button class="x" style="color:var(--acc)" data-u="${esc(m.user)}" onclick="ndDatLai(this.dataset.u)">Đặt lại mật khẩu</button> ` : ''}${m.role !== 'chu' && (doi || m.user === TOI.user) ? `<button class="x" data-u="${esc(m.user)}" onclick="ndXoa(this.dataset.u)">${m.user === TOI.user ? 'Rời kho' : 'Xóa'}</button>` : ''}</td></tr>`; }).join('') +
     '</tbody></table>';
   return ds;
+}
+async function ndDatLai(u) {
+  const moi = prompt(`Mật khẩu mới cho ${u} (ít nhất 8 ký tự). Người này sẽ bị đăng xuất khỏi mọi máy.`);
+  if (moi === null) return;
+  const r = await fetch(`/users/${encodeURIComponent(u)}/password`, {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({new: moi})});
+  const d = await r.json().catch(() => ({}));
+  r.ok ? toast(`Đã đặt lại mật khẩu cho ${u}`) : toast(typeof d.detail === 'string' ? d.detail : 'Mật khẩu cần 8–128 ký tự', 'e');
 }
 async function khoGoi(method, body) {
   const r = await fetch(`/warehouses/${WID}`, {method, headers: {'Content-Type': 'application/json'}, body: body && JSON.stringify(body)});
@@ -2089,10 +2221,13 @@ document.addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft' && tourI) tour(tourI - 1, -1);
 });
 addEventListener('resize', () => tourI >= 0 && tour(tourI));
-toiSan.then(d => { if (!localStorage.getItem('kho-tour') && d.role !== 'xem') setTimeout(() => $('#s-tq').classList.contains('on') && tourI < 0 && tour(0), 900); });
+toiSan.then(d => { if (!localStorage.getItem('kho-tour') && d.role !== 'xem') setTimeout(() => !$('#quet') && $('#s-tq').classList.contains('on') && tourI < 0 && tour(0), 900); });
 
 load();
 go('tq');
+theoLink();
+localStorage.setItem('kho-cuoi', base + '/');
+navigator.serviceWorker?.register('/sw.js').catch(() => {});
 // ===== GIÁNG SINH & NĂM MỚI: tự hiện 1/12 – 15/1. Tuần lộc kéo thư ra, rồi thư mở. =====
 (() => {
   const d = new Date(), th = d.getMonth() + 1;

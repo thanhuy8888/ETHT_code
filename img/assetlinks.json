@@ -1,0 +1,2 @@
+[{"relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {"namespace": "android_app", "package_name": "vn.dientht.kho", "sha256_cert_fingerprints": ["4A:B1:48:00:CF:10:89:26:FE:FF:66:D2:BF:C0:79:32:B2:49:98:E4:30:B4:C8:67:AB:A3:FA:8F:A8:8B:A1:AD"]}}]

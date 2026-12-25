@@ -211,3 +211,35 @@ with tempfile.TemporaryDirectory() as tmp:
         assert guest.post("/login", json=login).is_success
         assert guest.get("/warehouses").json()["list"] == stores
     print("OK — tài khoản mẫu trên hai máy chủ tạm, đăng xuất và đăng nhập lại")
+
+    # điện thoại: trang công khai, giữ đăng nhập 30 ngày, quét tem khi chưa đăng nhập
+    client.post("/logout")
+    for duong, kieu in (("/huong-dan", "text/html"), ("/sw.js", "text/javascript"),
+                        ("/.well-known/assetlinks.json", "application/json"),
+                        ("/kho-etht.apk", "application/vnd.android.package-archive")):
+        r = client.get(duong)
+        assert r.status_code == 200 and r.headers["content-type"].startswith(kieu), duong
+    html = {"accept": "text/html"}
+    assert client.get("/w/1/", headers=html, follow_redirects=False).headers["location"] == "/?ve=/w/1/"
+    assert client.get("/w/1/items", headers=html, follow_redirects=False).headers["location"] == "/"
+    assert "Max-Age=43200" in client.post("/login", json=credentials).headers["set-cookie"]
+    assert "Max-Age=2592000" in client.post("/login", json={**credentials, "nho": True}).headers["set-cookie"]
+    print("OK — trang công khai, giữ đăng nhập, quét tem khi chưa đăng nhập")
+
+    # quản trị viên đặt lại mật khẩu; chủ kho thì không
+    moi = dict(new="mat-khau-moi")
+    assert client.put("/users/nv1/password", json=moi).status_code == 403
+    import hashlib, sqlite3
+    with sqlite3.connect(os.environ["KHO_DB"] + ".accounts.db") as c:
+        c.execute("INSERT OR REPLACE INTO users VALUES('admin',?,?)",
+                  (b"s", hashlib.pbkdf2_hmac("sha256", b"quan-tri-1", b"s", 600000)))
+    c.close()
+    ad, nv = TestClient(app.app), TestClient(app.app)
+    assert ad.post("/login", json=dict(username="admin", password="quan-tri-1")).is_success
+    assert ad.put("/users/admin/password", json=moi).status_code == 403
+    assert ad.put("/users/khong-co/password", json=moi).status_code == 404
+    assert ad.put("/users/other/password", json=dict(new="ngan")).status_code == 422
+    assert ad.put("/users/other/password", json=moi).is_success
+    assert nv.post("/login", json={**credentials, "username": "other"}).status_code == 401
+    assert nv.post("/login", json=dict(username="other", password=moi["new"])).is_success
+    print("OK — quản trị viên đặt lại mật khẩu")
