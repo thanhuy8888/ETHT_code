@@ -1,0 +1,37 @@
+// Vỏ Android mở https://khoetht.vercel.app bằng Chrome toàn màn hình (Trusted Web Activity). Không có mã Java.
+plugins { id 'com.android.application' version '8.7.3' }
+
+// Khoá ký KHÔNG nằm trong repo. Mất khoá thì bản mới không cài đè được bản cũ.
+def khoa = new Properties()
+def tep = file(System.getenv('KHOA_KHO') ?: 'khoa.properties')
+if (tep.exists()) tep.withInputStream { khoa.load(it) }
+
+android {
+    namespace 'vn.dientht.kho'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'vn.dientht.kho'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+    if (tep.exists()) signingConfigs {
+        kho {
+            storeFile new File(tep.absoluteFile.parentFile, khoa.storeFile)
+            storePassword khoa.storePassword
+            keyAlias khoa.keyAlias
+            keyPassword khoa.keyPassword
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            if (tep.exists()) signingConfig signingConfigs.kho
+        }
+    }
+}
+
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0' }

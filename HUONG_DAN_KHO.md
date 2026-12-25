@@ -50,6 +50,22 @@ Bảng chế cộng nhu cầu vật tư của tối đa 31 thành phẩm theo đ
 
 Trong kho, nhấn Ctrl + K để tìm nhanh mã hàng hoặc trang. Các ô chọn mã gõ tìm được, không cần dấu. Trên điện thoại, chọn "Thêm vào màn hình chính" trong trình duyệt để mở kho như một ứng dụng.
 
+## Điện thoại, tem QR và file APK
+
+Hướng dẫn bằng hình nằm ở /huong-dan (file huong-dan.html, ảnh trong img/hd). iPhone thêm trang vào màn hình chính bằng Safari. Android cài file /kho-etht.apk hoặc thêm vào màn hình chính bằng Chrome.
+
+APK chỉ là vỏ mở trang kho bằng Chrome, nên sửa web thì không phải dựng lại APK. Khi đổi tên miền, biểu tượng hoặc lối tắt thì dựng lại: tăng versionCode trong android/build.gradle, rồi chạy
+
+```sh
+cd android
+KHOA_KHO=/đường-dẫn/khoa.properties gradle assembleRelease
+cp build/outputs/apk/release/kho-etht-release.apk ../img/kho-etht.apk
+```
+
+Khoá ký (kho-etht.keystore và khoa.properties) không nằm trong repo. Mất khoá thì phải ký bằng khoá mới, sửa mã trong img/assetlinks.json, và mọi người phải gỡ app cũ trước khi cài bản mới.
+
+Nhân viên quên mật khẩu: quản trị viên vào trang Người dùng của kho, bấm Đặt lại mật khẩu.
+
 ## Bản demo Vercel
 
 Khi có biến VERCEL và chưa đặt KHO_DB, ứng dụng tạo sẵn tài khoản công khai trong SQLite riêng và điền sẵn thông tin đăng nhập. Đăng ký bị vô hiệu hóa. Lần đăng nhập đầu tiên tạo Kho mẫu ETHT. Mọi người dùng thử dùng chung dữ liệu trên cùng một instance. Không nhập dữ liệu thật. Khi instance thay đổi, cần đăng nhập lại và kho có thể trở về dữ liệu mẫu.

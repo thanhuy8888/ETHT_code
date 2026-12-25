@@ -22,7 +22,15 @@ import turso_sync
 
 current_db = ContextVar("current_db", default=None)
 current_user = ContextVar("current_user", default=None)
-TTL = 43200
+TTL = 43200                   # 12 giờ; tích "Giữ đăng nhập" thì 30 ngày
+TTL_NHO = 30 * 86400
+# Trang và file ai cũng mở được, không cần đăng nhập và không đụng tới dữ liệu kho
+CONG_KHAI = {
+    "/huong-dan": ("huong-dan.html", "text/html"),
+    "/sw.js": ("img/sw.js", "text/javascript"),
+    "/kho-etht.apk": ("img/kho-etht.apk", "application/vnd.android.package-archive"),
+    "/.well-known/assetlinks.json": ("img/assetlinks.json", "application/json"),   # chứng thực app Android là của trang này
+}
 # Nhập sai mật khẩu: 5 lần cho một tài khoản từ một máy, 30 lần cho một máy trên mọi tài khoản.
 # ponytail: đếm theo IP nên không chặn được tấn công từ nhiều IP; cần thì thêm fail2ban / WAF ở proxy
 SAI_TOI_DA, SAI_MOI_IP, SAI_CUA_SO = 5, 30, 900
@@ -47,6 +55,7 @@ def chi_quan_ly(method, sub, ap_dung):
 class Credentials(BaseModel):
     username: str = Field(pattern=r'^[a-zA-Z0-9_.@-]{3,80}$')
     password: str = Field(min_length=8, max_length=128)
+    nho: bool = False
 
 
 class Member(BaseModel):
@@ -59,9 +68,12 @@ class Role(BaseModel):
     role: Literal["quan_ly", "thu_kho", "xem"]
 
 
-class NewPassword(BaseModel):
-    old: str = Field(max_length=128)
+class ResetPassword(BaseModel):
     new: str = Field(min_length=8, max_length=128)
+
+
+class NewPassword(ResetPassword):
+    old: str = Field(max_length=128)
 
 
 # Ảnh có sẵn: avatar vẽ riêng (img/ava/*.svg), ảnh bìa (img/bia/*.svg và ảnh thật trong img/).
@@ -215,9 +227,10 @@ def portal(stock, db_path, init, db, *, demo=False):
                 user = c.execute("SELECT owner FROM sessions WHERE key=? AND expires>?",
                                  (digest(cookie), time.time())).fetchone()
             request.state.user = user and user[0]
-            if not user and path not in ("/", "/login", "/signup") and not path.startswith("/img/"):
+            if not user and path not in ("/", "/login", "/signup", *CONG_KHAI) and not path.startswith("/img/"):
                 if path.startswith("/w/") and request.headers.get("accept","").startswith("text/html"):
-                    return RedirectResponse("/")
+                    # quét tem QR khi chưa đăng nhập: đăng nhập xong quay lại đúng kho (phần #ma=… trình duyệt tự giữ)
+                    return RedirectResponse(f"/?ve={path}" if re.fullmatch(r"/w/\d+/", path) else "/")
                 return JSONResponse({"detail":"Phiên đã hết hạn", "demo": public_login}, 401,
                                     headers={"Cache-Control": "no-store"})
         response = await call_next(request)
@@ -316,13 +329,23 @@ def portal(stock, db_path, init, db, *, demo=False):
             hs = trang_tri(c, "u-" + request.state.user)
             bia = trang_tri(c, f"w-{request.path_params['wid']}")["bia"]
         return {"user": request.state.user, "role": request.state.role, "ten": hs["ten"], "ava": hs["ava"],
-                "bia_kho": bia, "ten_vai_tro": VAI_TRO[request.state.role], "demo": demo}
+                "bia_kho": bia, "ten_vai_tro": VAI_TRO[request.state.role], "demo": demo,
+                "quan_tri": request.state.user in ADMIN}
 
     @app.get("/")
     @app.get("/login")
     @app.get("/signup")
     def home():
         return FileResponse(Path(__file__).with_name("portal.html"))
+
+    def cong_khai(request: Request):
+        file, kieu = CONG_KHAI[request.url.path]
+        if not (tep := Path(__file__).parent / file).exists():
+            raise HTTPException(404, "Chưa có file này")
+        return FileResponse(tep, media_type=kieu)
+
+    for duong_dan in CONG_KHAI:
+        app.get(duong_dan)(cong_khai)
 
     @app.post("/login")
     @app.post("/signup")
@@ -353,9 +376,10 @@ def portal(stock, db_path, init, db, *, demo=False):
             token = demo_token or secrets.token_urlsafe(32)
             c.execute("DELETE FROM sessions WHERE expires<=? OR key=?",
                       (time.time(), digest(request.cookies.get("session",""))))
+            han = TTL_NHO if data.nho else TTL
             if not demo:
-                c.execute("INSERT INTO sessions VALUES(?,?,?)", (digest(token), name, time.time()+TTL))
-        response.set_cookie("session", token, httponly=True, samesite="lax", max_age=TTL,
+                c.execute("INSERT INTO sessions VALUES(?,?,?)", (digest(token), name, time.time()+han))
+        response.set_cookie("session", token, httponly=True, samesite="lax", max_age=han,
                             secure=request.url.scheme == "https" or bool(os.getenv("VERCEL")))
         return {"username": name}
 
@@ -550,6 +574,22 @@ def portal(stock, db_path, init, db, *, demo=False):
                       (request.state.user, digest(request.cookies.get("session", ""))))
         return {"ok": True}
 
+    @app.put("/users/{name}/password")
+    def dat_lai(name: str, data: ResetPassword, request: Request):
+        """Nhân viên quên mật khẩu. Chỉ quản trị viên: chủ kho đặt lại được thì chiếm được cả kho khác của người đó."""
+        if demo or request.state.user not in ADMIN:
+            raise HTTPException(403, "Chỉ quản trị viên đặt lại được mật khẩu người khác")
+        if name in ADMIN:
+            raise HTTPException(403, "Tài khoản quản trị tự đổi mật khẩu bằng mật khẩu cũ")
+        salt = secrets.token_bytes(16)
+        with connect() as c:
+            if not c.execute("UPDATE users SET salt=?, password=? WHERE name=?", (salt,
+                             hashlib.pbkdf2_hmac("sha256", data.new.encode(), salt, 600000), name)).rowcount:
+                raise HTTPException(404, "Không có tài khoản này")
+            c.execute("DELETE FROM sessions WHERE owner=?", (name,))
+            c.execute("DELETE FROM login_fails WHERE name=?", (name,))    # quên mật khẩu thường đã gõ sai tới mức bị khoá
+        return {"ok": True}
+
     @app.post("/warehouses")
     def create(data: Warehouse, request: Request):
         name = data.name.strip()
@@ -578,7 +618,7 @@ def portal(stock, db_path, init, db, *, demo=False):
 
         @app.middleware("http")
         async def turso(request: Request, call_next):
-            if request.url.path.startswith("/img/"):
+            if request.url.path.startswith("/img/") or request.url.path in CONG_KHAI:
                 return await call_next(request)
             async with khoa:
                 try:

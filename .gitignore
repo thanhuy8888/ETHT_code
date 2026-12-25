@@ -6,3 +6,10 @@ __pycache__/
 .env*
 .claude/settings.local.json
 backup/
+
+# Android: không đưa khoá ký và file dựng tạm lên repo
+android/build/
+android/.gradle/
+android/local.properties
+*.keystore
+khoa.properties
