@@ -1,12 +1,13 @@
 <!doctype html>
 <html lang="vi">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ETHT · Quản lý kho</title>
 <link rel="icon" href="/img/fav.png">
 <link rel="apple-touch-icon" href="/img/icon-180.png">
 <link rel="manifest" href="/img/manifest.webmanifest">
 <meta name="theme-color" content="#10442c">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Kho ETHT">
 <meta name="description" content="Nhập xuất, chế tủ điện theo định mức, đơn hàng và vận chuyển trên một trang.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Kho ETHT · Quản lý kho vật tư &amp; thành phẩm">
@@ -81,10 +82,17 @@ dialog form{padding:0}dialog h2{font-size:21px;margin:0}dialog h3{font-size:14px
 #create{margin-top:20px}#create label{margin:0}#create input[type=checkbox]{width:auto}
 output{display:block;color:#ae371c;margin-top:12px}
 [hidden]{display:none!important}
-@media(max-width:720px){strong span{display:none}.band{padding:0 16px 0 40px}#auth{display:block}aside{padding:24px;min-height:200px}aside h1{font-size:24px;margin-bottom:0}form{padding:24px}main{margin:24px auto}#hs-bia{height:120px}.hs-d{padding:0 16px 16px;margin-top:-26px}#hs-ava{width:80px;height:80px;font-size:30px}.row>*{flex-grow:1}}
+#auth .nho{display:flex;align-items:center;gap:10px;margin:-6px 0 18px;font-weight:500;cursor:pointer}#auth .nho input{width:18px;height:18px;margin:0;accent-color:#17663f}
+#cai{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#fff;border:1px solid #dce7e0;border-radius:14px;padding:14px 16px;margin:0 0 22px;box-shadow:0 4px 16px #10442c10}
+#cai img{width:52px;height:52px;border-radius:12px}#cai div{flex:1 1 180px;min-width:0}#cai p{margin:0;font-size:13.5px}#cai b{font-size:15.5px}
+#cai a,#cai button{padding:10px 14px;border-radius:9px;font-size:14px}#cai a{background:#17663f;color:#fff}#cai a.nhat{background:#e6f2ea;color:#10442c}
+footer{text-align:center;padding:0 20px 34px;font-size:14px}footer a{margin:0 10px;white-space:nowrap}
+@media(max-width:720px){input,select{font-size:16px!important}body{padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}strong span{display:none}.band{padding:0 16px 0 40px}#auth{display:block}aside{padding:24px;min-height:200px}aside h1{font-size:24px;margin-bottom:0}form{padding:24px}main{margin:24px auto}#hs-bia{height:120px}.hs-d{padding:0 16px 16px;margin-top:-26px}#hs-ava{width:80px;height:80px;font-size:30px}.row>*{flex-grow:1}}
 </style>
 <header><strong><img src="/img/logo.png" alt="ETHT"><span>Điện T.H.T Việt Nam<small>Quản lý kho vật tư</small></span></strong><div class="band"><span id="identity">Quản lý kho</span><button hidden id="logout">Đăng xuất</button></div></header>
 <main>
+<div id="cai" hidden><img src="/img/icon-180.png" alt=""><div><b>Dùng như ứng dụng trên điện thoại</b><p id="cai-chu"></p></div>
+<button id="cai-nut" hidden>Cài ngay</button><a id="cai-apk" href="/kho-etht.apk" hidden>Tải file APK</a><a id="cai-xem" class="nhat" href="/huong-dan#dien-thoai">Xem cách làm</a><button id="cai-an" class="nhat">Để sau</button></div>
 <section id="auth" hidden>
 <aside><div><b>CÔNG TY CỔ PHẦN ĐIỆN T.H.T VIỆT NAM</b><h1>Quản lý kho<br>vật tư &amp; thành phẩm</h1></div><p>Nhập, xuất, chế tủ điện theo định mức. Tồn kho tự cập nhật sau mỗi phiếu.</p>
 </aside>
@@ -92,6 +100,7 @@ output{display:block;color:#ae371c;margin-top:12px}
 <p id="demoHint" hidden style="background:#fff5d6;padding:14px;text-align:left;border-radius:8px"></p>
 <label>Tên đăng nhập<input required name="username" pattern="[a-zA-Z0-9_.@\-]{3,80}" title="3–80 ký tự gồm chữ không dấu, số hoặc . _ @ -" autocomplete="username"></label>
 <label>Mật khẩu<span class="mk"><input required name="password" type="password" minlength="8" maxlength="128" placeholder="Tối thiểu 8 ký tự"><button type="button" id="hien" aria-pressed="false">Hiện</button></span></label>
+<label class="nho" id="nho-o"><input type="checkbox" name="nho"> Giữ đăng nhập 30 ngày trên máy này</label>
 <button id="submitAuth"></button><output role="alert"></output><p><a id="switchAuth"></a></p></form>
 </section>
 <section hidden id="stores">
@@ -103,6 +112,7 @@ output{display:block;color:#ae371c;margin-top:12px}
 <div id="list"></div>
 </section><output id="error"></output>
 </main>
+<footer><a href="/huong-dan">Hướng dẫn sử dụng bằng hình</a><a href="/huong-dan#dien-thoai">Cài lên điện thoại</a></footer>
 <dialog id="dg" aria-labelledby="dg-ten"><form id="trangtri" method="dialog">
 <div class="dg-t" id="dg-xem"><div class="ava" id="dg-ava"></div></div>
 <div class="dg-b"><h2 id="dg-ten" tabindex="-1" autofocus style="outline:none"></h2>
@@ -116,12 +126,16 @@ output{display:block;color:#ae371c;margin-top:12px}
 <script>
 const $ = id => document.getElementById(id)
 let signup = location.pathname === '/signup'
+const ungDung=navigator.standalone||matchMedia('(display-mode:standalone)').matches      // đang mở từ biểu tượng trên màn hình
+const thamSo=new URLSearchParams(location.search)
+const ve=/^\/w\/\d+\/$/.test(thamSo.get('ve')||'')?thamSo.get('ve'):''                   // quét tem khi chưa đăng nhập
 async function start(){
   const response = await fetch('/warehouses')
   if(response.status===401){
     const {demo}=await response.json()
     if(demo){
       signup=false
+      $('nho-o').hidden=true
       $('switchAuth').hidden=true
       $('credentials').elements.username.value=demo.username
       $('credentials').elements.password.value=demo.password
@@ -129,6 +143,7 @@ async function start(){
       $('demoHint').textContent='Tài khoản dùng thử đã điền sẵn. Kho dùng chung, dữ liệu có thể bị đặt lại. Không nhập thông tin thật.'
     }
     $('auth').hidden=false
+    $('credentials').elements.nho.checked=!!ungDung
     $('title').textContent=$('submitAuth').textContent=signup?'Đăng ký':'Đăng nhập'
     $('credentials').elements.password.autocomplete=signup?'new-password':'current-password'
     $('switchAuth').href=signup?'/login':'/signup'
@@ -136,6 +151,11 @@ async function start(){
     return
   }
   const data=await response.json()
+  const mo=thamSo.get('mo')
+  if(mo&&data.list.length){                   // lối tắt trên biểu tượng ứng dụng: vào thẳng kho dùng gần nhất
+    const cuoi=localStorage.getItem('kho-cuoi'),w=data.list.find(w=>`/w/${w.id}/`===cuoi)||data.list[0]
+    return location.replace(`/w/${w.id}/#${mo==='quet'?'quet':'tab='+encodeURIComponent(mo)}`)
+  }
   $('logout').hidden=$('stores').hidden=false
   $('temporary').hidden=!data.temporary
   if(data.demo) $('temporary').textContent='Kho dùng chung. Mọi người dùng thử đều có thể xem và sửa dữ liệu. Chỉ nhập dữ liệu mẫu.'
@@ -291,16 +311,33 @@ for(const form of [$('credentials'),$('create')]) form.onsubmit=async event=>{
   const create=form.id==='create'
   const body=Object.fromEntries(new FormData(form))
   if(create)body.demo=form.elements.demo.checked
+  else body.nho=form.elements.nho.checked
   const button=form.querySelector('button:not([type=button])')
   button.disabled=true
   try{
     const response=await fetch(create?'/warehouses':signup?'/signup':'/login',
       {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
     const data=await response.json()
-    if(response.ok)location.replace(create?'/w/'+data.id+'/':'/')
+    if(response.ok)location.replace(create?'/w/'+data.id+'/':ve?ve+location.hash:'/'+(thamSo.get('mo')?location.search:''))
     else form.querySelector('output').textContent=typeof data.detail==='string'?data.detail:'Vui lòng kiểm tra thông tin.'
   }catch{form.querySelector('output').textContent='Không kết nối được máy chủ.'}
   finally{button.disabled=false}
 }
+// ---- cài lên điện thoại
+const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),android=/Android/.test(ua),trongApp=/Zalo|FBAN|FBAV|Messenger|Instagram/i.test(ua)
+let moiCai=null
+if((ios||android)&&!ungDung&&!localStorage.getItem('cai-an')){
+  $('cai').hidden=false
+  $('cai-chu').textContent=trongApp?`Bạn đang mở trong Zalo hoặc Facebook. Bấm nút ⋯ ở góc rồi chọn mở bằng ${ios?'Safari':'Chrome'} để cài.`
+    :ios?'Thêm vào Màn hình chính bằng nút Chia sẻ của Safari, mở lên chạy như một ứng dụng.':'Mở nhanh từ màn hình chính, chạy toàn màn hình.'
+  $('cai-apk').hidden=!android||trongApp
+  $('cai-an').onclick=()=>{localStorage.setItem('cai-an','1');$('cai').hidden=true}
+}
+addEventListener('beforeinstallprompt',e=>{
+  if($('cai').hidden)return
+  e.preventDefault();moiCai=e;$('cai-nut').hidden=false;$('cai-apk').className='nhat'
+})
+$('cai-nut').onclick=async()=>{moiCai.prompt();if((await moiCai.userChoice).outcome==='accepted')$('cai').hidden=true}
+navigator.serviceWorker?.register('/sw.js').catch(()=>{})
 start().catch(()=>$('error').textContent='Không tải được danh sách kho. Vui lòng thử lại.')
 </script></html>

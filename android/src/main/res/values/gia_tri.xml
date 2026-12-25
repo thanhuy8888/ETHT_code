@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="xanh">#10442C</color>
+    <string name="chung_thuc" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://khoetht.vercel.app\"}}]</string>
+    <string name="quet">Quét tem QR</string>
+    <string name="nhap_xuat">Nhập, xuất kho</string>
+    <string name="bang_che">Bảng chế</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="quet" android:enabled="true" android:icon="@mipmap/icon" android:shortcutShortLabel="@string/quet">
+        <intent android:action="android.intent.action.VIEW" android:data="https://khoetht.vercel.app/?mo=quet"
+            android:targetPackage="vn.dientht.kho" android:targetClass="com.google.androidbrowserhelper.trusted.LauncherActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="kho" android:enabled="true" android:icon="@mipmap/icon" android:shortcutShortLabel="@string/nhap_xuat">
+        <intent android:action="android.intent.action.VIEW" android:data="https://khoetht.vercel.app/?mo=kho"
+            android:targetPackage="vn.dientht.kho" android:targetClass="com.google.androidbrowserhelper.trusted.LauncherActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="che" android:enabled="true" android:icon="@mipmap/icon" android:shortcutShortLabel="@string/bang_che">
+        <intent android:action="android.intent.action.VIEW" android:data="https://khoetht.vercel.app/?mo=che"
+            android:targetPackage="vn.dientht.kho" android:targetClass="com.google.androidbrowserhelper.trusted.LauncherActivity" />
+    </shortcut>
+</shortcuts>
