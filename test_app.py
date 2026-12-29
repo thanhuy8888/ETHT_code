@@ -344,6 +344,28 @@ assert original_upload(**mapping, ton=5, ap_dung=True)["da_ap_dung"]
 assert ton(c, "00142") == 6
 assert list(c.execute("SELECT * FROM bom ORDER BY parent,child")) == old_bom
 
+# 22d. Sheet Theo dõi BO: SKU giữ chỗ, dòng lặp và xung đột.
+bo = original.create_sheet("Theo dõi BO")
+bo.append(["STT", "MÔ TẢ", "", "", "", "", "", "SKU", "", "", "", "", "ĐVT"])
+for idx, (sku, title) in enumerate([
+    ("NA", "Cáp"), ("NA", "Dây"), ("x", "Ống"), ("N/A", "Tủ"),
+    ("BO-01", "Van"), ("BO-01", "Van"),
+    ("BO-02", "Van lớn"), ("BO-02", "Van nhỏ"),
+    ("BO-03", "Tủ điện")], 1):
+    bo.append([idx, title, None, None, None, None, None, sku, None, None, None, None, "Bộ"])
+opts = dict(mode="materials", sheet=bo.title, header=1, code=8, name=2, uom=13)
+assert not original_upload(**opts, ap_dung=True)["ok"]
+assert not original_upload(**opts, skip_invalid=True, end=5, ap_dung=True)["ok"]
+preview = original_upload(**opts, skip_invalid=True)
+assert preview["ok"] and preview["material_count"] == 2
+assert [x["dong"] for x in preview["skipped"]] == [2, 3, 4, 5, 7, 8, 9]
+assert not c.execute("SELECT 1 FROM items WHERE code='BO-01'").fetchone()
+done = original_upload(**opts, skip_invalid=True, ap_dung=True)
+assert done["da_ap_dung"] and done["skipped"] == preview["skipped"]
+assert [x["code"] for x in done["them_item"]] == ["BO-01", "BO-03"]
+assert not done["ton_sua"] and not done["bom_xoa"]
+assert not original_upload(**opts, skip_invalid=True)["them_item"]
+
 # 23. Mua ngoài tách theo đơn, không ghi phiếu.
 before = len(A.docs())
 A.luu_mua_ngoai(A.MuaNgoai(don=" DH01 ", ghi_chu="20 đầu cốt", ben=" Cty ABC "))
