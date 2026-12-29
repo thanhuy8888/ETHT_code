@@ -112,28 +112,36 @@ def _stock_rows(wb, errors):
     return _read_materials(ws, start, columns, errors)
 
 
-def _read_materials(ws, start, columns, errors, end=None):
-    rows, seen = [], {}
+def _read_materials(ws, start, columns, errors, end=None, skipped=None):
+    rows, seen, conflicts = [], {}, set()
+    partial = skipped is not None
+
+    def reject(n, code, reason):
+        if partial:
+            skipped.append({"dong": n, "code": code, "reason": reason})
+            if code:
+                conflicts.add(code)
+        else:
+            errors.append(f"{ws.title} dòng {n}: {reason}")
     for n, row in enumerate(ws.iter_rows(min_row=start + 1, max_row=end,
                                          max_col=max(columns.values()) + 1), start + 1):
         values = {key: _txt(row[i].value) for key, i in columns.items()}
         code, raw = values["code"], values.get("ton")
-        if any(row[i].data_type == "e" for i in columns.values()):
-            errors.append(f"{ws.title} dòng {n}: ô chứa lỗi Excel, hãy kiểm tra lại công thức")
-            continue
         if code and isinstance(row[columns["code"]].value, int):
             fmt = row[columns["code"]].number_format
             if fmt and not fmt.strip("0") and len(fmt) <= 30:
                 code = code.zfill(len(fmt))
-        if not code and not raw:
+        if any(row[i].data_type == "e" for i in columns.values()):
+            reject(n, code, "Ô chứa lỗi Excel, hãy kiểm tra lại công thức")
+            continue
+        if not code and not raw and not (partial and any(values.values())):
             continue
         if not code:
-            errors.append(f"{ws.title} dòng {n}: có số tồn nhưng thiếu mã hàng")
+            reject(n, code, "Thiếu mã hàng")
             continue
-        if code in seen:
-            errors.append(f"{ws.title} dòng {n}: mã '{code}' trùng dòng {seen[code]}")
+        if partial and code.casefold() in {"na", "n/a", "x"}:
+            reject(n, code, "Mã giữ chỗ, cần điền SKU thật")
             continue
-        seen[code] = n
         ton = None
         if raw is not None:
             try:
@@ -141,10 +149,24 @@ def _read_materials(ws, start, columns, errors, end=None):
                 if not math.isfinite(ton):
                     raise ValueError
             except ValueError:
-                errors.append(f"{ws.title} dòng {n}: tồn kho '{raw}' không phải số hợp lệ")
+                reject(n, code, f"Tồn kho '{raw}' không phải số hợp lệ")
                 continue
-        rows.append({"dong": n, "code": code, "name": values.get("name"),
-                     "uom": values.get("uom"), "ton": ton})
+        item = {"code": code, "name": values.get("name"), "uom": values.get("uom"), "ton": ton}
+        if code in seen:
+            first = seen[code]
+            if partial and all(first[k] == v for k, v in item.items()):
+                skipped.append({"dong": n, "code": code, "reason": f"Trùng dữ liệu dòng {first['dong']}"})
+            else:
+                reject(n, code, f"Mã '{code}' trùng dòng {first['dong']}, cần đối chiếu")
+            continue
+        seen[code] = {"dong": n, **item}
+    for code, item in seen.items():
+        if code in conflicts:
+            reject(item["dong"], code, "Giữ nguyên kho vì có dòng cùng mã bị lỗi hoặc khác dữ liệu")
+        else:
+            rows.append(item)
+    if partial:
+        skipped.sort(key=lambda entry: entry["dong"])
     return rows
 
 
@@ -193,7 +215,7 @@ def material_layout(data, sheet=None, header=None):
         wb.close()
 
 
-def parse_materials(data, sheet, header, code, name, uom, ton, end=None):
+def parse_materials(data, sheet, header, code, name, uom, ton, end=None, skipped=None):
     """Chế độ vật tư không bao giờ đọc hoặc ghi định mức."""
     errors = []
     wb = load_workbook(io.BytesIO(data), data_only=True, read_only=True)
@@ -211,7 +233,7 @@ def parse_materials(data, sheet, header, code, name, uom, ton, end=None):
             raise ValueError("Mỗi trường phải dùng một cột khác nhau.")
         if min(columns.values()) < 0 or max(columns.values()) >= min(ws.max_column or 200, 200):
             raise ValueError("Cột đã chọn nằm ngoài bảng.")
-        rows = _read_materials(ws, header, columns, errors, end)
+        rows = _read_materials(ws, header, columns, errors, end, skipped)
         return rows, [], errors
     finally:
         wb.close()

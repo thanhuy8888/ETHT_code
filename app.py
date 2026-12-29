@@ -884,12 +884,13 @@ async def excel_nap(file: UploadFile = File(...), ap_dung: bool = False,
                     sheet: Optional[str] = None, header: Optional[int] = None,
                     code: Optional[int] = None, name: Optional[int] = None,
                     uom: Optional[int] = None, ton: Optional[int] = None,
-                    end: Optional[int] = None):
+                    end: Optional[int] = None, skip_invalid: bool = False):
     """ap_dung=false -> chỉ xem trước. Xem trước chạy ĐÚNG code áp dụng rồi ROLLBACK,
     nên những gì xem được chính là những gì sẽ xảy ra."""
     data = await file.read()
     if len(data) > 20 * 1024 * 1024:
         raise HTTPException(413, "File quá lớn (>20MB)")
+    skipped = []
     if mode == "standard":
         vat_tu, dinh_muc, loi = excel_io.parse(data)
     else:
@@ -897,13 +898,16 @@ async def excel_nap(file: UploadFile = File(...), ap_dung: bool = False,
             if mode == "layout":
                 return excel_io.material_layout(data, sheet, header)
             vat_tu, dinh_muc, loi = excel_io.parse_materials(
-                data, sheet, header, code, name, uom, ton, end)
+                data, sheet, header, code, name, uom, ton, end, skipped if skip_invalid else None)
         except ValueError as exc:
             return {"ok": False, "loi": [str(exc)]}
         except Exception:
             return {"ok": False, "loi": ["Không đọc được bảng vật tư. Hãy kiểm tra file .xlsx."]}
     if loi:
         return {"ok": False, "loi": loi}
+    if skipped and not vat_tu:
+        return {"ok": False, "loi": ["Không có dòng hợp lệ để nạp. Kiểm tra lại cột mã vật tư."],
+                "skipped": skipped}
     if not vat_tu and not dinh_muc:
         return {"ok": False, "loi": ["Không có dòng vật tư hoặc định mức để nhập."]}
     c = db()
@@ -913,6 +917,7 @@ async def excel_nap(file: UploadFile = File(...), ap_dung: bool = False,
             kq = nap(c, vat_tu, dinh_muc)
             if mode == "materials":
                 kq["material_count"] = len(vat_tu)
+                kq["skipped"] = skipped
             if kq["loi"] or not ap_dung:
                 c.execute("ROLLBACK")
                 return {"ok": not kq["loi"], "da_ap_dung": False, **kq}
