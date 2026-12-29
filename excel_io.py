@@ -72,9 +72,9 @@ def _header(value):
 
 
 _STOCK_COLUMNS = {
-    "code": {"ma", "mahang", "mahanghoa", "mavattu", "masanpham", "masp", "mavt", "sku"},
-    "name": {"ten", "tenhang", "tenhanghoa", "tenvattu", "tensanpham", "tensp", "tenvt"},
-    "uom": {"dvt", "donvi", "donvitinh"},
+    "code": {"ma", "mahang", "mahanghoa", "mavattu", "masanpham", "masp", "mavt", "sku", "ma3m", "mahang3m", "partnumber", "itemcode", "productcode"},
+    "name": {"ten", "tenhang", "tenhanghoa", "tenvattu", "tensanpham", "tensp", "tenvt", "mota", "description", "tenhanghoavattu"},
+    "uom": {"dvt", "donvi", "donvitinh", "unit", "uom"},
     "ton": {"ton", "tonkho", "slton", "sltonkho", "soluongton", "soluongtonkho",
             "toncuoi", "toncuoiky", "sltoncuoiky", "soluongtoncuoiky", "tonthucte"},
 }
@@ -109,10 +109,22 @@ def _stock_rows(wb, errors):
         errors.append(f"{ws.title} dòng {start}: nhiều cột cùng nghĩa. Chỉ giữ một cột cho mỗi trường.")
         return []
     columns = {key: cols[0] for key, cols in matches.items() if cols}
+    return _read_materials(ws, start, columns, errors)
+
+
+def _read_materials(ws, start, columns, errors, end=None):
     rows, seen = [], {}
-    for n, row in enumerate(ws.iter_rows(min_row=start + 1, values_only=True), start + 1):
-        values = {key: _txt(row[i]) for key, i in columns.items()}
-        code, raw = values["code"], values["ton"]
+    for n, row in enumerate(ws.iter_rows(min_row=start + 1, max_row=end,
+                                         max_col=max(columns.values()) + 1), start + 1):
+        values = {key: _txt(row[i].value) for key, i in columns.items()}
+        code, raw = values["code"], values.get("ton")
+        if any(row[i].data_type == "e" for i in columns.values()):
+            errors.append(f"{ws.title} dòng {n}: ô chứa lỗi Excel, hãy kiểm tra lại công thức")
+            continue
+        if code and isinstance(row[columns["code"]].value, int):
+            fmt = row[columns["code"]].number_format
+            if fmt and not fmt.strip("0") and len(fmt) <= 30:
+                code = code.zfill(len(fmt))
         if not code and not raw:
             continue
         if not code:
@@ -134,6 +146,75 @@ def _stock_rows(wb, errors):
         rows.append({"dong": n, "code": code, "name": values.get("name"),
                      "uom": values.get("uom"), "ton": ton})
     return rows
+
+
+def material_layout(data, sheet=None, header=None):
+    """Trả về tên cột và vài giá trị mẫu, không ghi kho."""
+    wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    try:
+        sheets = [ws.title for ws in wb.worksheets if ws.sheet_state == "visible"]
+        if not sheets:
+            raise ValueError("Không có sheet hiển thị.")
+        if sheet is None:
+            sheet = next((s for s in sheets if _header(s) == "vattu"), sheets[0])
+        if sheet not in sheets:
+            raise ValueError("Không tìm thấy sheet vật tư.")
+        ws = wb[sheet]
+        if header is None:
+            best = -1
+            header = 1
+            for n, row in enumerate(ws.iter_rows(max_row=50, max_col=200, values_only=True), 1):
+                keys = {_header(v) for v in row if v is not None}
+                score = sum(bool(keys & aliases) for aliases in _STOCK_COLUMNS.values())
+                if keys & _STOCK_COLUMNS["code"]:
+                    score += 5
+                if score > best:
+                    best, header = score, n
+        if not 1 <= header <= 10000:
+            raise ValueError("Dòng tiêu đề phải từ 1 đến 10000.")
+        sample = list(ws.iter_rows(min_row=header, max_row=header + 3,
+                                   max_col=min(ws.max_column or 200, 200), values_only=True))
+        if not sample:
+            raise ValueError("Không đọc được dòng tiêu đề.")
+        columns = []
+        for i, cells in enumerate(zip(*sample), 1):
+            title = _txt(cells[0]) or ""
+            example = next((_txt(v) for v in cells[1:] if _txt(v)), "")
+            columns.append({"index": i, "letter": get_column_letter(i),
+                            "title": title[:100], "example": example[:80]})
+        suggested = {}
+        for key, aliases in _STOCK_COLUMNS.items():
+            matches = [col["index"] for col in columns if _header(col["title"]) in aliases]
+            if len(matches) == 1:
+                suggested[key] = matches[0]
+        return {"sheets": sheets, "sheet": sheet, "header": header,
+                "columns": columns, "suggested": suggested}
+    finally:
+        wb.close()
+
+
+def parse_materials(data, sheet, header, code, name, uom, ton, end=None):
+    """Chế độ vật tư không bao giờ đọc hoặc ghi định mức."""
+    errors = []
+    wb = load_workbook(io.BytesIO(data), data_only=True, read_only=True)
+    try:
+        if sheet not in wb.sheetnames or wb[sheet].sheet_state != "visible":
+            raise ValueError("Chọn sheet vật tư hợp lệ.")
+        ws = wb[sheet]
+        if header is None or not 1 <= header <= 10000 or (end is not None and not header < end <= 1048576):
+            raise ValueError("Kiểm tra dòng tiêu đề và dòng cuối.")
+        if not code or not (name or ton):
+            raise ValueError("Chọn cột mã vật tư và ít nhất một cột tên hoặc tồn kho.")
+        columns = {key: col - 1 for key, col in
+                   (("code", code), ("name", name), ("uom", uom), ("ton", ton)) if col is not None}
+        if len(set(columns.values())) != len(columns):
+            raise ValueError("Mỗi trường phải dùng một cột khác nhau.")
+        if min(columns.values()) < 0 or max(columns.values()) >= min(ws.max_column or 200, 200):
+            raise ValueError("Cột đã chọn nằm ngoài bảng.")
+        rows = _read_materials(ws, header, columns, errors, end)
+        return rows, [], errors
+    finally:
+        wb.close()
 
 
 def parse(data: bytes):

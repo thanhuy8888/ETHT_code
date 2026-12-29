@@ -879,13 +879,29 @@ def nap(c, vat_tu, dinh_muc):
 
 
 @app.post("/excel")
-async def excel_nap(file: UploadFile = File(...), ap_dung: bool = False):
+async def excel_nap(file: UploadFile = File(...), ap_dung: bool = False,
+                    mode: Literal["standard", "layout", "materials"] = "standard",
+                    sheet: Optional[str] = None, header: Optional[int] = None,
+                    code: Optional[int] = None, name: Optional[int] = None,
+                    uom: Optional[int] = None, ton: Optional[int] = None,
+                    end: Optional[int] = None):
     """ap_dung=false -> chỉ xem trước. Xem trước chạy ĐÚNG code áp dụng rồi ROLLBACK,
     nên những gì xem được chính là những gì sẽ xảy ra."""
     data = await file.read()
     if len(data) > 20 * 1024 * 1024:
         raise HTTPException(413, "File quá lớn (>20MB)")
-    vat_tu, dinh_muc, loi = excel_io.parse(data)
+    if mode == "standard":
+        vat_tu, dinh_muc, loi = excel_io.parse(data)
+    else:
+        try:
+            if mode == "layout":
+                return excel_io.material_layout(data, sheet, header)
+            vat_tu, dinh_muc, loi = excel_io.parse_materials(
+                data, sheet, header, code, name, uom, ton, end)
+        except ValueError as exc:
+            return {"ok": False, "loi": [str(exc)]}
+        except Exception:
+            return {"ok": False, "loi": ["Không đọc được bảng vật tư. Hãy kiểm tra file .xlsx."]}
     if loi:
         return {"ok": False, "loi": loi}
     if not vat_tu and not dinh_muc:
@@ -895,6 +911,8 @@ async def excel_nap(file: UploadFile = File(...), ap_dung: bool = False):
         c.execute("BEGIN IMMEDIATE")
         try:
             kq = nap(c, vat_tu, dinh_muc)
+            if mode == "materials":
+                kq["material_count"] = len(vat_tu)
             if kq["loi"] or not ap_dung:
                 c.execute("ROLLBACK")
                 return {"ok": not kq["loi"], "da_ap_dung": False, **kq}

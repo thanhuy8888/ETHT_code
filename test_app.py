@@ -314,6 +314,36 @@ assert stock_upload(book, True)["ok"] and ton(c, "VT-SU-DO") == 777
 assert list(c.execute("SELECT * FROM bom ORDER BY parent,child")) == old_bom
 assert not stock_upload(Workbook(), True)["ok"]
 
+# 22c. Ánh xạ file gốc, cột giá không được dùng làm số tồn.
+def original_upload(**options):
+    buf = io.BytesIO()
+    original.save(buf)
+    return asyncio.run(A.excel_nap(up(buf.getvalue()), **options))
+
+
+original = Workbook()
+original.active.title = "Bìa"
+material = original.create_sheet("Vật tư")
+material.append(["Bảng giá 3M"])
+material.append(["Đơn giá", "Tên vật tư", "Mã VT", "ĐVT", "SL cuối"])
+material.append([95000, "Vật tư mẫu", 142, "hộp", 6])
+material["C3"].number_format = "00000"
+material.append([None, "Tổng cộng", None, None, 6])
+original.create_sheet("DinhMuc").append(X.COT_DM)
+original["DinhMuc"].append(["Vòng", "", "Vòng", "", 1])
+layout = original_upload(mode="layout")
+assert layout["sheet"] == "Vật tư" and layout["header"] == 2
+assert layout["suggested"] == {"name": 2, "code": 3, "uom": 4}
+mapping = dict(mode="materials", sheet="Vật tư", header=2, code=3, name=2, uom=4, end=3)
+assert not original_upload(**mapping, ton=3, ap_dung=True)["ok"]
+assert original_upload(**mapping)["them_item"][0]["code"] == "00142"
+assert not c.execute("SELECT 1 FROM items WHERE code='00142'").fetchone()
+assert original_upload(**mapping, ap_dung=True)["da_ap_dung"]
+assert ton(c, "00142") == 0
+assert original_upload(**mapping, ton=5, ap_dung=True)["da_ap_dung"]
+assert ton(c, "00142") == 6
+assert list(c.execute("SELECT * FROM bom ORDER BY parent,child")) == old_bom
+
 # 23. Mua ngoài tách theo đơn, không ghi phiếu.
 before = len(A.docs())
 A.luu_mua_ngoai(A.MuaNgoai(don=" DH01 ", ghi_chu="20 đầu cốt", ben=" Cty ABC "))
