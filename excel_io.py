@@ -11,6 +11,8 @@ File xuất ra CHÍNH LÀ file mẫu: kho sửa trên dữ liệu thật rồi n
 không phải gõ lại từ đầu.
 """
 import io
+import math
+import unicodedata
 
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font
@@ -64,6 +66,76 @@ def _txt(v):
     return str(v).strip() if v is not None and str(v).strip() != "" else None
 
 
+def _header(value):
+    text = unicodedata.normalize("NFD", str(value or "").casefold().replace("đ", "d"))
+    return "".join(c for c in text if c.isalnum())
+
+
+_STOCK_COLUMNS = {
+    "code": {"ma", "mahang", "mahanghoa", "mavattu", "masanpham", "masp", "mavt", "sku"},
+    "name": {"ten", "tenhang", "tenhanghoa", "tenvattu", "tensanpham", "tensp", "tenvt"},
+    "uom": {"dvt", "donvi", "donvitinh"},
+    "ton": {"ton", "tonkho", "slton", "sltonkho", "soluongton", "soluongtonkho",
+            "toncuoi", "toncuoiky", "sltoncuoiky", "soluongtoncuoiky", "tonthucte"},
+}
+
+
+def _stock_header(ws):
+    for n, row in enumerate(ws.iter_rows(max_row=min(ws.max_row, 30), values_only=True), 1):
+        headers = [_header(value) for value in row]
+        matches = {key: [i for i, h in enumerate(headers) if h in aliases]
+                   for key, aliases in _STOCK_COLUMNS.items()}
+        if matches["code"] and matches["ton"]:
+            return n, matches
+    return None
+
+
+def _stock_rows(wb, errors):
+    # Ưu tiên bảng mẫu. Không tự chọn một kho khi nhiều bảng cùng khớp.
+    sheets = [ws for ws in wb.worksheets if _header(ws.title) == "vattu"]
+    candidates = sheets or [ws for ws in wb.worksheets
+                            if ws.title != "DinhMuc" and ws.sheet_state == "visible"]
+    found = [(ws, header) for ws in candidates if (header := _stock_header(ws))]
+    if not found:
+        if sheets or "DinhMuc" not in wb.sheetnames:
+            errors.append("Không tìm thấy cột Mã hàng và Tồn kho trên cùng một dòng "
+                          "trong 30 dòng đầu. Có thể dùng mẫu VatTu (Mã, Tên, ĐVT, Tồn kho).")
+        return []
+    if len(found) != 1:
+        errors.append("Có nhiều bảng tồn kho. Chỉ giữ một bảng cần nhập hoặc đặt tên bảng đó là VatTu.")
+        return []
+    ws, (start, matches) = found[0]
+    if any(len(cols) > 1 for cols in matches.values()):
+        errors.append(f"{ws.title} dòng {start}: nhiều cột cùng nghĩa. Chỉ giữ một cột cho mỗi trường.")
+        return []
+    columns = {key: cols[0] for key, cols in matches.items() if cols}
+    rows, seen = [], {}
+    for n, row in enumerate(ws.iter_rows(min_row=start + 1, values_only=True), start + 1):
+        values = {key: _txt(row[i]) for key, i in columns.items()}
+        code, raw = values["code"], values["ton"]
+        if not code and not raw:
+            continue
+        if not code:
+            errors.append(f"{ws.title} dòng {n}: có số tồn nhưng thiếu mã hàng")
+            continue
+        if code in seen:
+            errors.append(f"{ws.title} dòng {n}: mã '{code}' trùng dòng {seen[code]}")
+            continue
+        seen[code] = n
+        ton = None
+        if raw is not None:
+            try:
+                ton = float(raw.replace(",", "."))
+                if not math.isfinite(ton):
+                    raise ValueError
+            except ValueError:
+                errors.append(f"{ws.title} dòng {n}: tồn kho '{raw}' không phải số hợp lệ")
+                continue
+        rows.append({"dong": n, "code": code, "name": values.get("name"),
+                     "uom": values.get("uom"), "ton": ton})
+    return rows
+
+
 def parse(data: bytes):
     """Đọc file -> (vat_tu, dinh_muc, loi). Gom HẾT lỗi rồi trả một lần."""
     loi, vat_tu, dinh_muc = [], [], []
@@ -72,27 +144,7 @@ def parse(data: bytes):
     except Exception as e:
         return [], [], [f"Không đọc được file Excel: {e}"]
 
-    if "DinhMuc" not in wb.sheetnames:
-        loi.append("Thiếu sheet 'DinhMuc'")
-
-    if "VatTu" in wb.sheetnames:
-        ws = wb["VatTu"]
-        for n, row in enumerate(ws.iter_rows(min_row=2, values_only=True), 2):
-            row = list(row) + [None] * 4
-            code = _txt(row[0])
-            if not code:
-                continue
-            ton = row[3]
-            if ton is not None and str(ton).strip() != "":
-                try:
-                    ton = float(str(ton).replace(",", "."))
-                except ValueError:
-                    loi.append(f"VatTu dòng {n}: tồn kho '{row[3]}' không phải số")
-                    continue
-            else:
-                ton = None
-            vat_tu.append({"dong": n, "code": code, "name": _txt(row[1]) or code,
-                           "uom": _txt(row[2]) or "cái", "ton": ton})
+    vat_tu = _stock_rows(wb, loi)
 
     if "DinhMuc" in wb.sheetnames:
         ws = wb["DinhMuc"]

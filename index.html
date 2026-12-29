@@ -686,16 +686,17 @@
 
 <section id="s-xl">
   <div class="card">
-    <h2>Nạp định mức hàng loạt từ Excel</h2>
+    <h2>Nạp tồn kho và định mức từ Excel</h2>
     <p class="note">
       Tải file về, kho điền số lượng định mức và tồn kho vào, rồi nạp lại.
       File tải về đã có sẵn dữ liệu hiện tại — sửa trên đó, không phải gõ lại từ đầu.</p>
     <div class="row">
       <a class="b" href="/excel">1. Tải file Excel</a>
-      <input id="xl-file" type="file" accept=".xlsx">
+      <input id="xl-file" onchange="$('#xl-out').replaceChildren()" type="file" accept=".xlsx">
       <button class="b g" onclick="xlNap(false)">2. Kiểm tra</button>
     </div>
     <p class="note" style="margin:8px 0 0">
+      <b>Chỉ nạp tồn kho?</b> Dùng một bảng có cột <b>Mã hàng</b> và <b>Tồn kho</b>. Tên và ĐVT có thể để trống. Không cần sheet DinhMuc, định mức cũ được giữ nguyên.<br>
       Sheet <b>DinhMuc</b>: cột <i>Mã</i> để trống = lặp lại mã dòng trên.
       Mã nào có trong file thì định mức của mã đó bị <b>thay nguyên cụm</b> —
       dòng nào xoá khỏi file là xoá khỏi định mức.
@@ -1413,6 +1414,7 @@ async function xlNap(apDung) {
   try {
     const r = await stockFetch('/excel?ap_dung=' + (apDung ? 'true' : 'false'), {method: 'POST', body: fd});
     d = await r.json();
+    if (f !== $('#xl-file').files[0]) return;
     if (!r.ok) throw d.detail ?? d;
   } catch (e) { $('#xl-out').innerHTML = errHtml(e); return; }
 

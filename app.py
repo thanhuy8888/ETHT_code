@@ -840,12 +840,14 @@ def nap(c, vat_tu, dinh_muc):
         upsert(d["child"], d["cname"], None, "ma" if d["child"] in ma_set else "vattu")
 
     # định mức: thay nguyên cụm của từng mã có trong file, không trộn lẫn
-    ph = ",".join("?" * len(ma_set))
-    truoc = {(r["parent"], r["child"]): r["qty"] for r in
-             c.execute(f"SELECT parent,child,qty FROM bom WHERE parent IN ({ph})", list(ma_set))}
-    c.execute(f"DELETE FROM bom WHERE parent IN ({ph})", list(ma_set))
-    c.executemany("INSERT INTO bom(parent,child,qty) VALUES(?,?,?)",
-                  [(d["parent"], d["child"], d["qty"]) for d in dinh_muc])
+    truoc = {}
+    if ma_set:
+        ph = ",".join("?" * len(ma_set))
+        truoc = {(r["parent"], r["child"]): r["qty"] for r in
+                 c.execute(f"SELECT parent,child,qty FROM bom WHERE parent IN ({ph})", list(ma_set))}
+        c.execute(f"DELETE FROM bom WHERE parent IN ({ph})", list(ma_set))
+        c.executemany("INSERT INTO bom(parent,child,qty) VALUES(?,?,?)",
+                      [(d["parent"], d["child"], d["qty"]) for d in dinh_muc])
 
     sau = {(d["parent"], d["child"]): d["qty"] for d in dinh_muc}
     bom_them = [{"parent": p, "child": ch, "qty": q} for (p, ch), q in sau.items() if (p, ch) not in truoc]
@@ -886,8 +888,8 @@ async def excel_nap(file: UploadFile = File(...), ap_dung: bool = False):
     vat_tu, dinh_muc, loi = excel_io.parse(data)
     if loi:
         return {"ok": False, "loi": loi}
-    if not dinh_muc:
-        return {"ok": False, "loi": ["File không có dòng định mức nào"]}
+    if not vat_tu and not dinh_muc:
+        return {"ok": False, "loi": ["Không có dòng vật tư hoặc định mức để nhập."]}
     c = db()
     try:
         c.execute("BEGIN IMMEDIATE")

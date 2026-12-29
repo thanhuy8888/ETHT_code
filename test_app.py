@@ -280,6 +280,40 @@ assert ton(c, "VT-SU-DO") == t2, "xem trước mà đã ghi kho"
 asyncio.run(A.excel_nap(up(data2), ap_dung=True))
 assert ton(c, "VT-SU-DO") == 777
 
+# 22b. Tồn kho riêng, tiêu đề sau dòng tên báo cáo, không ghi đè danh mục.
+def stock_upload(book, apply):
+    buf = io.BytesIO()
+    book.save(buf)
+    return asyncio.run(A.excel_nap(up(buf.getvalue()), ap_dung=apply))
+
+
+book = Workbook()
+sheet = book.active
+sheet.title = "Tồn kho 3M"
+sheet.append(["Báo cáo tồn kho"])
+sheet.append(["STT", "Tồn cuối kỳ", "Mã hàng"])
+sheet.append([1, 0, "VT-SU-DO"])
+sheet.append([2, None, "VT-DENBAO"])
+old_bom = list(c.execute("SELECT * FROM bom ORDER BY parent,child"))
+old_items = list(c.execute("SELECT * FROM items ORDER BY code"))
+old_qty = ton(c, "VT-DENBAO")
+preview = stock_upload(book, False)
+assert preview["ok"] and preview["ton_sua"] == [{"code": "VT-SU-DO", "tu": 777, "thanh": 0}]
+assert ton(c, "VT-SU-DO") == 777
+assert stock_upload(book, True)["da_ap_dung"]
+assert ton(c, "VT-SU-DO") == 0 and ton(c, "VT-DENBAO") == old_qty
+assert list(c.execute("SELECT * FROM bom ORDER BY parent,child")) == old_bom
+assert list(c.execute("SELECT * FROM items ORDER BY code")) == old_items
+sheet["B3"] = 777
+sheet.append([3, 42, "VT-SU-DO"])
+assert not stock_upload(book, True)["ok"] and ton(c, "VT-SU-DO") == 0
+sheet.delete_rows(5)
+sheet.title = "VatTu"
+book.create_sheet("DinhMuc").append(X.COT_DM)
+assert stock_upload(book, True)["ok"] and ton(c, "VT-SU-DO") == 777
+assert list(c.execute("SELECT * FROM bom ORDER BY parent,child")) == old_bom
+assert not stock_upload(Workbook(), True)["ok"]
+
 # 23. Mua ngoài tách theo đơn, không ghi phiếu.
 before = len(A.docs())
 A.luu_mua_ngoai(A.MuaNgoai(don=" DH01 ", ghi_chu="20 đầu cốt", ben=" Cty ABC "))
