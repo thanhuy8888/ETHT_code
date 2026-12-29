@@ -519,10 +519,11 @@
     <input id="tq-ton-q" type="search" name="tim-ton" autocomplete="off" placeholder="Tìm theo tên sản phẩm hoặc mã hiệu…" oninput="tqTon(0)" style="width:100%;margin-bottom:12px">
     <div id="tq-ton"></div><div id="tq-ton-pages"></div></div>
   <div class="qas">
+    <button class="qa" onclick="go('xl')"><i style="background:var(--acc)"></i><span>Nạp vật tư<small>Chọn file Excel gốc</small></span></button>
     <button class="qa" onclick="moPhieu('nhap')"><i style="background:var(--ok)"></i><span>Nhập kho<small>Ghi phiếu nhập</small></span></button>
     <button class="qa" onclick="moPhieu('xuat')"><i style="background:var(--bad)"></i><span>Xuất kho<small>Trừ theo định mức</small></span></button>
     <button class="qa" onclick="go('che')"><i style="background:var(--warn)"></i><span>Bảng chế<small>Tháo 1 mã, chế ra mã khác</small></span></button>
-    <button class="qa" onclick="go('xl')"><i style="background:var(--violet)"></i><span>Kiểm kê<small>Đếm thực tế, chốt sổ</small></span></button>
+    <button class="qa" onclick="go('xl'); $('#xl-count').open = true; $('#xl-count').scrollIntoView({block:'center'})"><i style="background:var(--violet)"></i><span>Kiểm kê<small>Đếm thực tế, chốt sổ</small></span></button>
     <button class="qa" onclick="go('vc')"><i style="background:var(--teal)"></i><span>Vận chuyển<small>Gom phiếu theo đơn, xếp chuyến</small></span></button>
   </div>
   <div class="grid2">
@@ -542,7 +543,7 @@
     <div class="card-h"><div><h2>Bảng chế</h2></div></div>
     <div class="trong" id="cd-trong"><h3>Chưa có mã nào chế được</h3>
       <p>Bảng chế cần ít nhất hai thành phẩm đã có định mức. Khai từng mã, hoặc nạp một lần bằng file Excel.</p>
-      <div class="row"><button class="b" onclick="go('xl')">Nạp từ Excel</button><button class="b g" onclick="go('dm')">Khai định mức</button>
+      <div class="row"><button class="b" onclick="go('xl')">Nạp vật tư từ Excel</button><button class="b g" onclick="go('dm')">Khai định mức</button>
         <button class="b g ql" onclick="moThemMa()">Thêm mã mới</button></div></div>
     <div class="pair">
       <div class="side goc"><span class="tag">Hàng gốc · tháo ra</span>
@@ -686,26 +687,39 @@
 
 <section id="s-xl">
   <div class="card">
-    <h2>Nạp định mức hàng loạt từ Excel</h2>
-    <p class="note">
-      Tải file về, kho điền số lượng định mức và tồn kho vào, rồi nạp lại.
-      File tải về đã có sẵn dữ liệu hiện tại — sửa trên đó, không phải gõ lại từ đầu.</p>
+    <h2>Nạp vật tư từ Excel</h2>
+    <p class="note">Chọn file gốc .xlsx để nhập danh mục và số tồn. Không cần đổi tên sheet hoặc thêm DinhMuc.</p>
     <div class="row">
-      <a class="b" href="/excel">1. Tải file Excel</a>
-      <input id="xl-file" type="file" accept=".xlsx">
-      <button class="b g" onclick="xlNap(false)">2. Kiểm tra</button>
+      <input id="xl-file" aria-label="File vật tư" onchange="xlSetup()" type="file" accept=".xlsx">
+      <button class="b" id="xl-check" onclick="xlNap(false)" disabled>Kiểm tra và xem trước</button>
     </div>
-    <p class="note" style="margin:8px 0 0">
-      Sheet <b>DinhMuc</b>: cột <i>Mã</i> để trống = lặp lại mã dòng trên.
-      Mã nào có trong file thì định mức của mã đó bị <b>thay nguyên cụm</b> —
-      dòng nào xoá khỏi file là xoá khỏi định mức.
-      Sheet <b>VatTu</b>: cột <i>Tồn kho</i> điền số sẽ chỉnh tồn về đúng số đó
-      (ghi 1 phiếu điều chỉnh); để trống thì giữ nguyên tồn.</p>
-    <div id="xl-out"></div>
+    <div id="xl-layout" hidden style="margin:16px 0">
+      <div class="row">
+        <label>Sheet vật tư<select id="xl-sheet" onchange="xlSetup('sheet')"></select></label>
+        <label>Dòng tiêu đề<input id="xl-header" type="number" min="1" max="10000"
+          oninput="xlReset()" onchange="xlSetup('header')"></label>
+        <label>Dòng cuối (tùy chọn)<input id="xl-end" type="number" min="2" placeholder="Đến hết sheet" oninput="xlReset()"></label>
+      </div>
+      <h3>Đối chiếu cột với file gốc</h3>
+      <div id="xl-columns" onchange="xlReset()"></div>
+      <p class="note">Chọn mã và ít nhất một cột tên hoặc tồn kho. Bỏ qua cột giá. Nếu chỉ nhập danh mục, chọn “Không nhập” ở Tồn kho. Số 0 sẽ đưa tồn về 0, ô trống giữ nguyên. Định mức được giữ nguyên.</p>
+    </div>
+    <div id="xl-out" aria-live="polite"></div>
   </div>
 
-  <div class="card">
-    <h2>Kiểm kê kho</h2>
+  <details class="card">
+    <summary>Nạp định mức từ Excel</summary>
+    <p class="note">Dùng sheet <b>DinhMuc</b> trong file mẫu. Để trống mã để lặp lại mã dòng trên. Mỗi mã có trong file sẽ thay toàn bộ định mức cũ. Nếu có sheet <b>VatTu</b>, số tồn đã điền cũng sẽ được cập nhật.</p>
+    <div class="row">
+      <a class="b g" href="/excel">Tải mẫu định mức</a>
+      <input id="dm-file" aria-label="File định mức" type="file" accept=".xlsx" onchange="dmFileChanged()">
+      <button class="b g" id="dm-check" onclick="xlNap(false, true)" disabled>Kiểm tra định mức</button>
+    </div>
+    <div id="dm-file-out" aria-live="polite"></div>
+  </details>
+
+  <details class="card" id="xl-count">
+    <summary>Kiểm kê kho</summary>
     <p class="note">
       Tải phiếu kiểm kê, đi đếm, điền cột <b>Đếm thực tế</b> rồi nạp lại.
       Tồn sẽ được đưa về đúng số đếm bằng một phiếu điều chỉnh — sổ cũ giữ nguyên.</p>
@@ -718,7 +732,7 @@
     <p class="note" style="margin:8px 0 0">
       Dòng nào bỏ trống cột <i>Đếm thực tế</i> thì coi như chưa đếm — tồn giữ nguyên.</p>
     <div id="kk-out"></div>
-  </div>
+  </details>
 </section>
 
 <section id="s-vc">
@@ -901,7 +915,7 @@ function tblVT(rows, showTon = true) {
 
 
 // ---------- tabs
-const TABS = [['tq','Tổng quan'],['don','Đơn hàng'],['kho','Nhập xuất & tồn kho'],['che','Bảng chế'],['dm','Định mức'],['xl','Excel & kiểm kê'],['vc','Vận chuyển'],['ck','Chuyển kho'],['nd','Người dùng']];
+const TABS = [['tq','Tổng quan'],['xl','Nạp vật tư'],['don','Đơn hàng'],['kho','Nhập xuất & tồn kho'],['che','Bảng chế'],['dm','Định mức'],['vc','Vận chuyển'],['ck','Chuyển kho'],['nd','Người dùng']];
 const HINH = {tq: 'M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z', don: 'M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5M9 13h7M9 17h5',
   kho: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9', che: 'M4 8h13M14 5l3 3-3 3M20 16H7M10 13l-3 3 3 3',
   dm: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01', xl: 'M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14', vc: 'M3 6h11v10H3zM14 9h4l3 4v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4M17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4',
@@ -920,7 +934,7 @@ const HERO = {
   kho: ['tu-dien', 'Nhập xuất & tồn kho', 'Ghi phiếu nhập, xuất và theo dõi tồn'],
   che: ['bang-cap-3m', 'Bảng chế', 'Tháo bộ, chế mã và nạp phiếu chế hàng'],
   dm: ['tu-msb', 'Định mức', 'Mỗi thành phẩm gồm những vật tư nào'],
-  xl: ['nang-luong', 'Excel & kiểm kê', 'Nạp định mức, tồn kho và chốt kiểm kê'],
+  xl: ['nang-luong', 'Nạp vật tư', 'Nhập danh mục và tồn kho từ Excel'],
   vc: ['tu-ats', 'Vận chuyển', 'Gom phiếu theo đơn, xếp chuyến giao'],
   ck: ['tu-metalclad', 'Chuyển kho', 'Điều chuyển hàng giữa các kho'],
   nd: ['tu-dieu-khien', 'Người dùng', 'Thành viên kho và phân quyền'],
@@ -1404,39 +1418,127 @@ function chg(ten, rows, cols) {
     ).join('') + '</tr>').join('') + '</tbody></table>';
 }
 
-async function xlNap(apDung) {
-  const f = $('#xl-file').files[0];
-  if (!f) { $('#xl-out').innerHTML = '<div class="msg e">Chưa chọn file.</div>'; return; }
-  $('#xl-out').innerHTML = '<p class="mut">Đang đọc file…</p>';
+let xlVersion = 0, xlPreview = null;
+function xlReset() {
+  xlVersion++;
+  xlPreview = null;
+  $('#xl-out').replaceChildren();
+}
+
+async function xlSetup(change) {
+  xlReset();
+  const version = xlVersion;
+  const file = $('#xl-file').files[0];
+  $('#xl-layout').hidden = !file || !change;
+  $('#xl-check').disabled = true;
+  if (!file) return;
+  const query = new URLSearchParams({mode:'layout'});
+  if (change) query.set('sheet', $('#xl-sheet').value);
+  if (change === 'header') query.set('header', $('#xl-header').value);
+  const fd = new FormData();
+  fd.append('file', file);
+  $('#xl-out').textContent = 'Đang đọc các sheet và tiêu đề…';
+  try {
+    const response = await stockFetch('/excel?' + query, {method:'POST',body:fd});
+    const data = await response.json();
+    if (version !== xlVersion) return;
+    if (!response.ok || data.loi) throw data.loi?.join(' ') || data.detail || 'Không đọc được file.';
+    const sheet = $('#xl-sheet');
+    sheet.replaceChildren(...data.sheets.map(s => new Option(s, s)));
+    sheet.value = data.sheet;
+    $('#xl-header').value = data.header;
+    $('#xl-end').value = '';
+    const fields = {code:'Mã vật tư *', name:'Tên vật tư', uom:'Đơn vị tính', ton:'Tồn kho'};
+    const list = $('#xl-columns');
+    list.replaceChildren();
+    for (const [key, label] of Object.entries(fields)) {
+      const line = document.createElement('label');
+      line.style.cssText = 'display:block;margin:8px 0';
+      line.textContent = label;
+      const select = document.createElement('select');
+      select.id = 'xl-col-' + key;
+      select.style.cssText = 'display:block;width:100%;max-width:100%';
+      select.add(new Option(key === 'code' ? 'Chọn cột mã' : 'Không nhập', ''));
+      for (const col of data.columns) {
+        const sample = col.example ? ' · Ví dụ ' + col.example : '';
+        select.add(new Option(col.letter + ' — ' + (col.title || 'Không có tiêu đề') + sample, col.index));
+      }
+      select.value = data.suggested[key] || '';
+      line.append(select);
+      list.append(line);
+    }
+    $('#xl-layout').hidden = false;
+    $('#xl-check').disabled = false;
+    $('#xl-out').replaceChildren();
+  } catch (error) {
+    if (version === xlVersion) $('#xl-out').innerHTML = errHtml(error);
+  }
+}
+
+function xlQuery() {
+  const query = new URLSearchParams({mode:'materials'});
+  query.set('sheet', $('#xl-sheet').value);
+  for (const key of ['header','end','code','name','uom','ton']) {
+    const id = ['header','end'].includes(key) ? '#xl-' + key : '#xl-col-' + key;
+    if ($(id).value) query.set(key, $(id).value);
+  }
+  return query.toString();
+}
+
+let dmFileVersion = 0, dmFilePreview = null;
+function dmFileChanged() {
+  dmFileVersion++;
+  dmFilePreview = null;
+  $('#dm-file-out').replaceChildren();
+  $('#dm-check').disabled = !$('#dm-file').files.length;
+}
+
+async function xlNap(apDung, standard = false) {
+  const query = standard ? 'mode=standard' : xlQuery();
+  const f = $(standard ? '#dm-file' : '#xl-file').files[0];
+  const out = $(standard ? '#dm-file-out' : '#xl-out');
+  if (apDung && (standard ? !f || f !== dmFilePreview : query !== xlPreview)) return;
+  if (standard) dmFileChanged();
+  else xlReset();
+  const currentVersion = () => standard ? dmFileVersion : xlVersion;
+  const version = currentVersion();
+  if (!f) { out.innerHTML = '<div class="msg e">Chưa chọn file.</div>'; return; }
+  out.innerHTML = '<p class="mut">Đang đọc file…</p>';
   const fd = new FormData(); fd.append('file', f);
   let d;
   try {
-    const r = await stockFetch('/excel?ap_dung=' + (apDung ? 'true' : 'false'), {method: 'POST', body: fd});
+    const r = await stockFetch('/excel?' + query + '&ap_dung=' + (apDung ? 'true' : 'false'), {method: 'POST', body: fd});
     d = await r.json();
+    if (version !== currentVersion()) return;
     if (!r.ok) throw d.detail ?? d;
-  } catch (e) { $('#xl-out').innerHTML = errHtml(e); return; }
+  } catch (e) { if (version === currentVersion()) out.innerHTML = errHtml(e); return; }
 
   if (d.loi && d.loi.length) {
-    $('#xl-out').innerHTML = `<div class="msg e"><b>File có ${d.loi.length} lỗi — chưa thay đổi gì cả.</b></div>` +
+    out.innerHTML = `<div class="msg e"><b>File có ${d.loi.length} lỗi — chưa thay đổi gì cả.</b></div>` +
       '<ul class="mut">' + d.loi.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>';
     return;
+  }
+  if (!apDung) {
+    if (standard) dmFilePreview = f;
+    else xlPreview = query;
   }
   const n = d.them_item.length + d.sua_item.length + d.bom_them.length +
             d.bom_sua.length + d.bom_xoa.length + d.ton_sua.length;
   const ma = r => `${r.parent} ← ${r.child}`;
-  $('#xl-out').innerHTML =
+  out.innerHTML =
     (d.da_ap_dung ? `<div class="msg k">Đã nạp xong — ${n} thay đổi.</div>`
      : n ? `<div class="msg k">File hợp lệ. <b>${n} thay đổi</b> sẽ được áp dụng — chưa ghi gì vào kho.</div>`
          : '<div class="msg k">File hợp lệ, không có gì thay đổi.</div>') +
+    (d.material_count != null ? '<p>Đã đọc ' + d.material_count + ' mã vật tư. Giữ nguyên định mức.</p>' : '') +
     chg('Thêm mới', d.them_item, [['Mã', 'code'], ['Tên', 'name'], ['Loại', r => r.kind === 'ma' ? 'mã' : 'vật tư']]) +
-    chg('Sửa danh mục', d.sua_item, [['Mã', 'code'], ['Tên cũ', r => r.tu.name], ['Tên mới', r => r.thanh.name]]) +
+    chg('Sửa danh mục', d.sua_item, [['Mã', 'code'], ['Tên cũ', r => r.tu.name], ['Tên mới', r => r.thanh.name], ['ĐVT cũ', r => r.tu.uom], ['ĐVT mới', r => r.thanh.uom]]) +
     chg('Định mức thêm', d.bom_them, [['Dòng', ma], ['Định mức', 'qty', 1]]) +
     chg('Định mức đổi số', d.bom_sua, [['Dòng', ma], ['Cũ', 'tu', 1], ['Mới', 'thanh', 1]]) +
     chg('Định mức xoá', d.bom_xoa, [['Dòng', ma], ['Định mức cũ', 'qty', 1]]) +
     chg('Chỉnh tồn kho', d.ton_sua, [['Vật tư', 'code'], ['Tồn cũ', 'tu', 1], ['Tồn mới', 'thanh', 1]]) +
     (!d.da_ap_dung && n ? `<div class="row" style="margin-top:14px">
-       <button class="b r" onclick="xlNap(true)">3. Áp dụng vào kho</button>
-       <span class="mut">Ghi thật. Định mức ghi đè, tồn kho ghi phiếu điều chỉnh.</span></div>` : '');
+       <button class="b r" onclick="xlNap(true, ${standard})">Áp dụng vào kho</button>
+       <span class="mut">${!standard ? 'Chỉ cập nhật vật tư và tồn kho. Giữ nguyên định mức.' : 'Định mức ghi đè theo mã trong file.'}</span></div>` : '');
   if (d.da_ap_dung) load();
 }
 
@@ -2181,7 +2283,7 @@ const TOUR = [
   ['tq', '#nav', 'Chào mừng đến Kho ETHT', 'Các phân hệ nằm trên thanh này: tổng quan, nhập xuất, bảng chế, định mức, kiểm kê, vận chuyển và người dùng.'],
   ['tq', '#tq-tiles', 'Chỉ số tổng quan', 'Số mặt hàng, giá trị tồn, mã sắp hết và đơn chờ giao được cập nhật mỗi khi bạn mở trang.'],
   ['tq', '#bd-card', 'Bắt đầu nhanh', 'Làm lần lượt 6 bước để đưa kho vào dùng. Bấm vào một bước để đi tới đúng chỗ.'],
-  ['tq', '.qas', 'Thao tác nhanh', 'Lập phiếu nhập, xuất, chế mã, kiểm kê hoặc xếp chuyến chỉ với một chạm.'],
+  ['tq', '.qas', 'Thao tác nhanh', 'Nạp vật tư từ Excel, lập phiếu nhập xuất, chế mã, kiểm kê hoặc xếp chuyến.'],
   ['kho', '.io2', 'Nhập & xuất kho', 'Chọn hàng, số lượng, bên giao/nhận và mã đơn. Xuất thành phẩm sẽ tự trừ vật tư theo định mức.'],
   ['kho', '#doc-out', 'Sổ phiếu', 'Mọi phiếu đều được lưu kèm người lập. Bấm một dòng để xem chi tiết và in phiếu, hoặc hoàn phiếu nếu ghi nhầm.'],
   ['kho', '#tk-q', 'Tồn kho & thẻ kho', 'Tìm theo mã, tên, vị trí (phím /). Bấm một mã để xem thẻ kho, khai báo tồn tối thiểu, đơn giá, vị trí kệ.'],
