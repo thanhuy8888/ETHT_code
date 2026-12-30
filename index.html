@@ -1547,7 +1547,7 @@ async function xlNap(apDung, standard = false) {
   }
   if (!apDung && standard) dmFilePreview = f;
   const n = d.them_item.length + d.sua_item.length + d.bom_them.length +
-            d.bom_sua.length + d.bom_xoa.length + d.ton_sua.length;
+            d.bom_sua.length + d.bom_xoa.length + d.ton_sua.length + (d.xep_lai ? 1 : 0);
   if (!standard) {
     const count = new Set([...d.them_item, ...d.sua_item, ...d.ton_sua].map(r => r.code)).size;
     const permitted = QUAN_LY();
@@ -1555,11 +1555,11 @@ async function xlNap(apDung, standard = false) {
     if (ready) {
       xlPreview = query;
       $('#xl-apply').disabled = false;
-      $('#xl-apply').textContent = '2. Nạp ' + count + ' mã vào kho';
+      $('#xl-apply').textContent = count ? '2. Nạp ' + count + ' mã vào kho' : '2. Xếp lại theo file';
     }
     $('#xl-hint').textContent = d.da_ap_dung ? 'Đã ghi vào kho.' :
       !n ? 'Không có thay đổi để nạp.' : !permitted ? 'Chỉ chủ kho hoặc quản lý được nạp vật tư.' :
-      'Sẵn sàng nạp ' + count + ' mã.' + (skipped.length ? ' Bỏ qua ' + skipped.length + ' dòng.' : '');
+      (count ? 'Sẵn sàng nạp ' + count + ' mã.' : 'Sẵn sàng xếp lại theo thứ tự trong file.') + (skipped.length ? ' Bỏ qua ' + skipped.length + ' dòng.' : '');
   }
   const ma = r => `${r.parent} ← ${r.child}`;
   out.innerHTML =
@@ -1569,6 +1569,7 @@ async function xlNap(apDung, standard = false) {
     warnings +
     (d.material_count != null ? '<p>' + d.material_count + ' mã hợp lệ. Giữ nguyên định mức.' +
       (!$('#xl-col-ton').value ? ' Không cập nhật số tồn.' : '') + '</p>' : '') +
+    (d.xep_lai ? '<p>Danh sách được xếp lại theo thứ tự dòng trong file.</p>' : '') +
     chg('Thêm mới', d.them_item, [['Mã', 'code'], ['Tên', 'name'], ['Loại', r => r.kind === 'ma' ? 'mã' : 'vật tư']]) +
     chg('Sửa danh mục', d.sua_item, [['Mã', 'code'], ['Tên cũ', r => r.tu.name], ['Tên mới', r => r.thanh.name], ['ĐVT cũ', r => r.tu.uom], ['ĐVT mới', r => r.thanh.uom]]) +
     chg('Định mức thêm', d.bom_them, [['Dòng', ma], ['Định mức', 'qty', 1]]) +

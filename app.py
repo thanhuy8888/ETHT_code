@@ -117,6 +117,9 @@ def init(path: str = None) -> None:
         for moi, kieu in (("min_ton", "REAL"), ("gia", "REAL"), ("vi_tri", "TEXT")):
             if moi not in cot_i:                    # tồn tối thiểu, đơn giá, vị trí kệ
                 c.execute(f"ALTER TABLE items ADD COLUMN {moi} {kieu}")
+        if "stt" not in cot_i:                      # thứ tự hiển thị; DB cũ: rowid = thứ tự đã nạp vào
+            c.execute("ALTER TABLE items ADD COLUMN stt INTEGER")
+            c.execute("UPDATE items SET stt=rowid")
         for moi in ("khach", "don_hang"):            # DB cũ: thêm khách hàng / đơn hàng
             if moi not in cot:
                 c.execute(f"ALTER TABLE docs ADD COLUMN {moi} TEXT")
@@ -126,17 +129,18 @@ def init(path: str = None) -> None:
 # ---------------------------------------------------------------- động cơ BOM
 
 def explode(c, lines):
-    """Nổ định mức nhiều cấp. lines=[(ma, sl)] -> [{code,name,uom,can_dung,ton}]."""
+    """Nổ định mức nhiều cấp. lines=[(ma, sl)] -> [{code,name,uom,can_dung,ton}],
+    theo thứ tự dòng của bảng định mức (rowid = thứ tự nạp)."""
     if not lines:
         return []
     seed = " UNION ALL ".join(["SELECT ? AS code, ? AS qty"] * len(lines))
     params = [v for ma, sl in lines for v in (ma, sl)]
     rows = c.execute(f"""
         WITH RECURSIVE seed(code, qty) AS ({seed}),
-        ex(code, qty, cap) AS (
-          SELECT code, qty, 0 FROM seed
+        ex(code, qty, cap, tt) AS (
+          SELECT code, qty, 0, printf('%09d', ROW_NUMBER() OVER ()) FROM seed
           UNION ALL
-          SELECT b.child, e.qty * b.qty, e.cap + 1
+          SELECT b.child, e.qty * b.qty, e.cap + 1, e.tt || printf('.%09d', b.rowid)
             FROM ex e JOIN bom b ON b.parent = e.code
            WHERE e.cap < {MAX_CAP}
         )
@@ -146,7 +150,7 @@ def explode(c, lines):
           FROM ex e JOIN items i ON i.code = e.code
           LEFT JOIN ton t ON t.item = e.code
          WHERE e.code NOT IN (SELECT parent FROM bom)
-         GROUP BY e.code ORDER BY e.code
+         GROUP BY e.code ORDER BY MIN(e.tt)
     """, params).fetchall()
     return [dict(r) for r in rows]
 
@@ -241,7 +245,7 @@ def items(kind: Optional[str] = None):
         if kind:
             q += " WHERE i.kind=?"
             p = (kind,)
-        return [dict(r) for r in c.execute(q + " ORDER BY i.code", p)]
+        return [dict(r) for r in c.execute(q + f" ORDER BY {excel_io.XEP}", p)]
     finally:
         c.close()
 
@@ -280,7 +284,7 @@ def bom(ma: str, sl: float = 1):
             SELECT b.child AS code, i.name, i.uom, b.qty, i.kind,
                    EXISTS(SELECT 1 FROM bom WHERE parent=b.child) AS la_ma
               FROM bom b JOIN items i ON i.code=b.child
-             WHERE b.parent=? ORDER BY b.child""", (ma,))]
+             WHERE b.parent=? ORDER BY b.rowid""", (ma,))]
         return {"ma": ma, "sl": sl, "mot_cap": mot_cap, "vat_tu": explode(c, [(ma, sl)])}
     finally:
         c.close()
@@ -443,7 +447,7 @@ def bang_che(c, r: CheDoi):
     # Định mức 1 bộ của từng mã, như cột "VN-6B 240-CU/3" trong file bảng chế.
     dm = [{x["code"]: x for x in explode(c, [(code, 1)])} for code in [r.goc] + [o[0] for o in outputs]]
     rows = []
-    for code in sorted(set().union(*dm)):
+    for code in dict.fromkeys(k for d in dm for k in d):
         x = next(d[code] for d in dm if code in d)
         per = [d[code]["can_dung"] if code in d else 0 for d in dm]
         g = round(per[0] * r.sl_goc, 6)
@@ -639,7 +643,7 @@ def doc(doc_id: int):
             raise HTTPException(404, f"Không có phiếu #{doc_id}")
         mv = [dict(r) for r in c.execute(
             "SELECT m.item AS code, i.name, i.uom, m.qty FROM moves m "
-            "JOIN items i ON i.code=m.item WHERE m.doc_id=? ORDER BY m.item", (doc_id,))]
+            "JOIN items i ON i.code=m.item WHERE m.doc_id=? ORDER BY m.id", (doc_id,))]
         return {**dict(d), "dong": mv}
     finally:
         c.close()
@@ -771,7 +775,8 @@ def add_bom(r: BomLine):
                 raise HTTPException(404, f"Không có mã '{x}'")
         c.execute("BEGIN IMMEDIATE")
         try:
-            c.execute("INSERT OR REPLACE INTO bom(parent,child,qty) VALUES(?,?,?)",
+            c.execute("INSERT INTO bom(parent,child,qty) VALUES(?,?,?) "
+                      "ON CONFLICT DO UPDATE SET qty=excluded.qty",      # giữ rowid = giữ chỗ trong bảng
                       (r.parent, r.child, r.qty))
             if tu_chua(c, r.parent):
                 raise HTTPException(400, f"Định mức lặp vòng: '{r.child}' đã chứa '{r.parent}'")
@@ -810,9 +815,29 @@ def excel_tai():
         c.close()
 
 
+def xep_theo_file(cu, codes):
+    """Xếp danh sách mã `cu` theo thứ tự dòng trong file. Mã đã có chỉ đổi chỗ cho nhau,
+    mã mới chen ngay sau dòng đứng trước nó, nên nạp file vài dòng không xáo cả kho."""
+    co = set(cu)
+    quen = [x for x in codes if x in co]
+    cum = {x: [x] for x in quen}                    # mã cũ -> [mã cũ, các mã mới đứng ngay sau nó]
+    dau, sau = [], None
+    for x in codes:
+        if x in co:
+            sau = cum[x]
+        else:
+            (dau if sau is None else sau).append(x)
+    if not quen:
+        return cu + dau
+    cum[quen[0]][:0] = dau                          # mã mới nằm trên mọi mã cũ trong file
+    it = iter(quen)
+    return [y for x in cu for y in (cum[next(it)] if x in cum else [x])]
+
+
 def nap(c, vat_tu, dinh_muc):
     """Áp dụng nội dung file vào DB. Gọi trong transaction; trả bảng thay đổi."""
-    cu = {r["code"]: dict(r) for r in c.execute("SELECT code,name,uom,kind FROM items")}
+    cu = {r["code"]: dict(r) for r in c.execute(f"SELECT code,name,uom,kind FROM items i ORDER BY {excel_io.XEP}")}
+    thu_tu = list(cu)
     ma_set = {d["parent"] for d in dinh_muc}
     them_item, sua_item, loi = [], [], []
 
@@ -839,12 +864,21 @@ def nap(c, vat_tu, dinh_muc):
     for d in dinh_muc:
         upsert(d["child"], d["cname"], None, "ma" if d["child"] in ma_set else "vattu")
 
+    # thứ tự hiển thị: sheet vật tư quyết định, sheet định mức chỉ xếp những mã còn lại
+    moi = xep_theo_file(thu_tu, [v["code"] for v in vat_tu])
+    for cot in ("parent", "child"):
+        co = set(moi) if cot == "child" else {v["code"] for v in vat_tu}
+        moi = xep_theo_file(moi, [m for m in dict.fromkeys(d[cot] for d in dinh_muc) if m not in co])
+    c.executemany("UPDATE items SET stt=? WHERE code=?", [(i, m) for i, m in enumerate(moi, 1)])
+    la_cu = set(thu_tu)
+    xep_lai = thu_tu != [m for m in moi if m in la_cu]
+
     # định mức: thay nguyên cụm của từng mã có trong file, không trộn lẫn
     truoc = {}
     if ma_set:
         ph = ",".join("?" * len(ma_set))
         truoc = {(r["parent"], r["child"]): r["qty"] for r in
-                 c.execute(f"SELECT parent,child,qty FROM bom WHERE parent IN ({ph})", list(ma_set))}
+                 c.execute(f"SELECT parent,child,qty FROM bom WHERE parent IN ({ph}) ORDER BY rowid", list(ma_set))}
         c.execute(f"DELETE FROM bom WHERE parent IN ({ph})", list(ma_set))
         c.executemany("INSERT INTO bom(parent,child,qty) VALUES(?,?,?)",
                       [(d["parent"], d["child"], d["qty"]) for d in dinh_muc])
@@ -853,6 +887,8 @@ def nap(c, vat_tu, dinh_muc):
     bom_them = [{"parent": p, "child": ch, "qty": q} for (p, ch), q in sau.items() if (p, ch) not in truoc]
     bom_sua = [{"parent": p, "child": ch, "tu": truoc[(p, ch)], "thanh": q}
                for (p, ch), q in sau.items() if (p, ch) in truoc and abs(truoc[(p, ch)] - q) > EPS]
+    ma = lambda k: k[0]                             # sorted giữ nguyên thứ tự dòng trong từng mã
+    xep_lai = xep_lai or sorted((k for k in truoc if k in sau), key=ma) != sorted((k for k in sau if k in truoc), key=ma)
     bom_xoa = [{"parent": p, "child": ch, "qty": q} for (p, ch), q in truoc.items() if (p, ch) not in sau]
 
     for ma in sorted(ma_set):
@@ -875,7 +911,8 @@ def nap(c, vat_tu, dinh_muc):
                       [(did, t["code"], t["thanh"] - t["tu"]) for t in ton_sua])
 
     return {"loi": loi, "them_item": them_item, "sua_item": sua_item,
-            "bom_them": bom_them, "bom_sua": bom_sua, "bom_xoa": bom_xoa, "ton_sua": ton_sua}
+            "bom_them": bom_them, "bom_sua": bom_sua, "bom_xoa": bom_xoa, "ton_sua": ton_sua,
+            "xep_lai": xep_lai}
 
 
 @app.post("/excel")
@@ -1450,7 +1487,7 @@ def nhu_cau():
                     can[x["code"]] = can.get(x["code"], 0) + lay
                     vi_don.setdefault(x["code"], []).append(d["ma"])
         out = []
-        for r in c.execute("SELECT code, name, uom, kind, min_ton, gia FROM items WHERE active=1 ORDER BY code"):
+        for r in c.execute("SELECT code, name, uom, kind, min_ton, gia FROM items i WHERE active=1 ORDER BY " + excel_io.XEP):
             k = r["code"]
             cn, t, ve, mn = can.get(k, 0), ton.get(k, 0), dang_ve.get(k, 0), r["min_ton"] or 0
             if cn <= EPS and not (mn and t + ve < mn):

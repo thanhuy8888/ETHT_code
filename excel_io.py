@@ -18,6 +18,7 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font
 from openpyxl.utils import get_column_letter
 
+XEP = "i.stt IS NULL, i.stt, i.rowid"       # thứ tự dòng trong file đã nạp; mã thêm tay nằm cuối
 COT_VT = ["Mã", "Tên", "ĐVT", "Tồn kho"]
 COT_DM = ["Mã", "Tên mã", "Thành phần", "Tên thành phần", "Định mức"]
 RONG_VT = [14, 34, 10, 12]
@@ -40,18 +41,18 @@ def build(c) -> bytes:
     ws = wb.active
     ws.title = "VatTu"
     _sheet(ws, COT_VT, RONG_VT)
-    for r in c.execute("""SELECT i.code, i.name, i.uom, COALESCE(t.ton,0) ton
+    for r in c.execute(f"""SELECT i.code, i.name, i.uom, COALESCE(t.ton,0) ton
                             FROM items i LEFT JOIN ton t ON t.item=i.code
-                           WHERE i.kind='vattu' ORDER BY i.code"""):
+                           WHERE i.kind='vattu' ORDER BY {XEP}"""):
         ws.append([r["code"], r["name"], r["uom"], r["ton"]])
 
     ws = wb.create_sheet("DinhMuc")
     _sheet(ws, COT_DM, RONG_DM)
     truoc = None
-    for r in c.execute("""SELECT b.parent, p.name pname, b.child, ch.name cname, b.qty
-                            FROM bom b JOIN items p  ON p.code=b.parent
+    for r in c.execute(f"""SELECT b.parent, i.name pname, b.child, ch.name cname, b.qty
+                            FROM bom b JOIN items i  ON i.code=b.parent
                                        JOIN items ch ON ch.code=b.child
-                           ORDER BY b.parent, b.child"""):
+                           ORDER BY {XEP}, b.rowid"""):
         dau = r["parent"] != truoc
         truoc = r["parent"]
         ws.append([r["parent"] if dau else None, r["pname"] if dau else None,
@@ -299,9 +300,9 @@ def build_kiem_ke(c) -> bytes:
     ws = wb.active
     ws.title = "KiemKe"
     _sheet(ws, COT_KK, RONG_KK)
-    for r in c.execute("""SELECT i.code, i.name, i.uom, COALESCE(t.ton,0) ton
+    for r in c.execute(f"""SELECT i.code, i.name, i.uom, COALESCE(t.ton,0) ton
                             FROM items i LEFT JOIN ton t ON t.item=i.code
-                           WHERE i.kind='vattu' ORDER BY i.code"""):
+                           WHERE i.kind='vattu' ORDER BY {XEP}"""):
         ws.append([r["code"], r["name"], r["uom"], r["ton"], None])
     buf = io.BytesIO()
     wb.save(buf)
@@ -348,9 +349,9 @@ def bao_cao(c) -> bytes:
     ws = wb.active
     ws.title = "TonKho"
     _sheet(ws, ["Mã", "Tên", "ĐVT", "Tồn", "Kho", "Loại thành phẩm"], [18, 34, 10, 12, 22, 36])
-    for r in c.execute("""SELECT i.*, COALESCE(t.ton,0) ton
+    for r in c.execute(f"""SELECT i.*, COALESCE(t.ton,0) ton
                             FROM items i LEFT JOIN ton t ON t.item=i.code
-                           ORDER BY i.kind, i.code"""):
+                           ORDER BY i.kind, {XEP}"""):
         ws.append([r["code"], r["name"], r["uom"], r["ton"],
                    "Thành phẩm" if r["kind"] == "ma" else "Nguyên liệu",
                    {"ready": "Thành phẩm bán nguyên trạng", "custom": "Thành phẩm chế theo yêu cầu"}.get(r["category"])])
@@ -377,7 +378,7 @@ def bao_cao(c) -> bytes:
     for r in c.execute("""SELECT m.doc_id, d.ts, m.item, i.name, i.uom, m.qty
                             FROM moves m JOIN docs d ON d.id=m.doc_id
                                          JOIN items i ON i.code=m.item
-                           ORDER BY m.doc_id, m.item"""):
+                           ORDER BY m.doc_id, m.id"""):
         ws.append(list(r))
 
     buf = io.BytesIO()
