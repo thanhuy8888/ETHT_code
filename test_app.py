@@ -295,7 +295,7 @@ sheet.append(["STT", "Tồn cuối kỳ", "Mã hàng"])
 sheet.append([1, 0, "VT-SU-DO"])
 sheet.append([2, None, "VT-DENBAO"])
 old_bom = list(c.execute("SELECT * FROM bom ORDER BY parent,child"))
-old_items = list(c.execute("SELECT * FROM items ORDER BY code"))
+old_items = [{**dict(r), "stt": 0} for r in c.execute("SELECT * FROM items ORDER BY code")]
 old_qty = ton(c, "VT-DENBAO")
 preview = stock_upload(book, False)
 assert preview["ok"] and preview["ton_sua"] == [{"code": "VT-SU-DO", "tu": 777, "thanh": 0}]
@@ -303,7 +303,7 @@ assert ton(c, "VT-SU-DO") == 777
 assert stock_upload(book, True)["da_ap_dung"]
 assert ton(c, "VT-SU-DO") == 0 and ton(c, "VT-DENBAO") == old_qty
 assert list(c.execute("SELECT * FROM bom ORDER BY parent,child")) == old_bom
-assert list(c.execute("SELECT * FROM items ORDER BY code")) == old_items
+assert [{**dict(r), "stt": 0} for r in c.execute("SELECT * FROM items ORDER BY code")] == old_items
 sheet["B3"] = 777
 sheet.append([3, 42, "VT-SU-DO"])
 assert not stock_upload(book, True)["ok"] and ton(c, "VT-SU-DO") == 0
@@ -576,4 +576,36 @@ for f, ben, xuat, ra, nhap in S.CHE_HANG:                                       
                                   for k, v in (("xuat", xuat), ("ra", ra), ("nhap", nhap))})["thieu"], f
     c.execute("COMMIT")
 c.close()
-print("OK — 34/34 nhóm kiểm thử đạt")
+# 35. hiện đúng thứ tự dòng trong Excel, không xếp theo mã
+A.current_db.set(os.path.join(tempfile.mkdtemp(), "tt.db")); A.init(A.current_db.get()); c = A.db()
+def nap_tt(vt, dm=(), ap=True):
+    wb = Workbook(); wb.active.title = "VatTu"; wb.active.append(X.COT_VT)
+    for m in vt: wb.active.append([m, "Tên " + m, "cái", 1])
+    if dm:
+        wb.create_sheet("DinhMuc").append(X.COT_DM)
+        for p, ch in dm: wb["DinhMuc"].append([p, None, ch, None, 2])
+    b = io.BytesIO(); wb.save(b)
+    return asyncio.run(A.excel_nap(UploadFile(io.BytesIO(b.getvalue()), filename="a.xlsx"), ap_dung=ap,
+                                   mode="standard", skip_invalid=False))
+tt = lambda: [i["code"] for i in A.items()]
+assert not nap_tt(["Z9", "10", "A1", "M5"])["xep_lai"] and tt() == ["Z9", "10", "A1", "M5"]
+A.add_item(A.Item(code="0TAY", name="thêm tay"))
+assert tt()[-1] == "0TAY"                                                    # mã thêm tay nằm cuối
+nap_tt(["Z9", "MOI", "10"]); assert tt() == ["Z9", "MOI", "10", "A1", "M5", "0TAY"]      # chen đúng chỗ
+nap_tt(["DAU", "Z9"]); assert tt()[:2] == ["DAU", "Z9"]
+f = ["M5", "A1", "10", "MOI", "Z9", "DAU"]
+x = nap_tt(f, ap=False)                                                      # cùng dữ liệu, chỉ khác thứ tự
+assert x["xep_lai"] and not x["ton_sua"] and tt()[0] == "DAU"
+nap_tt(f); assert tt() == f + ["0TAY"] and not nap_tt(f, ap=False)["xep_lai"]
+nap_tt(["KHAC2", "KHAC1"]); assert tt() == f + ["0TAY", "KHAC2", "KHAC1"]    # file khác nối sau
+nap_tt(f, [("BO", "Z9"), ("BO", "10"), ("BO", "M5")])
+assert [v["code"] for v in A.bom("BO")["vat_tu"]] == [v["code"] for v in A.bom("BO")["mot_cap"]] == ["Z9", "10", "M5"]
+A.add_bom(A.BomLine(parent="BO", child="Z9", qty=7))
+assert [v["code"] for v in A.bom("BO")["mot_cap"]] == ["Z9", "10", "M5"]     # sửa số không nhảy dòng
+assert nap_tt(f, [("BO", "M5"), ("BO", "Z9"), ("BO", "10")], ap=False)["xep_lai"]
+truoc = tt(); b = X.build(c)                                                 # tải về nạp lại: thứ tự giữ nguyên
+assert not asyncio.run(A.excel_nap(UploadFile(io.BytesIO(b), filename="b.xlsx"), ap_dung=True,
+                                   mode="standard", skip_invalid=False))["xep_lai"] and tt() == truoc
+c.execute("ALTER TABLE items RENAME COLUMN stt TO bo"); c.close()            # kho cũ chưa có cột: theo thứ tự đã nạp
+A.init(A.current_db.get()); assert tt()[:4] == ["Z9", "10", "A1", "M5"]
+print("OK — 35/35 nhóm kiểm thử đạt")

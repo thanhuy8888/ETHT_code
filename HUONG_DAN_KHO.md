@@ -36,6 +36,10 @@ Bảng chế cộng nhu cầu vật tư của tối đa 31 thành phẩm theo đ
 
 Trong kho, nhấn Ctrl + K để tìm nhanh mã hàng hoặc trang. Các ô chọn mã gõ tìm được, không cần dấu. Trên điện thoại, chọn "Thêm vào màn hình chính" trong trình duyệt để mở kho như một ứng dụng.
 
+## Thứ tự hiển thị
+
+Danh sách mã, bảng tổng quan, phiếu kiểm kê và định mức hiện theo thứ tự dòng trong file Excel đã nạp. Muốn đổi thứ tự thì xếp lại dòng trong file rồi nạp lại, số tồn không đổi nếu file giữ nguyên số. Mã thêm tay nằm cuối danh sách.
+
 ## Điện thoại, tem QR và file APK
 
 Hướng dẫn bằng hình nằm ở /huong-dan (file huong-dan.html, ảnh trong img/hd). iPhone thêm trang vào màn hình chính bằng Safari. Android cài file /kho-etht.apk hoặc thêm vào màn hình chính bằng Chrome.
