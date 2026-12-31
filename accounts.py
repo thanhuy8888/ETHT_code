@@ -4,8 +4,9 @@ import os
 import re
 import secrets
 import sqlite3
+import threading
 import time
-from contextlib import closing
+from contextlib import asynccontextmanager, closing
 from contextvars import ContextVar
 from pathlib import Path
 from typing import Literal
@@ -16,6 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+import backup
 import turso_sync
 
 current_db = ContextVar("current_db", default=None)
@@ -29,6 +31,9 @@ CONG_KHAI = {
     "/kho-etht.apk": ("img/kho-etht.apk", "application/vnd.android.package-archive"),
     "/.well-known/assetlinks.json": ("img/assetlinks.json", "application/json"),   # chứng thực app Android là của trang này
 }
+# Nhập sai mật khẩu: 5 lần cho một tài khoản từ một máy, 30 lần cho một máy trên mọi tài khoản.
+# ponytail: đếm theo IP nên không chặn được tấn công từ nhiều IP; cần thì thêm fail2ban / WAF ở proxy
+SAI_TOI_DA, SAI_MOI_IP, SAI_CUA_SO = 5, 30, 900
 # chu = người tạo kho; quan_ly thêm/bớt được người; thu_kho ghi phiếu; xem chỉ đọc
 # Quản trị viên: thấy và làm được mọi việc ở mọi kho (như chủ kho). Không đăng ký được qua web,
 # chỉ tạo bằng lệnh python tao_admin.py, để người lạ không chiếm được tên này.
@@ -105,12 +110,27 @@ class Warehouse(BaseModel):
     demo: bool = False
 
 
+def may_nguoi_dung(request):
+    """Địa chỉ máy người dùng. Trên Vercel lấy x-real-ip: Vercel tự ghi đè header này nên không giả được."""
+    if os.getenv("VERCEL"):
+        return request.headers.get("x-real-ip", "")
+    return request.client.host if request.client else ""
+
+
 def digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
 def portal(stock, db_path, init, db, *, demo=False):
-    app = FastAPI()
+    @asynccontextmanager
+    async def lifespan(_):
+        dung = threading.Event()
+        if not demo and not os.getenv("VERCEL"):    # ổ đĩa Vercel là tạm, sao lưu vào đó vô nghĩa
+            threading.Thread(target=backup.chay_nen, args=(db_path, dung), daemon=True).start()
+        yield
+        dung.set()
+
+    app = FastAPI(lifespan=lifespan)
     root = Path(db_path).parent
     # Tách hoàn toàn tài khoản dùng chung khỏi cơ sở dữ liệu của máy chủ riêng.
     registry = db_path + (".demo.accounts.db" if demo else ".accounts.db")
@@ -137,6 +157,7 @@ def portal(stock, db_path, init, db, *, demo=False):
         CREATE TABLE IF NOT EXISTS members(
             wid INTEGER NOT NULL, user TEXT NOT NULL, role TEXT NOT NULL,
             added TEXT DEFAULT (datetime('now','localtime')), PRIMARY KEY(wid, user));
+        CREATE TABLE IF NOT EXISTS login_fails(name TEXT NOT NULL, ip TEXT NOT NULL, ts REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS trang_tri(khoa TEXT PRIMARY KEY, ten TEXT, ava TEXT, bia TEXT);  -- khoa: u-tên | w-id
         """)
 
@@ -144,6 +165,28 @@ def portal(stock, db_path, init, db, *, demo=False):
             salt = secrets.token_bytes(16)
             hashed = hashlib.pbkdf2_hmac("sha256", public_login["password"].encode(), salt, 600000)
             c.execute("INSERT OR IGNORE INTO users VALUES('demo',?,?)", (salt, hashed))
+
+    def giu_luot(c, name, request):
+        """Ghi một lượt thử TRƯỚC khi kiểm mật khẩu (gửi song song không lách được); đúng thì gọi xoa_luot."""
+        ip, now = may_nguoi_dung(request), time.time()
+        c.execute("BEGIN IMMEDIATE")
+        c.execute("DELETE FROM login_fails WHERE ts<=?", (now - SAI_CUA_SO,))
+        cho = 0
+        for dk, tham_so, toi_da in (("name=? AND ip=?", (name, ip), SAI_TOI_DA), ("ip=?", (ip,), SAI_MOI_IP)):
+            ts = c.execute(f"SELECT ts FROM login_fails WHERE {dk} ORDER BY ts DESC LIMIT 1 OFFSET ?",
+                           (*tham_so, toi_da - 1)).fetchone()
+            if ts:
+                cho = max(cho, int(ts[0] + SAI_CUA_SO - now) + 1)
+        if not cho:
+            c.execute("INSERT INTO login_fails VALUES(?,?,?)", (name, ip, now))
+        c.execute("COMMIT")
+        if cho:
+            raise HTTPException(429, f"Nhập sai mật khẩu quá nhiều lần. Thử lại sau {-(-cho // 60)} phút.",
+                                headers={"Retry-After": str(cho)})
+
+    def xoa_luot(c, name, request):
+        c.execute("DELETE FROM login_fails WHERE name=? AND ip=?",
+                  (name, may_nguoi_dung(request)))
 
     def ensure_sample(c):
         # Chỉ chạy sau khi xác thực. Không ghi đè kho đã được dùng thử.
@@ -313,8 +356,10 @@ def portal(stock, db_path, init, db, *, demo=False):
         if name in ADMIN and request.url.path == "/signup":
             raise HTTPException(403, "Tên đăng nhập này dành riêng cho quản trị viên")
         with connect() as c:
-            row = c.execute("SELECT salt,password FROM users WHERE name=?", (name,)).fetchone()
             signup = request.url.path == "/signup"
+            if not signup and not demo:             # mật khẩu demo vốn công khai
+                giu_luot(c, name, request)
+            row = c.execute("SELECT salt,password FROM users WHERE name=?", (name,)).fetchone()
             salt = secrets.token_bytes(16) if signup or not row else row[0]
             hashed = hashlib.pbkdf2_hmac("sha256", data.password.encode(), salt, 600000)
             if signup:
@@ -324,6 +369,8 @@ def portal(stock, db_path, init, db, *, demo=False):
                     raise HTTPException(409, "Tên đăng nhập đã được sử dụng")
             elif not row or not secrets.compare_digest(hashed, row[1]):
                 raise HTTPException(401, "Sai tên đăng nhập hoặc mật khẩu")
+            else:
+                xoa_luot(c, name, request)
             if demo:
                 ensure_sample(c)
             token = demo_token or secrets.token_urlsafe(32)
@@ -514,10 +561,12 @@ def portal(stock, db_path, init, db, *, demo=False):
         if demo:
             raise HTTPException(403, "Không đổi mật khẩu tài khoản demo")
         with connect() as c:
+            giu_luot(c, request.state.user, request)
             salt, old = c.execute("SELECT salt,password FROM users WHERE name=?",
                                   (request.state.user,)).fetchone()
             if not secrets.compare_digest(hashlib.pbkdf2_hmac("sha256", data.old.encode(), salt, 600000), old):
                 raise HTTPException(400, "Mật khẩu hiện tại không đúng")
+            xoa_luot(c, request.state.user, request)
             salt = secrets.token_bytes(16)
             c.execute("UPDATE users SET salt=?, password=? WHERE name=?", (salt,
                       hashlib.pbkdf2_hmac("sha256", data.new.encode(), salt, 600000), request.state.user))
@@ -538,6 +587,7 @@ def portal(stock, db_path, init, db, *, demo=False):
                              hashlib.pbkdf2_hmac("sha256", data.new.encode(), salt, 600000), name)).rowcount:
                 raise HTTPException(404, "Không có tài khoản này")
             c.execute("DELETE FROM sessions WHERE owner=?", (name,))
+            c.execute("DELETE FROM login_fails WHERE name=?", (name,))    # quên mật khẩu thường đã gõ sai tới mức bị khoá
         return {"ok": True}
 
     @app.post("/warehouses")

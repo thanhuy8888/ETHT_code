@@ -5,6 +5,7 @@ __pycache__/
 .venv/
 .env*
 .claude/settings.local.json
+backup/
 
 # Android: không đưa khoá ký và file dựng tạm lên repo
 android/build/

@@ -8,6 +8,7 @@ import base64
 import json
 import os
 import secrets
+import shutil
 import socket
 import sqlite3
 import subprocess
@@ -180,8 +181,8 @@ def phan2(url, tmp):
         # máy A khởi động lại (như Vercel thu hồi máy chủ): dữ liệu vẫn còn nhờ Turso
         p, base = may["a"]
         p.terminate(); p.wait()
-        for f in (tmp / "app-a").iterdir():
-            f.unlink()
+        shutil.rmtree(tmp / "app-a")
+        (tmp / "app-a").mkdir()
         port = cong_trong()
         env = {**os.environ, "TURSO_DATABASE_URL": url, "TURSO_AUTH_TOKEN": "khoa-thu", "KHO_DB": str(tmp / "app-a" / "kho.db")}
         env.pop("VERCEL", None)
