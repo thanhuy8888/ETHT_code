@@ -540,6 +540,26 @@ nap_che = lambda data, ap: asyncio.run(A.che_hang_excel(UploadFile(io.BytesIO(da
                                                         ap_dung=ap, khach="ETRC"))
 assert X.parse_che_hang(file_che([("A", None, "1,5")], [], []))[0]["xuat"][0]["sl"] == 1.5
 assert X.parse_che_hang(file_che([("A", None, "x")], [], []))[1]
+def doi_che(sua, data=None):                            # sửa file đúng mẫu theo kiểu kho hay làm lệch
+    wb = load_workbook(io.BytesIO(data or file_che([("A", "S1", 2)], [("B", "S2", 1)], [("C", None, 3)]))); sua(wb)
+    b = io.BytesIO(); wb.save(b); return X.parse_che_hang(b.getvalue())
+chuan = doi_che(lambda wb: None)
+def dat(o, v): return lambda wb: wb.worksheets[0].__setitem__(o, v)
+for i_lech, lech in enumerate((lambda wb: wb.create_sheet("Bìa", 0), lambda wb: wb.worksheets[0].insert_cols(1, 2),
+             dat("B3", "I. HÀNG XUẤT CHẾ:"), dat("F2", "SL cần"),
+             dat("B2", "Tên hàng"), dat("A3", "I"), lambda wb: wb.worksheets[0].move_range("C2:C9", cols=5))):
+    assert doi_che(lech)[:2] == chuan[:2], (i_lech, doi_che(lech), chuan)
+assert [len(v) for v in chuan[0].values()] == [1, 1, 1]
+def hai_phieu(wb): w = wb.copy_worksheet(wb.worksheets[0]); w.title = "phiếu 2"; w["F4"] = 9
+b = io.BytesIO(); wb = load_workbook(io.BytesIO(file_che([("A", "S1", 2)], [], []))); hai_phieu(wb); wb.save(b)
+assert X.parse_che_hang(b.getvalue())[2] == ["chế hàng", "phiếu 2"]
+assert X.parse_che_hang(b.getvalue(), "phiếu 2")[0]["xuat"][0]["sl"] == 9
+def packing(wb): wb.remove(wb.worksheets[0]); wb.create_sheet("PL").append(["STT", "Tên kiện", "Số kiện", "Trọng lượng"])
+def nhieu_cot(wb): wb.remove(wb.worksheets[0]); w = wb.create_sheet("TRUNG THE"); w.append([None, None, None, "hàng xuất chế", None, "hàng xuất bán"]); w.append(["STT", "MÔ TẢ", "SKU", "VN-6B", "số thùng", "xuất kho"]); w.append([1, "băng", "HT1", 9, 6, 54])
+assert not doi_che(nhieu_cot)[0]                          # bảng chế nhiều cột không bị đọc nhầm thành phiếu
+loi = doi_che(packing)[1]                                 # file khác loại: nói rõ đang thấy gì
+assert "ở sheet nào" in loi[0] and "Sheet 'PL'" in loi[1] and "Trọng lượng" in loi[1]
+assert any("định mức" in x for x in X.parse_che_hang(X.build(c))[1])
 assert X.parse_che_hang(b"rac")[1] and X.parse_che_hang(file_che([], [], [("A", None, 1)]))[1]
 ten_vt = next(i["name"] for i in A.items() if i["code"] == VT)
 f = file_che([(MA_OK, MA_OK, 1), ("  " + ten_vt.upper() + " ", None, 2)],
@@ -608,4 +628,4 @@ assert not asyncio.run(A.excel_nap(UploadFile(io.BytesIO(b), filename="b.xlsx"),
                                    mode="standard", skip_invalid=False))["xep_lai"] and tt() == truoc
 c.execute("ALTER TABLE items RENAME COLUMN stt TO bo"); c.close()            # kho cũ chưa có cột: theo thứ tự đã nạp
 A.init(A.current_db.get()); assert tt()[:4] == ["Z9", "10", "A1", "M5"]
-print("OK — 35/35 nhóm kiểm thử đạt")
+print("OK — 36/36 nhóm kiểm thử đạt")

@@ -482,36 +482,84 @@ def bang_che(ma, rows, ben=None, note=None) -> bytes:
 
 
 # ------------------------------------------------- phiếu chế hàng (mẫu kho gửi)
-# Sheet "chế hàng": STT | MÔ TẢ | SKU | ĐƠN VỊ | Tồn kho | Số lượng cần, chia 3 khúc
-# theo dòng tiêu đề: Hàng xuất chế (lấy ra khỏi kho) · Hàng cần xuất (giao đi) · Hàng nhập lại.
-KHUC_CHE = {"hàng xuất chế": "xuat", "hàng cần xuất": "ra", "hàng nhập lại": "nhap"}
+# STT | MÔ TẢ | SKU | ĐƠN VỊ | Tồn kho | Số lượng cần, chia 3 khúc theo dòng tiêu đề:
+# Hàng xuất chế (lấy ra khỏi kho) · Hàng cần xuất (giao đi) · Hàng nhập lại.
+# Kho hay đổi tên sheet, chèn cột, viết hoa: tìm khúc ở mọi sheet, tìm cột theo tiêu đề.
+KHUC_CHE = {"xuatche": "xuat", "canxuat": "ra", "nhaplai": "nhap"}
+_COT_CHE = {"name": _STOCK_COLUMNS["name"], "sku": _STOCK_COLUMNS["code"], "uom": _STOCK_COLUMNS["uom"],
+            "sl": {"soluongcan", "slcan", "soluong", "sl", "quantity", "qty"}}
 
 
-def parse_che_hang(data: bytes):
-    """-> ({xuat, ra, nhap: [{dong, name, sku, uom, sl}]}, loi)."""
+def _khuc_che(row):
+    """Dòng tiêu đề khúc chỉ có tên khúc (cùng lắm thêm số thứ tự), không phải dòng hàng."""
+    o = [_header(v) for v in row if _txt(v)]
+    thay = [k for x in o for tu, k in KHUC_CHE.items() if tu in x]
+    return thay[0] if len(thay) == 1 and len(o) <= 2 else None
+
+
+def _cot_che(rows):
+    """-> {name, sku, uom, sl: số cột}. Không thấy dòng tiêu đề thì theo vị trí của mẫu."""
+    for row in rows[:30]:
+        o = [_header(v) for v in row]
+        cot = {k: next((i for i, x in enumerate(o) if x in ten), None) for k, ten in _COT_CHE.items()}
+        if cot["name"] is not None and cot["sl"] is not None:
+            return cot
+    return {"name": 1, "sku": 2, "uom": 3, "sl": 5}
+
+
+def _la_file_gi(wb, bang):
+    """Nạp nhầm file: nói đang thấy gì trong file và nên nạp ở đâu."""
+    loi = ["Không thấy dòng 'Hàng xuất chế' ở sheet nào. Phiếu chế hàng cần đủ các dòng "
+           "'Hàng xuất chế', 'Hàng cần xuất', 'Hàng nhập lại'."]
+    for ten, rows in bang[:5]:
+        dau = next((r for r in rows[:30] if sum(v is not None and not _so(v) for v in r) >= 3), [])
+        cot = [" ".join(_txt(v).split())[:30] for v in dau if _txt(v)][:10]
+        loi.append(f"Sheet '{ten}': " + ("có các cột " + ", ".join(cot) if cot else "không thấy bảng nào"))
+    if "DinhMuc" in wb.sheetnames:
+        loi.append("Đây là file định mức: vào trang Nạp vật tư, mở mục 'Nạp định mức từ Excel'.")
+    elif any(_stock_header(ws) for ws in wb.worksheets):
+        loi.append("Đây giống bảng tồn kho: vào trang Nạp vật tư để nạp.")
+    return loi
+
+
+def _so(v):
+    try:
+        return float(str(v).strip().replace(",", "."))
+    except ValueError:
+        return None
+
+
+def parse_che_hang(data: bytes, sheet=None):
+    """-> ({xuat, ra, nhap: [{dong, name, sku, uom, sl}]}, loi, các sheet có phiếu).
+    File có nhiều phiếu thì đọc `sheet`, không chọn thì phiếu đầu tiên."""
     try:
         wb = load_workbook(io.BytesIO(data), data_only=True)
     except Exception as e:
-        return {}, [f"Không đọc được file Excel: {e}"]
-    ws = wb.worksheets[0]
+        return {}, [f"Không đọc được file Excel: {e}"], []
+    bang = [(ws.title, list(ws.iter_rows(values_only=True))) for ws in wb.worksheets if ws.sheet_state == "visible"]
+    # bảng chế nhiều cột cũng có ô 'hàng xuất chế': phải có thêm khúc khác ở dòng riêng mới là phiếu
+    co_phieu = {ten: rows for ten, rows in bang if len(k := {_khuc_che(r) for r in rows} - {None}) > 1 and "xuat" in k}
+    if not co_phieu:
+        return {}, _la_file_gi(wb, bang), []
+    rows = co_phieu.get(sheet) or next(iter(co_phieu.values()))
+    cot = _cot_che(rows)
     phieu, loi, khuc = {"xuat": [], "ra": [], "nhap": []}, [], None
-    for n, row in enumerate(ws.iter_rows(values_only=True), 1):
-        row = [_txt(v) for v in list(row) + [None] * 6][:6]
-        ten = " ".join(row[1].split()) if row[1] else None
-        if ten and ten.lower() in KHUC_CHE:
-            khuc = KHUC_CHE[ten.lower()]
+    for n, row in enumerate(rows, 1):
+        if k := _khuc_che(row):
+            khuc = k
             continue
+        o = {k: _txt(row[i]) if i is not None and i < len(row) else None for k, i in cot.items()}
+        ten = " ".join(o["name"].split()) if o["name"] else None
         if not khuc or not ten:
             continue
-        try:
-            sl = float(row[5].replace(",", "."))
-        except (AttributeError, ValueError):
-            loi.append(f"Dòng {n}: số lượng '{row[5] or ''}' của '{ten}' không phải số")
+        sl = _so(o["sl"])
+        if sl is None or not math.isfinite(sl):
+            loi.append(f"Dòng {n}: số lượng '{o['sl'] or ''}' của '{ten}' không phải số")
             continue
         if sl <= 0:
             loi.append(f"Dòng {n}: số lượng của '{ten}' phải lớn hơn 0")
             continue
-        phieu[khuc].append({"dong": n, "name": ten, "sku": row[2], "uom": row[3] or "cái", "sl": sl})
+        phieu[khuc].append({"dong": n, "name": ten, "sku": o["sku"], "uom": o["uom"] or "cái", "sl": sl})
     if not phieu["xuat"] and not loi:
-        loi.append("Không thấy khúc 'Hàng xuất chế' — file phải theo mẫu phiếu chế hàng")
-    return phieu, loi
+        loi.append("Khúc 'Hàng xuất chế' chưa có dòng hàng nào")
+    return phieu, loi, list(co_phieu)

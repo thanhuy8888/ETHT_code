@@ -1107,21 +1107,22 @@ def ghi_che_hang(c, phieu, ten=None, khach=None, don_hang=None, nguoi=None, note
 @app.post("/che-hang/excel")
 async def che_hang_excel(file: UploadFile = File(...), ap_dung: bool = False,
                          khach: Optional[str] = None, don_hang: Optional[str] = None,
-                         nguoi: Optional[str] = None, note: Optional[str] = None):
+                         nguoi: Optional[str] = None, note: Optional[str] = None,
+                         sheet: Optional[str] = None):
     """Nạp file phiếu chế hàng. Xem trước chạy đúng code ghi rồi ROLLBACK."""
     data = await file.read()
     if len(data) > 20 * 1024 * 1024:
         raise HTTPException(413, "File quá lớn (>20MB)")
-    phieu, loi = excel_io.parse_che_hang(data)
+    phieu, loi, sheets = excel_io.parse_che_hang(data, sheet)
     if loi:
-        return {"ok": False, "loi": loi}
+        return {"ok": False, "loi": loi, "sheets": sheets}
     with closing(db()) as c:
         c.execute("BEGIN IMMEDIATE")
         try:
             kq = ghi_che_hang(c, phieu, file.filename, khach, don_hang, nguoi, note)
             if kq["thieu"] or not ap_dung:
                 c.execute("ROLLBACK")
-                return {"ok": not kq["thieu"], "da_ap_dung": False, "loi": [], **kq}
+                return {"ok": not kq["thieu"], "da_ap_dung": False, "loi": [], "sheets": sheets, **kq}
             c.execute("COMMIT")
             return {"ok": True, "da_ap_dung": True, "loi": [], **kq}
         except Exception:

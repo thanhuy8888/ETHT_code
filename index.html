@@ -542,8 +542,9 @@
   <div class="card" id="cd-card">
     <div class="card-h"><div><h2>Bảng chế</h2></div></div>
     <div class="trong" id="cd-trong"><h3>Chưa có mã nào chế được</h3>
-      <p>Bảng chế cần ít nhất hai thành phẩm đã có định mức. Khai từng mã, hoặc nạp một lần bằng file Excel.</p>
-      <div class="row"><button class="b" onclick="go('xl')">Nạp vật tư từ Excel</button><button class="b g" onclick="go('dm')">Khai định mức</button>
+      <p>Bảng chế cần ít nhất hai thành phẩm đã có định mức. Khai từng mã, hoặc nạp một lần bằng file Excel.
+        Đã có sẵn phiếu chế hàng thì nạp ở khung bên dưới, không cần định mức.</p>
+      <div class="row"><button class="b ql" onclick="moNapDM()">Nạp định mức từ Excel</button><button class="b g" onclick="go('dm')">Khai định mức</button>
         <button class="b g ql" onclick="moThemMa()">Thêm mã mới</button></div></div>
     <div class="pair">
       <div class="side goc"><span class="tag">Hàng gốc · tháo ra</span>
@@ -569,7 +570,7 @@
     <p class="note">Đúng mẫu file kho đang gửi: <b>Hàng xuất chế</b> trừ khỏi kho, <b>Hàng cần xuất</b> giao cho bên nhận,
       <b>Hàng nhập lại</b> cộng vào kho. Dòng khớp mã theo SKU; không có SKU thì khớp theo tên; chưa có thì tạo mã mới.</p>
     <div class="row">
-      <input id="chh-file" type="file" accept=".xlsx">
+      <input id="chh-file" aria-label="File phiếu chế hàng" type="file" accept=".xlsx" onchange="$('#chh-out').innerHTML = ''">
       <label>Bên<input id="chh-ben" maxlength="200" placeholder="C50, X6, ETRC…"></label>
       <label>Đơn hàng<input id="chh-don" maxlength="100" placeholder="ĐH-…"></label>
       <button class="b g" onclick="cheHang(false)">Kiểm tra</button>
@@ -712,7 +713,7 @@
     <div id="xl-out" aria-live="polite"></div>
   </div>
 
-  <details class="card">
+  <details class="card" id="xl-dm">
     <summary>Nạp định mức từ Excel</summary>
     <p class="note">Dùng sheet <b>DinhMuc</b> trong file mẫu. Để trống mã để lặp lại mã dòng trên. Mỗi mã có trong file sẽ thay toàn bộ định mức cũ. Nếu có sheet <b>VatTu</b>, số tồn đã điền cũng sẽ được cập nhật.</p>
     <div class="row">
@@ -1156,6 +1157,7 @@ async function tong() {
 // ---------- kho: tồn kho + tạo phiếu
 async function khoLoad() { ITEMS = await api('/items'); tkDraw(); }
 function moThemMa() { go('kho'); const d = $('#s-kho details.ql'); d.open = true; d.scrollIntoView({behavior: 'smooth', block: 'center'}); $('#it-code').focus({preventScroll: true}); }
+function moNapDM() { go('xl'); const d = $('#xl-dm'); d.open = true; d.scrollIntoView({behavior: 'smooth', block: 'center'}); }
 async function xemTon(loai) {
   go('kho'); $('#tk-q').value = ''; $('#tk-loai').value = loai;
   await khoLoad(); tkDraw(0);
@@ -1586,6 +1588,7 @@ async function cheHang(apDung) {
   const f = $('#chh-file').files[0], out = $('#chh-out');
   if (!f) { out.innerHTML = '<div class="msg e">Chưa chọn file.</div>'; return; }
   const q = new URLSearchParams({ap_dung: !!apDung, khach: $('#chh-ben').value, don_hang: $('#chh-don').value});
+  if ($('#chh-sheet')) q.set('sheet', $('#chh-sheet').value);
   const fd = new FormData(); fd.append('file', f);
   let d;
   try {
@@ -1593,17 +1596,22 @@ async function cheHang(apDung) {
     d = await r.json();
     if (!r.ok) throw d.detail ?? d;
   } catch (e) { out.innerHTML = errHtml(e); return; }
+  // file nhiều phiếu, mỗi phiếu một sheet: chọn từng phiếu để kiểm tra rồi ghi
+  const chon = d.sheets?.length > 1 && !d.da_ap_dung ? `<label>File có ${d.sheets.length} phiếu, đang xem<select id="chh-sheet" onchange="cheHang()">${
+    d.sheets.map(s => `<option${s === (q.get('sheet') || d.sheets[0]) ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select></label>` : '';
   if (d.loi.length) {
-    out.innerHTML = '<div class="msg e"><b>File có lỗi — chưa ghi gì.</b></div><ul class="mut">' +
+    out.innerHTML = chon + '<div class="msg e"><b>File có lỗi — chưa ghi gì.</b></div><ul class="mut">' +
       d.loi.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>';
     return;
   }
+  const la = d.thieu.filter(x => d.moi.some(m => m.code === x.code)).length;
   const cot = [['SKU / mã', r => r.code + (r.moi ? ' (mã mới)' : '')], ['Mô tả', 'name'], ['ĐVT', 'uom'],
                ['Số lượng', r => num(r.sl), 1], ['Tồn hiện tại', r => num(r.ton), 1]];
-  out.innerHTML =
+  out.innerHTML = chon +
     (d.da_ap_dung ? `<div class="msg k">Đã ghi phiếu #${d.doc_id}.</div>`
-     : d.thieu.length ? '<div class="msg e"><b>Không đủ hàng để chế:</b> ' +
-         d.thieu.map(x => `${esc(x.code)} cần ${num(x.can_dung)}, tồn ${num(x.ton)}`).join('; ') + '</div>'
+     : d.thieu.length ? `<div class="msg e"><b>File đọc được, nhưng kho không đủ hàng để chế nên chưa ghi.</b> ${la ? `${la} mã chưa có trong kho này. ` : ''}Nạp tồn kho hoặc nhập thêm các mã dưới đây rồi kiểm tra lại.</div>
+         <div class="row"><button class="b ql" onclick="go('xl')">Nạp tồn kho từ Excel</button><button class="b g" onclick="go('kho')">Nhập kho</button></div>` +
+         chg('Còn thiếu', d.thieu, [['SKU / mã', 'code'], ['Mô tả', 'name'], ['ĐVT', 'uom'], ['Cần', r => num(r.can_dung), 1], ['Tồn', r => num(r.ton), 1]])
      : `<div class="msg k">File hợp lệ — chưa ghi gì.${d.moi.length ? ` Sẽ tạo ${d.moi.length} mã mới.` : ''}</div>`) +
     chg('Hàng xuất chế · trừ kho', d.dong.xuat, cot) +
     chg('Hàng cần xuất · giao đi', d.dong.ra, cot) +
