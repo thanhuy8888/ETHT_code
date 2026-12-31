@@ -35,8 +35,8 @@ CONG_KHAI = {
 ADMIN = {u.strip().lower() for u in os.getenv("KHO_ADMIN", "admin").split(",") if u.strip()}
 VAI_TRO = {"chu": "Chủ kho", "quan_ly": "Quản lý", "thu_kho": "Thủ kho", "xem": "Chỉ xem"}
 # POST chỉ để tính thử / tải file, người "Chỉ xem" vẫn được gọi
-CHI_DOC = {"/explode", "/che-goi-y", "/che-doi/excel", "/ke-hoach/excel"}
-XEM_TRUOC = {"/che-doi", "/excel", "/kiem-ke", "/che-hang/excel"}       # đọc được khi ap_dung khác true
+CHI_DOC = {"/explode", "/che-goi-y", "/che-doi/excel", "/ke-hoach/excel", "/che-hang/bang"}
+XEM_TRUOC = {"/che-doi", "/excel", "/kiem-ke", "/che-hang/excel", "/che-hang"}       # đọc được khi ap_dung khác true
 
 
 def chi_quan_ly(method, sub, ap_dung):
