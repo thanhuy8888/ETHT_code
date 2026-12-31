@@ -557,9 +557,22 @@ assert X.parse_che_hang(b.getvalue(), "phiếu 2")[0]["xuat"][0]["sl"] == 9
 def packing(wb): wb.remove(wb.worksheets[0]); wb.create_sheet("PL").append(["STT", "Tên kiện", "Số kiện", "Trọng lượng"])
 def nhieu_cot(wb): wb.remove(wb.worksheets[0]); w = wb.create_sheet("TRUNG THE"); w.append([None, None, None, "hàng xuất chế", None, "hàng xuất bán"]); w.append(["STT", "MÔ TẢ", "SKU", "VN-6B", "số thùng", "xuất kho"]); w.append([1, "băng", "HT1", 9, 6, 54])
 assert not doi_che(nhieu_cot)[0]                          # bảng chế nhiều cột không bị đọc nhầm thành phiếu
-loi = doi_che(packing)[1]                                 # file khác loại: nói rõ đang thấy gì
-assert "ở sheet nào" in loi[0] and "Sheet 'PL'" in loi[1] and "Trọng lượng" in loi[1]
-assert any("định mức" in x for x in X.parse_che_hang(X.build(c))[1])
+assert doi_che(packing) == ({}, [], [])                   # dạng khác: không báo lỗi, chuyển sang tự chọn cột
+def tho(sua, sheet=None):
+    wb = Workbook(); sua(wb); b = io.BytesIO(); wb.save(b); return X.bang_tho(b.getvalue(), sheet)
+def pl(wb):
+    w = wb.active; w.title = "PL"; w.append(["PACKING LIST"]); w.append(["No", "Item code", "Description", "Unit", "Qty"])
+    w.append([1, 78801899820.0, "CFS - 5", "cái", 2]); wb.create_sheet("rỗng"); wb.create_sheet("khác").append(["a", "b"])
+g = tho(pl)
+assert g["sheets"] == ["PL", "khác"] and g["cot"] == {"name": 2, "sku": 1, "uom": 3, "sl": 4} and g["rows"][2][1] == "78801899820"
+assert tho(pl, "khác")["rows"] == [["a", "b"]] and set(g["vai"]) == {None}
+def c56(wb):
+    w = wb.active; w.append([None] * 4 + ["hàng xuất chế", None, None, None, "hàng xuất bán"])
+    w.append(["STT", "MÔ TẢ", "ĐƠN VỊ", "SKU", "VN-6B", "số thùng", "Tổng VN-6B", "chuyển", "VN-5B", "số thùng 5b", "Tổng VN-5B", "xuất kho", "nhập kho"])
+    w.append([1, "băng", "cuộn", "HT1", 9, 6, 54, None, 7, 9, 63, 9, None])
+g = tho(c56)
+assert g["cot"] == {"name": 1, "sku": 3, "uom": 2, "sl": 11, "nhap": 12} and set(g["vai"]) == {"xuat"}
+assert g["bo"] == [{"vai": "xuat", "name": "VN-6B", "sl": 6}, {"vai": "ra", "name": "VN-5B", "sl": 9}]
 assert X.parse_che_hang(b"rac")[1] and X.parse_che_hang(file_che([], [], [("A", None, 1)]))[1]
 ten_vt = next(i["name"] for i in A.items() if i["code"] == VT)
 f = file_che([(MA_OK, MA_OK, 1), ("  " + ten_vt.upper() + " ", None, 2)],
@@ -580,6 +593,15 @@ assert (d["type"], d["nhan"], d["item"], d["qty"], d["khach"]) == ("che", "Chế
 assert nap_che(f, True)["dong"]["nhap"][0]["moi"] is False                              # lần 2 khớp tên mã đã tạo
 A.huy(kq["doc_id"])
 assert ton(c, MA_OK) == truoc[MA_OK] - 0.5                                             # còn phiếu thứ 2
+D = A.DongCheHang; t0 = ton(c, VT)                                                     # phiếu tự chọn cột: cùng luật với file mẫu
+tay = A.PhieuCheHang(ten="Packing list.xls", xuat=[D(name="x", sku=" " + VT + " ", sl=1)], nhap=[D(name="Dây thừa mới", sl=2)])
+assert A.che_hang(tay)["ok"] and ton(c, VT) == t0
+kq = A.che_hang(tay, ap_dung=True)
+assert kq["da_ap_dung"] and ton(c, VT) == t0 - 1 and "Packing list.xls" in c.execute("SELECT note FROM docs WHERE id=?", (kq["doc_id"],)).fetchone()[0]
+A.huy(kq["doc_id"]); assert ton(c, VT) == t0
+assert A.che_hang(A.PhieuCheHang(xuat=[D(name="x", sku=VT, sl=10 ** 6)]), ap_dung=True)["thieu"]
+try: A.che_hang(A.PhieuCheHang(ra=[D(name="x", sl=1)])); assert False
+except HTTPException as e: assert e.status_code == 400
 thieu = nap_che(file_che([(VT, VT, 10 ** 6)], [], []), True)
 assert not thieu["ok"] and thieu["thieu"][0]["code"] == VT and not thieu["da_ap_dung"]
 # demo: 6 phiếu đúng file thật, dòng CFS - 4 không SKU khớp theo tên, không sinh mã MOI-

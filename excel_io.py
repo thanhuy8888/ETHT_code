@@ -507,40 +507,41 @@ def _cot_che(rows):
     return {"name": 1, "sku": 2, "uom": 3, "sl": 5}
 
 
-def _la_file_gi(wb, bang):
-    """Nạp nhầm file: nói đang thấy gì trong file và nên nạp ở đâu."""
-    loi = ["Không thấy dòng 'Hàng xuất chế' ở sheet nào. Phiếu chế hàng cần đủ các dòng "
-           "'Hàng xuất chế', 'Hàng cần xuất', 'Hàng nhập lại'."]
-    for ten, rows in bang[:5]:
-        dau = next((r for r in rows[:30] if sum(v is not None and not _so(v) for v in r) >= 3), [])
-        cot = [" ".join(_txt(v).split())[:30] for v in dau if _txt(v)][:10]
-        loi.append(f"Sheet '{ten}': " + ("có các cột " + ", ".join(cot) if cot else "không thấy bảng nào"))
-    if "DinhMuc" in wb.sheetnames:
-        loi.append("Đây là file định mức: vào trang Nạp vật tư, mở mục 'Nạp định mức từ Excel'.")
-    elif any(_stock_header(ws) for ws in wb.worksheets):
-        loi.append("Đây giống bảng tồn kho: vào trang Nạp vật tư để nạp.")
-    return loi
-
-
 def _so(v):
     try:
-        return float(str(v).strip().replace(",", "."))
+        x = float(str(v).strip().replace(",", "."))
+        return x if math.isfinite(x) else None
     except ValueError:
         return None
+
+
+def _doc_bang(data):
+    """Mọi file Excel (.xlsx, .xlsm, .xls đời cũ) -> [(tên sheet, các dòng)], bỏ sheet ẩn."""
+    if data[:4] == b"\xd0\xcf\x11\xe0":              # .xls 97-2003
+        import xlrd
+        wb = xlrd.open_workbook(file_contents=data)
+        return [(s.name, [tuple(None if c.ctype in (0, 5, 6) else c.value for c in s.row(n)) for n in range(s.nrows)])
+                for s in wb.sheets() if s.visibility == 0]
+    wb = load_workbook(io.BytesIO(data), data_only=True)
+    return [(ws.title, list(ws.iter_rows(values_only=True))) for ws in wb.worksheets if ws.sheet_state == "visible"]
+
+
+def _o(v):
+    """Ô -> chữ. SKU dạng số 78801899820.0 (hay gặp ở .xls và ô công thức) -> 78801899820."""
+    return _txt(int(v) if isinstance(v, float) and v.is_integer() else v)
 
 
 def parse_che_hang(data: bytes, sheet=None):
     """-> ({xuat, ra, nhap: [{dong, name, sku, uom, sl}]}, loi, các sheet có phiếu).
     File có nhiều phiếu thì đọc `sheet`, không chọn thì phiếu đầu tiên."""
     try:
-        wb = load_workbook(io.BytesIO(data), data_only=True)
+        bang = _doc_bang(data)
     except Exception as e:
         return {}, [f"Không đọc được file Excel: {e}"], []
-    bang = [(ws.title, list(ws.iter_rows(values_only=True))) for ws in wb.worksheets if ws.sheet_state == "visible"]
     # bảng chế nhiều cột cũng có ô 'hàng xuất chế': phải có thêm khúc khác ở dòng riêng mới là phiếu
     co_phieu = {ten: rows for ten, rows in bang if len(k := {_khuc_che(r) for r in rows} - {None}) > 1 and "xuat" in k}
     if not co_phieu:
-        return {}, _la_file_gi(wb, bang), []
+        return {}, [], []
     rows = co_phieu.get(sheet) or next(iter(co_phieu.values()))
     cot = _cot_che(rows)
     phieu, loi, khuc = {"xuat": [], "ra": [], "nhap": []}, [], None
@@ -548,12 +549,12 @@ def parse_che_hang(data: bytes, sheet=None):
         if k := _khuc_che(row):
             khuc = k
             continue
-        o = {k: _txt(row[i]) if i is not None and i < len(row) else None for k, i in cot.items()}
+        o = {k: _o(row[i]) if i is not None and i < len(row) else None for k, i in cot.items()}
         ten = " ".join(o["name"].split()) if o["name"] else None
         if not khuc or not ten:
             continue
         sl = _so(o["sl"])
-        if sl is None or not math.isfinite(sl):
+        if sl is None:
             loi.append(f"Dòng {n}: số lượng '{o['sl'] or ''}' của '{ten}' không phải số")
             continue
         if sl <= 0:
@@ -563,3 +564,50 @@ def parse_che_hang(data: bytes, sheet=None):
     if not phieu["xuat"] and not loi:
         loi.append("Khúc 'Hàng xuất chế' chưa có dòng hàng nào")
     return phieu, loi, list(co_phieu)
+
+
+# file dạng khác: trả nguyên bảng để người dùng tự chọn cột và loại dòng
+_DOAN_COT = {"name": ("mota", "tenhang", "tenvattu", "tensanpham", "description", "diengiai", "itemname", "productname", "ten"),
+             "sku": ("sku", "mahang", "mavattu", "masanpham", "mavt", "masp", "partno", "itemno", "code", "ma", *_STOCK_COLUMNS["code"]),
+             "uom": ("dvt", "donvi", "unit", "uom"),
+             "sl": ("xuatkho", "soluongcan", "slcan", "soluong", "quantity", "qty", "sl"),
+             "nhap": ("nhapkho", "nhaplai")}
+MAX_DONG, MAX_COT = 1000, 60
+
+
+def bang_tho(data: bytes, sheet=None):
+    """-> {sheets, sheet, rows, cot (đoán), vai (khúc của từng dòng), bo (bộ thành phẩm đọc từ tiêu đề)}."""
+    bang = {ten: rows for ten, rows in _doc_bang(data) if any(_txt(v) for r in rows for v in r)}
+    if not bang:
+        raise ValueError("File không có sheet nào có dữ liệu.")
+    ten = sheet if sheet in bang else next(iter(bang))
+    goc = bang[ten]
+    rows = [[" ".join((_o(v) or "").split())[:300] for v in r[:MAX_COT]] for r in goc[:MAX_DONG]]
+    rong = max(map(len, rows))
+    rows = [r + [""] * (rong - len(r)) for r in rows]
+
+    def doan(r):
+        o, cot = [_header(v) for v in r], {}
+        for k, tu in _DOAN_COT.items():                 # khớp cả ô trước, rồi khớp đầu ô
+            for hop in (str.__eq__, str.startswith):
+                i = next((i for t in tu for i, x in enumerate(o) if x and hop(x, t) and i not in cot.values()), None)
+                if i is not None:
+                    cot[k] = i
+                    break
+        return cot
+    dau = max(range(min(len(rows), 30)), key=lambda n: (len(doan(rows[n])), -n))
+    cot = doan(rows[dau]) if len(doan(rows[dau])) > 1 else {}
+    vai, khuc = [], None
+    for r in rows:
+        khuc = _khuc_che(r) or khuc
+        vai.append(khuc)
+    # bảng chế nhiều cột: '<mã bộ> | số thùng | tổng <mã bộ>' lặp lại, bộ đầu tháo ra, các bộ sau giao đi
+    bo, h = [], [_header(v) for v in rows[dau]]
+    for i in range(rong - 2):
+        if h[i] and h[i + 1].startswith(("sothung", "sobo")) and h[i + 2].startswith("tong"):
+            sl = next((x for r in rows[dau + 1:] if (x := _so(r[i + 1]))), None)
+            bo.append({"vai": "ra" if bo else "xuat", "name": rows[dau][i], "sl": sl})
+    if bo:                                              # cột xuất kho của bảng này luôn là trừ kho
+        vai = ["xuat"] * len(rows)
+    return {"sheets": list(bang), "sheet": ten, "rows": rows, "dau": dau, "cot": cot, "vai": vai, "bo": bo,
+            "cat": max(0, len(goc) - MAX_DONG)}

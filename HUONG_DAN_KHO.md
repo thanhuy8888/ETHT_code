@@ -36,6 +36,10 @@ Bảng chế cộng nhu cầu vật tư của tối đa 31 thành phẩm theo đ
 
 Trong kho, nhấn Ctrl + K để tìm nhanh mã hàng hoặc trang. Các ô chọn mã gõ tìm được, không cần dấu. Trên điện thoại, chọn "Thêm vào màn hình chính" trong trình duyệt để mở kho như một ứng dụng.
 
+## Nạp phiếu chế hàng
+
+Trang Bảng chế nhận mọi file Excel (.xlsx, .xlsm, .xls). File đúng mẫu (Hàng xuất chế, Hàng cần xuất, Hàng nhập lại) thì tự đọc. File dạng khác thì chọn cột tên, mã, số lượng, đặt loại cho từng dòng, bấm Kiểm tra phiếu rồi Ghi phiếu. Kho phải có đủ hàng trừ thì mới ghi được.
+
 ## Thứ tự hiển thị
 
 Danh sách mã, bảng tổng quan, phiếu kiểm kê và định mức hiện theo thứ tự dòng trong file Excel đã nạp. Muốn đổi thứ tự thì xếp lại dòng trong file rồi nạp lại, số tồn không đổi nếu file giữ nguyên số. Mã thêm tay nằm cuối danh sách.

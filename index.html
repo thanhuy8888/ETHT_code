@@ -206,6 +206,8 @@
   #dm-out, #tk-table, #ma-ct {overflow:auto}
   @media(max-width:650px){nav{height:auto;display:grid;grid-template-columns:repeat(3,1fr)} nav button{height:40px;font-size:13px}}
 
+  .cuon { overflow-x:auto; margin-bottom:12px } .chh { min-width:820px } .chh td { padding:5px 6px } .chh input, .chh select { width:100% }
+  .chh .v { min-width:180px } .chh input.n { min-width:240px; text-align:left } .chh .m { min-width:140px } .chh .u { min-width:70px } .chh .s { min-width:90px; text-align:right }
   .extra-product {grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) 90px auto;gap:8px}
   .extra-product select, .extra-product input {font-size:14px}
   #doc-out, #doc-ct {overflow:auto}
@@ -567,10 +569,10 @@
   </div>
   <div class="card ghi">
     <div class="card-h"><h2>Nạp phiếu chế hàng từ Excel</h2></div>
-    <p class="note">Đúng mẫu file kho đang gửi: <b>Hàng xuất chế</b> trừ khỏi kho, <b>Hàng cần xuất</b> giao cho bên nhận,
+    <p class="note">Nhận mọi file Excel. File đúng mẫu thì tự đọc, file dạng khác thì bạn chọn cột rồi ghi: <b>Hàng xuất chế</b> trừ khỏi kho, <b>Hàng cần xuất</b> giao cho bên nhận,
       <b>Hàng nhập lại</b> cộng vào kho. Dòng khớp mã theo SKU; không có SKU thì khớp theo tên; chưa có thì tạo mã mới.</p>
     <div class="row">
-      <input id="chh-file" aria-label="File phiếu chế hàng" type="file" accept=".xlsx" onchange="$('#chh-out').innerHTML = ''">
+      <input id="chh-file" aria-label="File phiếu chế hàng" type="file" accept=".xlsx,.xlsm,.xls" onchange="$('#chh-out').innerHTML = ''">
       <label>Bên<input id="chh-ben" maxlength="200" placeholder="C50, X6, ETRC…"></label>
       <label>Đơn hàng<input id="chh-don" maxlength="100" placeholder="ĐH-…"></label>
       <button class="b g" onclick="cheHang(false)">Kiểm tra</button>
@@ -1584,41 +1586,101 @@ async function xlNap(apDung, standard = false) {
   if (d.da_ap_dung) load();
 }
 
-async function cheHang(apDung) {
-  const f = $('#chh-file').files[0], out = $('#chh-out');
-  if (!f) { out.innerHTML = '<div class="msg e">Chưa chọn file.</div>'; return; }
-  const q = new URLSearchParams({ap_dung: !!apDung, khach: $('#chh-ben').value, don_hang: $('#chh-don').value});
-  if ($('#chh-sheet')) q.set('sheet', $('#chh-sheet').value);
-  const fd = new FormData(); fd.append('file', f);
-  let d;
-  try {
-    const r = await stockFetch('/che-hang/excel?' + q, {method: 'POST', body: fd});
-    d = await r.json();
-    if (!r.ok) throw d.detail ?? d;
-  } catch (e) { out.innerHTML = errHtml(e); return; }
-  // file nhiều phiếu, mỗi phiếu một sheet: chọn từng phiếu để kiểm tra rồi ghi
-  const chon = d.sheets?.length > 1 && !d.da_ap_dung ? `<label>File có ${d.sheets.length} phiếu, đang xem<select id="chh-sheet" onchange="cheHang()">${
-    d.sheets.map(s => `<option${s === (q.get('sheet') || d.sheets[0]) ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select></label>` : '';
-  if (d.loi.length) {
-    out.innerHTML = chon + '<div class="msg e"><b>File có lỗi — chưa ghi gì.</b></div><ul class="mut">' +
-      d.loi.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>';
-    return;
-  }
+const chhQ = () => ({khach: $('#chh-ben').value, don_hang: $('#chh-don').value});
+const chhTuChon = '<button class="b g" onclick="chhBang()">Tự chọn cột và dòng</button>';
+async function chhGui(path, q) {
+  const f = $('#chh-file').files[0], fd = new FormData(); fd.append('file', f);
+  const r = await stockFetch(path + '?' + new URLSearchParams(q), {method: 'POST', body: fd}), d = await r.json();
+  if ($('#chh-file').files[0] !== f) throw 'File đã đổi trong lúc đọc. Bấm Kiểm tra lại.';
+  if (!r.ok) throw d.detail ?? d;
+  return d;
+}
+// kết quả kiểm tra / ghi phiếu, dùng chung cho file đúng mẫu và file tự chọn cột
+function chhKq(d, ghi) {
   const la = d.thieu.filter(x => d.moi.some(m => m.code === x.code)).length;
   const cot = [['SKU / mã', r => r.code + (r.moi ? ' (mã mới)' : '')], ['Mô tả', 'name'], ['ĐVT', 'uom'],
                ['Số lượng', r => num(r.sl), 1], ['Tồn hiện tại', r => num(r.ton), 1]];
-  out.innerHTML = chon +
-    (d.da_ap_dung ? `<div class="msg k">Đã ghi phiếu #${d.doc_id}.</div>`
+  return (d.da_ap_dung ? `<div class="msg k">Đã ghi phiếu #${d.doc_id}.</div>`
      : d.thieu.length ? `<div class="msg e"><b>File đọc được, nhưng kho không đủ hàng để chế nên chưa ghi.</b> ${la ? `${la} mã chưa có trong kho này. ` : ''}Nạp tồn kho hoặc nhập thêm các mã dưới đây rồi kiểm tra lại.</div>
          <div class="row"><button class="b ql" onclick="go('xl')">Nạp tồn kho từ Excel</button><button class="b g" onclick="go('kho')">Nhập kho</button></div>` +
          chg('Còn thiếu', d.thieu, [['SKU / mã', 'code'], ['Mô tả', 'name'], ['ĐVT', 'uom'], ['Cần', r => num(r.can_dung), 1], ['Tồn', r => num(r.ton), 1]])
-     : `<div class="msg k">File hợp lệ — chưa ghi gì.${d.moi.length ? ` Sẽ tạo ${d.moi.length} mã mới.` : ''}</div>`) +
+     : `<div class="msg k">Phiếu hợp lệ — chưa ghi gì.${d.moi.length ? ` Sẽ tạo ${d.moi.length} mã mới.` : ''}</div>`) +
     chg('Hàng xuất chế · trừ kho', d.dong.xuat, cot) +
     chg('Hàng cần xuất · giao đi', d.dong.ra, cot) +
     chg('Hàng nhập lại · cộng kho', d.dong.nhap, cot) +
-    (!d.da_ap_dung && d.ok ? `<div class="row" style="margin-top:14px">
-       <button class="b r" onclick="cheHang(true)">Ghi phiếu chế hàng</button></div>` : '');
+    (!d.da_ap_dung && d.ok ? `<div class="row" style="margin-top:14px"><button class="b r" onclick="${ghi}">Ghi phiếu chế hàng</button></div>` : '');
+}
+async function cheHang(apDung) {
+  const out = $('#chh-out');
+  if (!$('#chh-file').files[0]) { out.innerHTML = '<div class="msg e">Chưa chọn file.</div>'; return; }
+  const q = {ap_dung: !!apDung, ...chhQ()}, dang = $('#chh-sheet')?.value;
+  if (dang) q.sheet = dang;
+  let d;
+  try { d = await chhGui('/che-hang/excel', q); } catch (e) { out.innerHTML = errHtml(e); return; }
+  if (!d.sheets.length && !d.loi.length) return chhBang();
+  // file nhiều phiếu, mỗi phiếu một sheet: chọn từng phiếu để kiểm tra rồi ghi
+  const chon = d.da_ap_dung ? '' : `<div class="row">${d.sheets.length > 1 ? `<label>File có ${d.sheets.length} phiếu, đang xem<select id="chh-sheet" onchange="cheHang()">${
+    d.sheets.map(s => `<option${s === (dang || d.sheets[0]) ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select></label>` : ''}${d.sheets.length ? chhTuChon : ''}</div>`;
+  out.innerHTML = chon + (d.loi.length ? '<div class="msg e"><b>File có lỗi — chưa ghi gì.</b></div><ul class="mut">' +
+      d.loi.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>' : chhKq(d, 'cheHang(true)'));
   if (d.da_ap_dung) { $('#chh-file').value = ''; load(); }
+}
+
+// ---------- file dạng bất kỳ: chọn cột, chọn loại từng dòng, sửa được trước khi ghi
+const VAI = {xuat: 'Trừ kho (xuất chế)', ra: 'Giao đi (cần xuất)', nhap: 'Cộng kho (nhập lại)', bo: 'Bỏ qua'};
+const vaiOpts = v => `<option value="">Chọn loại…</option>` + Object.entries(VAI).map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('');
+let THO = null;
+async function chhBang(sheet) {
+  const out = $('#chh-out');
+  try { THO = await chhGui('/che-hang/bang', sheet ? {sheet} : {}); } catch (e) { out.innerHTML = errHtml(e); return; }
+  const ten = i => { const h = THO.rows[THO.dau][i], v = THO.rows.slice(THO.dau + 1).find(r => r[i])?.[i] || '';
+    return String.fromCharCode(...(i > 25 ? [64 + Math.floor(i / 26)] : []), 65 + i % 26) + ' · ' + (h || 'không tên').slice(0, 40) + (v ? ` (vd ${v.slice(0, 24)})` : ''); };
+  const cotSel = (k, nhan) => `<label>${nhan}<select id="chh-c-${k}" onchange="chhDong()"><option value="">Không có</option>${
+    THO.rows[0].map((_, i) => THO.rows.some(r => r[i]) ? `<option value="${i}"${THO.cot[k] === i ? ' selected' : ''}>${esc(ten(i))}</option>` : '').join('')}</select></label>`;
+  out.innerHTML = `<div class="msg k"><b>Chọn cột cho file này.</b> Web đã đoán sẵn, bạn xem lại rồi bấm Kiểm tra phiếu. File tồn kho hoặc định mức thì nạp ở <a href="#" onclick="go('xl');return false">Nạp vật tư</a>.</div>
+    <div class="form" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));margin-bottom:14px">${THO.sheets.length > 1 ? `<label>Sheet<select onchange="chhBang(this.value)">${THO.sheets.map(s => `<option${s === THO.sheet ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select></label>` : ''}
+      ${cotSel('name', 'Cột tên hàng')}${cotSel('sku', 'Cột mã / SKU')}${cotSel('uom', 'Cột đơn vị')}${cotSel('sl', 'Cột số lượng')}${cotSel('nhap', 'Cột nhập lại (nếu ở cột riêng)')}
+      <label>Đặt loại cho tất cả dòng<select id="chh-vai" onchange="chhTatCa(this.value)">${vaiOpts('')}</select></label></div>
+    <datalist id="chh-ma">${ITEMS.map(i => `<option value="${esc(i.code)}">${esc(i.name)}</option>`).join('')}</datalist>
+    <div id="chh-dong" oninput="$('#chh-kq').innerHTML = ''"></div><div id="chh-kq" aria-live="polite"></div>`;
+  chhDong();
+}
+const chhHang = x => `<tr><td><select class="v" aria-label="Loại">${vaiOpts(x.vai)}</select></td>
+  <td><input class="n" aria-label="Tên hàng" maxlength="300" value="${esc(x.name || '')}"></td><td><input class="m" aria-label="Mã" list="chh-ma" maxlength="100" value="${esc(x.sku || '')}"></td>
+  <td><input class="u" aria-label="Đơn vị" maxlength="30" value="${esc(x.uom || '')}"></td><td><input class="s" aria-label="Số lượng" type="number" min="0" step="any" value="${x.sl ?? ''}"></td></tr>`;
+function chhDong() {
+  const c = Object.fromEntries(['name', 'sku', 'uom', 'sl', 'nhap'].map(k => [k, $('#chh-c-' + k).value]));
+  const so = v => { const n = v ? Number(v.replace(',', '.')) : 0; return n > 0 && isFinite(n) ? n : 0; };
+  const ds = THO.bo.map(b => ({...b, uom: 'bộ'})), qua = [];
+  THO.rows.forEach((r, i) => {
+    const o = k => c[k] === '' ? '' : r[c[k]], name = o('name') || o('sku'), sl = so(o('sl')), nhap = so(o('nhap'));
+    const x = {name, sku: o('sku'), uom: o('uom')};
+    if (name && (sl || nhap) && !/^(tong|cong|total)( |$)/.test(bo(name).trim())) {
+      if (sl) ds.push({...x, sl, vai: THO.vai[i] || ''});
+      if (nhap) ds.push({...x, sl: nhap, vai: 'nhap'});
+    } else if (i > THO.dau && r.some(v => v)) qua.push(i + 1);
+  });
+  $('#chh-kq').innerHTML = ''; $('#chh-vai').value = '';
+  $('#chh-dong').innerHTML = (ds.length ? '' : '<div class="msg e">Chưa lấy được dòng nào. Chọn đúng cột tên hàng và cột số lượng.</div>') +
+    (THO.cat ? `<div class="msg e">File dài quá, chỉ đọc ${THO.rows.length} dòng đầu, còn ${THO.cat} dòng chưa đọc.</div>` : '') +
+    `<div class="cuon"><table class="chh"><thead><tr><th>Loại</th><th>Tên hàng</th><th>Mã / SKU</th><th>ĐVT</th><th class="n">Số lượng</th></tr></thead><tbody id="chh-tb">${ds.map(chhHang).join('')}</tbody></table></div>` +
+    (qua.length ? `<p class="mut">Không lấy ${qua.length} dòng vì thiếu tên, thiếu số lượng hoặc là dòng tổng: dòng ${qua.slice(0, 30).join(', ')}${qua.length > 30 ? '…' : ''}.</p>` : '') +
+    `<div class="row"><button class="b" onclick="chhGhi(false)">Kiểm tra phiếu</button><button class="b g" onclick="$('#chh-tb').insertAdjacentHTML('beforeend', chhHang({}))">Thêm dòng</button></div>`;
+}
+function chhTatCa(v) { document.querySelectorAll('#chh-tb .v').forEach(s => s.value = v); $('#chh-kq').innerHTML = ''; }
+async function chhGhi(apDung) {
+  const kq = $('#chh-kq'), p = {xuat: [], ra: [], nhap: [], ten: $('#chh-file').files[0]?.name, ...chhQ()};
+  let chua = 0, hong = 0;
+  for (const tr of $('#chh-tb').rows) {
+    const g = k => tr.querySelector('.' + k).value.trim(), vai = g('v'), x = {name: g('n') || g('m'), sku: g('m'), uom: g('u'), sl: Number(g('s'))};
+    if (vai === 'bo' || (!vai && !x.name && !x.sl)) continue;
+    if (!vai) chua++; else if (!x.name || !(x.sl > 0)) hong++; else p[vai].push(x);
+  }
+  if (chua || hong) { kq.innerHTML = `<div class="msg e">${chua ? `Còn ${chua} dòng chưa chọn loại. Dùng ô "Đặt loại cho tất cả dòng" nếu giống nhau. ` : ''}${hong ? `Có ${hong} dòng thiếu tên hoặc số lượng.` : ''}</div>`; return; }
+  try {
+    const d = await api('/che-hang?ap_dung=' + apDung, {method: 'POST', body: JSON.stringify(p)});
+    if (d.da_ap_dung) { $('#chh-out').innerHTML = chhKq(d); $('#chh-file').value = ''; load(); } else kq.innerHTML = chhKq(d, 'chhGhi(true)');
+  } catch (e) { kq.innerHTML = errHtml(e); }
 }
 
 async function itAdd() {

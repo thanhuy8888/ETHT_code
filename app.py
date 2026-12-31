@@ -1114,15 +1114,57 @@ async def che_hang_excel(file: UploadFile = File(...), ap_dung: bool = False,
     if len(data) > 20 * 1024 * 1024:
         raise HTTPException(413, "File quá lớn (>20MB)")
     phieu, loi, sheets = excel_io.parse_che_hang(data, sheet)
-    if loi:
+    if loi or not sheets:                            # không sheet nào đúng mẫu: để người dùng tự chọn cột
         return {"ok": False, "loi": loi, "sheets": sheets}
+    return {"sheets": sheets, **chay_che_hang(ap_dung, phieu, file.filename, khach, don_hang, nguoi, note)}
+
+
+@app.post("/che-hang/bang")
+async def che_hang_bang(file: UploadFile = File(...), sheet: Optional[str] = None):
+    """File Excel bất kỳ -> bảng thô kèm cột đoán sẵn. Không ghi gì."""
+    data = await file.read()
+    if len(data) > 20 * 1024 * 1024:
+        raise HTTPException(413, "File quá lớn (>20MB)")
+    try:
+        return excel_io.bang_tho(data, sheet)
+    except Exception as e:
+        raise HTTPException(400, f"Không đọc được file Excel: {e}")
+
+
+class DongCheHang(BaseModel):
+    name: str = Field(min_length=1, max_length=300)
+    sku: Optional[str] = Field(None, max_length=100)
+    uom: Optional[str] = Field(None, max_length=30)
+    sl: float = Field(gt=0, allow_inf_nan=False)
+
+
+class PhieuCheHang(BaseModel):
+    xuat: List[DongCheHang] = Field(default_factory=list, max_length=excel_io.MAX_DONG * 2)
+    ra: List[DongCheHang] = Field(default_factory=list, max_length=excel_io.MAX_DONG * 2)
+    nhap: List[DongCheHang] = Field(default_factory=list, max_length=excel_io.MAX_DONG * 2)
+    ten: Optional[str] = Field(None, max_length=300)
+    khach: Optional[str] = Field(None, max_length=200)
+    don_hang: Optional[str] = Field(None, max_length=100)
+
+
+@app.post("/che-hang")
+def che_hang(r: PhieuCheHang, ap_dung: bool = False):
+    """Ghi phiếu chế hàng từ các dòng người dùng đã chọn trong file bất kỳ."""
+    phieu = {k: [{"name": " ".join(x.name.split()) or x.name, "sku": (x.sku or "").strip() or None,
+                  "uom": (x.uom or "").strip() or "cái", "sl": x.sl} for x in getattr(r, k)] for k in ("xuat", "ra", "nhap")}
+    if not phieu["xuat"] and not phieu["nhap"]:
+        raise HTTPException(400, "Phiếu chưa có dòng nào trừ kho hoặc nhập lại")
+    return chay_che_hang(ap_dung, phieu, r.ten, r.khach, r.don_hang)
+
+
+def chay_che_hang(ap_dung, *phieu):
     with closing(db()) as c:
         c.execute("BEGIN IMMEDIATE")
         try:
-            kq = ghi_che_hang(c, phieu, file.filename, khach, don_hang, nguoi, note)
+            kq = ghi_che_hang(c, *phieu)
             if kq["thieu"] or not ap_dung:
                 c.execute("ROLLBACK")
-                return {"ok": not kq["thieu"], "da_ap_dung": False, "loi": [], "sheets": sheets, **kq}
+                return {"ok": not kq["thieu"], "da_ap_dung": False, "loi": [], **kq}
             c.execute("COMMIT")
             return {"ok": True, "da_ap_dung": True, "loi": [], **kq}
         except Exception:
